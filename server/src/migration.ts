@@ -408,5 +408,5 @@ export async function completeMigration(token, { username: requestedUsername, pa
   });
   emitAll("user:update", { user: publicUser, previousUsername, aliases: publicUser.aliases });
   await disconnectUserSockets(completedUser._id);
-  return { token: signToken(completedUser), user: publicUser };
+  return { token: signToken(completedUser), user: { ...completedUser.toSelfJSON(), aliases: publicUser.aliases } };
 }

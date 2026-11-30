@@ -457,7 +457,7 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     });
     expect(oldLogin.status()).toBe(401);
 
-    await completeProfileIfRequired(page);
+    await expect(page.getByTestId("profile-completion-modal")).toHaveCount(0);
     const skipTour = page.locator(".wt-card .wt-skip");
     await skipTour.waitFor({ state: "visible", timeout: 2_000 }).catch(() => {});
     if (await skipTour.isVisible().catch(() => false)) {
