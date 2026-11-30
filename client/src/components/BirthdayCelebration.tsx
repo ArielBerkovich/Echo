@@ -7,6 +7,8 @@ import cake from "../assets/birthday-cake.webp";
 import "./BirthdayCelebration.css";
 
 const confettiColors = ["#ff80c4", "#ffd76d", "#b599ff", "#79f2dd", "#ff9179"];
+const englishOrdinalRules = new Intl.PluralRules("en", { type: "ordinal" });
+const englishOrdinalSuffixes = { one: "st", two: "nd", few: "rd", other: "th", zero: "th", many: "th" };
 const confetti = Array.from({ length: 104 }, (_, index) => {
   const central = index < 48;
   const fromLeft = index % 2 === 0;
@@ -39,7 +41,12 @@ export default function BirthdayCelebration({ kind, name, workspaceName, workspa
   const greetingTemplate = anniversary ? t("organizationAnniversaryGreeting")
     : age == null ? t("birthdayGreeting") : t("birthdayGreetingWithAge");
   const greeting = greetingTemplate.replace(/\{(name|age|anniversary)\}/g,
-    (_, key: keyof typeof greetingValues) => greetingValues[key]);
+    (_, key: keyof typeof greetingValues) => {
+      if (key === "age" && language === "en" && age != null) {
+        return ageText + englishOrdinalSuffixes[englishOrdinalRules.select(age)];
+      }
+      return greetingValues[key];
+    });
   const anniversaryWish = defaultWorkspace
     ? t(age === 1 ? "organizationAnniversaryFirstDefaultWish" : "organizationAnniversaryDefaultWish")
     : t(age === 1 ? "organizationAnniversaryFirstWish" : "organizationAnniversaryWish");
