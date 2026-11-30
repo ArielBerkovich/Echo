@@ -29,7 +29,7 @@ test("forgot password requests admin help for the entered username", async ({ pa
       status: 202,
       json: {
         ok: true,
-        message: "If that username belongs to a local account, the workspace admin has been notified.",
+        message: "If that account is eligible for password recovery, the workspace admin has been notified.",
       },
     });
   });

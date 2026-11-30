@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { User } from "../models/User.js";
+import { User, canUseEchoPassword } from "../models/User.js";
 import { Channel } from "../models/Channel.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { escapeSearchRegex, findSearchableChannels, searchMessages } from "../services/messageSearchService.js";
@@ -104,7 +104,7 @@ searchRouter.get("/messages", async (req, res) => {
         avatarUrl: author.avatarUrlOverride || (author.avatarKey ? `/api/files/${author.avatarKey}` : null),
         isAdmin: !!author.isAdmin,
         deprecated: !!author.deprecated,
-        canChangePassword: author.authOrigin !== "rhsso" && !author.rhssoSubject,
+        canChangePassword: canUseEchoPassword(author),
         mustResetPassword: !!author.mustResetPassword,
         onboarded: !!author.onboarded,
       } : null,

@@ -340,6 +340,7 @@ export async function completeMigration(token, { username: requestedUsername, pa
 
       source.username = username;
       source.passwordHash = passwordHash;
+      source.echoPasswordEnabled = false;
       source.authOrigin = source.authOrigin || "local";
       source.migratedAt = new Date();
       source.mustResetPassword = false;

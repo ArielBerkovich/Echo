@@ -26,7 +26,7 @@ export async function openLocalAuth(page) {
   const { rhssoEnabled } = await statusResponse.json();
   if (!rhssoEnabled) return;
 
-  const localAccount = page.getByRole("button", { name: "Sign in with local account" });
+  const localAccount = page.getByRole("button", { name: "Sign in with username and password" });
   await localAccount.waitFor({ state: "visible" });
   await localAccount.click();
 }

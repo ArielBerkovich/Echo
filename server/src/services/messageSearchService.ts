@@ -65,6 +65,7 @@ export async function searchMessages({ userId, channelId, excludeArchived = fals
           deprecated: 1,
           authOrigin: 1,
           rhssoSubject: 1,
+          echoPasswordEnabled: 1,
           mustResetPassword: 1,
           onboarded: 1,
         } }],

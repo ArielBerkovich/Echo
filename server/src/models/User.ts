@@ -1,5 +1,9 @@
 import mongoose from "mongoose";
 
+export function canUseEchoPassword(user) {
+  return user.echoPasswordEnabled === true || (user.authOrigin !== "rhsso" && !user.rhssoSubject);
+}
+
 const userSchema = new mongoose.Schema(
   {
     username: {
@@ -16,6 +20,8 @@ const userSchema = new mongoose.Schema(
     lastName: { type: String, trim: true, maxlength: 64 },
     displayName: { type: String, required: true, trim: true, maxlength: 64 },
     passwordHash: { type: String, required: true },
+    // RHSSO accounts start with a placeholder hash until an admin issues a password.
+    echoPasswordEnabled: { type: Boolean, default: false },
     // RHSSO login matches the username. Issuer and subject are metadata only.
     rhssoIssuer: { type: String, default: undefined },
     rhssoSubject: { type: String, default: undefined },
@@ -69,8 +75,7 @@ userSchema.methods.toPublicJSON = function () {
     isAdmin: !!this.isAdmin,
     deprecated: !!this.deprecated,
     hidden: !!this.hidden,
-    // SSO credentials are managed by the identity provider, not Echo.
-    canChangePassword: this.authOrigin !== "rhsso" && !this.rhssoSubject,
+    canChangePassword: canUseEchoPassword(this),
     mustResetPassword: !!this.mustResetPassword,
     onboarded: !!this.onboarded,
   };

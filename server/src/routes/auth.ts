@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "node:crypto";
 import rateLimit from "express-rate-limit";
 import bcrypt from "bcryptjs";
-import { User } from "../models/User.js";
+import { User, canUseEchoPassword } from "../models/User.js";
 import { Channel } from "../models/Channel.js";
 import { signToken } from "../auth.js";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -294,7 +294,7 @@ authRouter.get("/username-options", async (req, res) => {
   });
 });
 
-// POST /api/auth/forgot-password — public. A locked-out local user can ask the
+// POST /api/auth/forgot-password — public. A locked-out user can ask the
 // workspace admin for help without needing a session. The response is always
 // the same whether the username exists or not, so this cannot be used to find
 // valid accounts.
@@ -304,12 +304,12 @@ authRouter.post("/forgot-password", passwordHelpRateLimit, async (req, res) => {
   if (username) {
     try {
       const [user, system, admins] = await Promise.all([
-        User.findOne({ username, rhssoSubject: { $exists: false }, isAdmin: false }),
+        User.findOne({ username, isAdmin: false }),
         User.findOne({ username: "system" }),
         User.find({ isAdmin: true }),
       ]);
 
-      if (user && system && admins.length > 0) {
+      if (user && user.username !== "system" && system && admins.length > 0) {
         await Promise.all(
           admins.map(async (admin) => {
             const channel = await ensureDmChannel(system._id, admin._id);
@@ -337,7 +337,7 @@ authRouter.post("/forgot-password", passwordHelpRateLimit, async (req, res) => {
 
   res.status(202).json({
     ok: true,
-    message: "If that username belongs to a local account, the workspace admin has been notified.",
+    message: "If that account is eligible for password recovery, the workspace admin has been notified.",
   });
 });
 
@@ -437,12 +437,9 @@ authRouter.post("/login", authRateLimit, async (req, res) => {
     return res.status(400).json({ error: "username and password are required" });
   }
 
-  const user = await User.findOne({
-    username: String(username).toLowerCase(),
-    rhssoSubject: { $exists: false },
-  });
-  // Compare even when the user is missing to avoid leaking which step failed.
-  const ok = user && (await bcrypt.compare(String(password), user.passwordHash));
+  const user = await User.findOne({ username: String(username).trim().toLowerCase() });
+  const ok = user && canUseEchoPassword(user) &&
+    (await bcrypt.compare(String(password), user.passwordHash));
   if (!ok) {
     return res.status(401).json({ error: "Invalid username or password" });
   }

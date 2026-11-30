@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import http from "node:http";
 import { after, before, describe, it } from "node:test";
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import express from "express";
+import { adminRouter } from "./routes/admin.js";
+import { usersRouter } from "./routes/users.js";
+import { signToken } from "./auth.js";
 import { authRouter } from "./routes/auth.js";
 import { User } from "./models/User.js";
 import { rhssoUsername } from "./lib/rhssoUsers.js";
@@ -166,6 +170,74 @@ describe("RHSSO OpenID Connect flow", () => {
     } finally {
       subject = "rhsso-subject-1";
       await new Promise((resolve) => callbackServer.close(resolve));
+    }
+  });
+
+  it("enables an Echo password for an RHSSO account through admin recovery", async (t) => {
+    const placeholder = "UnusedInitialPassword1";
+    const user = new User({
+      username: "jane.doe",
+      displayName: "Jane Doe",
+      authOrigin: "rhsso",
+      rhssoSubject: subject,
+      passwordHash: await bcrypt.hash(placeholder, 4),
+      activityReadBaseline: { reads: [] },
+    });
+    const admin = new User({ username: "admin", isAdmin: true, activityReadBaseline: { reads: [] } });
+    t.mock.method(User, "findOne", async (query) => query.username === user.username ? user : null);
+    t.mock.method(User, "findById", async (id) => String(id) === String(user._id) ? user : admin);
+    t.mock.method(user, "save", async () => user);
+
+    const app = express();
+    app.use(express.json());
+    app.use("/api/auth", authRouter);
+    app.use("/api/admin", adminRouter);
+    app.use("/api/users", usersRouter);
+    const recoveryServer = app.listen(0, "127.0.0.1");
+    await new Promise((resolve) => recoveryServer.once("listening", resolve));
+    const origin = `http://127.0.0.1:${recoveryServer.address().port}/api`;
+    const login = (password) => fetch(`${origin}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: " Jane.Doe ", password }),
+    });
+
+    try {
+      assert.equal((await login(placeholder)).status, 401);
+      const reset = await fetch(`${origin}/admin/users/${user._id}/reset-password`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${signToken(admin)}` },
+      });
+      assert.equal(reset.status, 200);
+      const { tempPassword } = await reset.json();
+      const expiresAt = user.otpExpiresAt;
+      user.otpExpiresAt = new Date(0);
+      assert.equal((await login(tempPassword)).status, 401);
+      user.otpExpiresAt = expiresAt;
+
+      const temporaryLogin = await login(tempPassword);
+      assert.equal(temporaryLogin.status, 200);
+      const session = await temporaryLogin.json();
+      assert.equal(session.user.mustResetPassword, true);
+      const newPassword = "MyNewEchoPassword1";
+      const replacement = await fetch(`${origin}/users/me/password`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${session.token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword }),
+      });
+      assert.equal(replacement.status, 200);
+      assert.equal((await login(tempPassword)).status, 401);
+
+      const permanentLogin = await login(newPassword);
+      assert.equal(permanentLogin.status, 200);
+      const recovered = await permanentLogin.json();
+      assert.equal(recovered.user.id, String(user._id));
+      assert.equal(recovered.user.mustResetPassword, false);
+      assert.equal(recovered.user.canChangePassword, true);
+      assert.equal(user.rhssoSubject, subject);
+    } finally {
+      recoveryServer.closeAllConnections();
+      await new Promise((resolve) => recoveryServer.close(resolve));
     }
   });
 
