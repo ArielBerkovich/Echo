@@ -1,6 +1,7 @@
+import { claimAnnualCelebration, parseCalendarDay, readCelebrationClaim } from "../lib/annualCelebration.js";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { canUseEchoPassword } from "../models/User.js";
+import { ageOnDate, canUseEchoPassword, isBirthDate, isBirthday, organizationTenureYears } from "../models/User.js";
 import { Channel } from "../models/Channel.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { signToken, signApiToken } from "../auth.js";
@@ -186,7 +187,7 @@ usersRouter.get("/:id", async (req, res) => {
   const user = await findUserById(req.params.id);
   if (!user || user.username === "system") return res.status(404).json({ error: "user not found" });
   const aliases = await aliasesByUserId([user._id]);
-  res.json({ user: { ...user.toPublicJSON(), aliases: aliases.get(user._id.toString()) || [] } });
+  res.json({ user: { ...user.toPublicJSON(), age: ageOnDate(user.birthday, user.birthYear), organizationTenureYears: organizationTenureYears(user.organizationStartDate), aliases: aliases.get(user._id.toString()) || [] } });
 });
 
 // POST /api/users/:id/vip — toggle whether :id is a VIP for the current user.
@@ -227,10 +228,62 @@ usersRouter.post("/me/onboarded", async (req, res) => {
   res.json({ user: req.user.toPublicJSON() });
 });
 
-// PATCH /api/users/me { displayName?, avatarKey? } — update own profile.
+// Claim the animation once per account and local birthday year.
+usersRouter.post("/me/birthday-celebration", async (req, res) => {
+  const claim = readCelebrationClaim(req.body);
+  if (claim.error) return res.status(400).json({ error: claim.error });
+  const show = await claimAnnualCelebration(req.user._id, { kind: "birthday", birthday: claim.monthDay }, claim.year, claim.claimId);
+  res.json({ show });
+});
+
+usersRouter.post("/me/organization-anniversary", async (req, res) => {
+  const claim = readCelebrationClaim(req.body);
+  if (claim.error) return res.status(400).json({ error: claim.error });
+  const organizationStartDate = req.user.organizationStartDate;
+  if (!organizationStartDate || organizationStartDate.slice(5) !== claim.monthDay ||
+      Number(organizationStartDate.slice(0, 4)) >= claim.year) {
+    return res.json({ show: false });
+  }
+  const show = await claimAnnualCelebration(
+    req.user._id, { kind: "organizationAnniversary", organizationStartDate }, claim.year, claim.claimId,
+  );
+  res.json({ show });
+});
+
+// PATCH /api/users/me { displayName?, avatarKey?, birthday?, birthYear?, organizationStartDate? } — update own profile.
 // `avatarKey` is the key returned by /api/uploads; null clears the picture.
 usersRouter.patch("/me", async (req, res) => {
-  const { displayName, avatarKey } = req.body || {};
+  const { displayName, avatarKey, birthday, birthYear, organizationStartDate } = req.body || {};
+
+  if (organizationStartDate !== undefined) {
+    if (organizationStartDate === null) {
+      return res.status(400).json({ error: "Organization start date cannot be removed" });
+    }
+    const date = parseCalendarDay(organizationStartDate);
+    if (!date || date.getUTCFullYear() < 1000 || date > new Date()) {
+      return res.status(400).json({ error: "Enter a valid organization start date that is not in the future" });
+    }
+    req.user.organizationStartDate = organizationStartDate;
+  }
+
+  if (birthday !== undefined || birthYear !== undefined) {
+    const nextBirthday = birthday === undefined ? req.user.birthday : birthday;
+    const nextYear = birthYear === undefined ? (birthday === null ? null : req.user.birthYear) : birthYear;
+    if (nextBirthday == null || nextYear == null) {
+      return res.status(400).json({ error: "Birthday cannot be removed" });
+    }
+    if (nextBirthday != null && !isBirthday(nextBirthday)) {
+      return res.status(400).json({ error: "Birthday must be a valid month and day" });
+    }
+    if ((nextBirthday != null || nextYear != null) && !isBirthDate(nextBirthday, nextYear)) {
+      return res.status(400).json({ error: "Enter a valid birth date that is not in the future" });
+    }
+    req.user.birthday = nextBirthday ?? null;
+    req.user.birthYear = nextYear ?? null;
+    // Save the two fields together even when only one value changed.
+    req.user.markModified("birthday");
+    req.user.markModified("birthYear");
+  }
 
   if (displayName !== undefined) {
     if (typeof displayName !== "string") return res.status(400).json({ error: "display name must be text" });
@@ -253,10 +306,11 @@ usersRouter.patch("/me", async (req, res) => {
   }
 
   await req.user.save();
-  await syncUserSockets(req.user);
-  const user = req.user.toPublicJSON();
-  emitAll("user:update", { user });
-  res.json({ user });
+  if (displayName !== undefined || avatarKey !== undefined) {
+    await syncUserSockets(req.user);
+    emitAll("user:update", { user: req.user.toPublicJSON() });
+  }
+  res.json({ user: req.user.toSelfJSON() });
 });
 
 // PATCH /api/users/me/password { currentPassword?, newPassword }
@@ -285,5 +339,5 @@ usersRouter.patch("/me/password", async (req, res) => {
   req.user.otpExpiresAt = null;
   req.user.tokenVersion = (req.user.tokenVersion ?? 0) + 1;
   await req.user.save();
-  res.json({ token: signToken(req.user), user: req.user.toPublicJSON() });
+  res.json({ token: signToken(req.user), user: req.user.toSelfJSON() });
 });

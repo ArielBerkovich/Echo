@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, getBackendUrl, getToken } from "../api.js";
 import { getSocket } from "../socket.js";
 import Avatar, { GroupAvatar } from "./Avatar.js";
+import BirthdayStatus from "./BirthdayStatus.js";
 import ReactionPicker from "./ReactionPicker.js";
 import ThreadPanel from "./ThreadPanel.js";
 import AppErrorBoundary from "./AppErrorBoundary.js";
@@ -1138,23 +1139,26 @@ const ChannelView = forwardRef(function ChannelView({
                 <bdi dir="auto">{dmDisplayLabel}</bdi>
               </span>
             ) : (
-              <button
-                type="button"
-                className="ch-name ch-name-btn dm-name-btn interactive-name"
-                data-testid="channel-title"
-                aria-label={dmLabel}
-                title={t("viewProfile")}
-                onClick={() => dmUser?.id && onOpenProfile?.(dmUser.id)}
-              >
-                {channel.isSelf ? (
-                  <>
-                    <bdi dir="auto">{dmUser?.displayName || dmDisplayLabel}</bdi>{" "}
-                    <bdi dir="auto">({t("you")})</bdi>
-                  </>
-                ) : (
-                  <bdi dir="auto">{dmDisplayLabel}</bdi>
-                )}
-              </button>
+              <div className="dm-header-person">
+                <button
+                  type="button"
+                  className="ch-name ch-name-btn dm-name-btn interactive-name"
+                  data-testid="channel-title"
+                  aria-label={dmLabel}
+                  title={t("viewProfile")}
+                  onClick={() => dmUser?.id && onOpenProfile?.(dmUser.id)}
+                >
+                  {channel.isSelf ? (
+                    <>
+                      <bdi dir="auto">{dmUser?.displayName || dmDisplayLabel}</bdi>{" "}
+                      <bdi dir="auto">({t("you")})</bdi>
+                    </>
+                  ) : (
+                    <bdi dir="auto">{dmDisplayLabel}</bdi>
+                  )}
+                </button>
+                {!channel.isSelf && <BirthdayStatus birthday={dmUser?.birthday} />}
+              </div>
             )}
             <div className="header-actions">
               <ConversationNotificationButton channel={channel} onToast={onToast} />

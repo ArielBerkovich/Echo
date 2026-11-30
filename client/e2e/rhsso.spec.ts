@@ -5,8 +5,6 @@ import { openLocalAuth, registerUser, uniqueSuffix } from "./helpers.js";
 // RHSSO / Keycloak E2E tests
 // ---------------------------------------------------------------------------
 
-const RHSSO_USER = process.env.RHSSO_USER || "jane.doe";
-const RHSSO_PASSWORD = process.env.RHSSO_PASSWORD || "UserPassword1";
 const RHSSO_ADMIN = process.env.RHSSO_ADMIN || "admin";
 const RHSSO_ADMIN_PASSWORD = process.env.RHSSO_ADMIN_PASSWORD || "AdminPassword1";
 const RHSSO_ORIGIN = process.env.RHSSO_ORIGIN || "http://localhost:8180";
@@ -40,6 +38,22 @@ async function createRhssoUser(request, username, password) {
     },
   });
   expect(createResponse.status(), "failed to create the RHSSO migration target").toBe(201);
+}
+
+async function createNewEchoAccount(modal) {
+  await modal.getByLabel("Date of birth").fill("1994-06-12");
+  await modal.getByLabel("Date you joined the organization").fill("2021-09-06");
+  await modal.getByRole("button", { name: "Create a new Echo account" }).click();
+}
+
+async function completeProfileIfRequired(page) {
+  const modal = page.getByTestId("profile-completion-modal");
+  if (!await modal.isVisible().catch(() => false)) return;
+  const birthday = modal.getByLabel("Date of birth");
+  const joined = modal.getByLabel("Date you joined the organization");
+  if (!await birthday.inputValue()) await birthday.fill("1994-06-12");
+  if (!await joined.inputValue()) await joined.fill("2021-09-06");
+  await modal.getByRole("button", { name: "Save and continue" }).click();
 }
 
 async function isActualSsoEnabled(request) {
@@ -186,15 +200,16 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     await expect(page.locator("#password")).toBeVisible();
   });
 
-  test("logs in via Keycloak and the preferred_username matches the Echo username (Real)", async ({
-    page,
-  }) => {
+  test("creates a new Echo account from a unique RHSSO identity (Real)", async ({ page, request }) => {
+    const username = `signup.${uniqueSuffix("sso").replace(/[^a-z0-9]/gi, "").slice(-16)}`;
+    const password = "SignupFixture1";
+    await createRhssoUser(request, username, password);
     await page.goto("/");
     await page.getByRole("button", { name: "Sign in with RHSSO" }).click();
     await page.waitForURL((url) => url.port === "8180", { timeout: 15_000 });
 
-    await page.locator("#username").fill(RHSSO_USER);
-    await page.locator("#password").fill(RHSSO_PASSWORD);
+    await page.locator("#username").fill(username);
+    await page.locator("#password").fill(password);
     await page.locator("#kc-login").click();
 
     await page.waitForURL(
@@ -203,8 +218,9 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     );
     const creationModal = page.getByTestId("creation-migration-modal");
     if (await creationModal.isVisible().catch(() => false)) {
-      await creationModal.getByRole("button", { name: "Create a new Echo account" }).click();
+      await createNewEchoAccount(creationModal);
     }
+    await completeProfileIfRequired(page);
     await expect(page.getByTestId("rail-logout")).toBeVisible({ timeout: 15_000 });
     const token = await page.evaluate(() => localStorage.getItem("echo.token"));
     expect(token, "Echo must store the RHSSO session after account creation").toBeTruthy();
@@ -215,9 +231,10 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     expect(meResponse.status()).toBe(200);
 
     const { user } = await meResponse.json();
-    expect(user.username).toBe(RHSSO_USER);
-    expect(["Jane Doe", "Or Vazana"]).toContain(user.displayName);
+    expect(user.username).toBe(username);
+    expect(user.displayName).toBe("Target Identity");
     expect(user.isAdmin).toBe(false);
+    expect(user).toMatchObject({ birthday: "06-12", birthYear: 1994, organizationStartDate: "2021-09-06" });
   });
 
   test("recovers an RHSSO account through the admin DM and preserves both sign-in methods (Real)", async ({
@@ -263,7 +280,9 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     }
 
     await signInWithRhsso(page);
-    await page.getByTestId("creation-migration-modal").getByRole("button", { name: "Create a new Echo account" }).click();
+    const creationModal = page.getByTestId("creation-migration-modal");
+    if (await creationModal.isVisible().catch(() => false)) await createNewEchoAccount(creationModal);
+    await completeProfileIfRequired(page);
     const original = await signedInUser(page);
     expect(original).toMatchObject({ username, canChangePassword: false });
 
@@ -316,19 +335,23 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     }
   });
 
-  test("does not offer password changes in settings (Real)", async ({ page }) => {
+  test("does not offer password changes in settings for a new SSO account (Real)", async ({ page, request }) => {
+    const username = `settings.${uniqueSuffix("sso").replace(/[^a-z0-9]/gi, "").slice(-16)}`;
+    const password = "SettingsFixture1";
+    await createRhssoUser(request, username, password);
     await page.goto("/");
     await page.getByRole("button", { name: "Sign in with RHSSO" }).click();
     await page.waitForURL((url) => url.port === "8180", { timeout: 15_000 });
-    await page.locator("#username").fill(RHSSO_USER);
-    await page.locator("#password").fill(RHSSO_PASSWORD);
+    await page.locator("#username").fill(username);
+    await page.locator("#password").fill(password);
     await page.locator("#kc-login").click();
     await page.waitForURL((url) => url.hostname === "localhost" && url.port === ECHO_PORT, { timeout: 15_000 });
 
     const creationModal = page.getByTestId("creation-migration-modal");
     if (await creationModal.isVisible().catch(() => false)) {
-      await creationModal.getByRole("button", { name: "Create a new Echo account" }).click();
+      await createNewEchoAccount(creationModal);
     }
+    await completeProfileIfRequired(page);
     await expect(page.getByTestId("rail-logout")).toBeVisible({ timeout: 15_000 });
     await page.getByTestId("rail-settings").click();
     await expect(page.getByTestId("sso-password-settings")).toBeVisible();
@@ -337,23 +360,30 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     const token = await page.evaluate(() => localStorage.getItem("echo.token"));
     const passwordResponse = await page.request.patch("/api/users/me/password", {
       headers: { Authorization: `Bearer ${token}` },
-      data: { currentPassword: RHSSO_PASSWORD, newPassword: "AnotherPassword1" },
+      data: { currentPassword: password, newPassword: "AnotherPassword1" },
     });
     expect(passwordResponse.status()).toBe(403);
   });
 
-  test("logout does not cause a redirect loop back to Keycloak (Real)", async ({ page }) => {
+  test("logout does not cause a redirect loop for a new SSO account (Real)", async ({ page, request }) => {
+    const username = `logout.${uniqueSuffix("sso").replace(/[^a-z0-9]/gi, "").slice(-16)}`;
+    const password = "LogoutFixture1";
+    await createRhssoUser(request, username, password);
     await page.goto("/");
     await page.getByRole("button", { name: "Sign in with RHSSO" }).click();
     await page.waitForURL((url) => url.port === "8180", { timeout: 15_000 });
-    await page.locator("#username").fill(RHSSO_USER);
-    await page.locator("#password").fill(RHSSO_PASSWORD);
+    await page.locator("#username").fill(username);
+    await page.locator("#password").fill(password);
     await page.locator("#kc-login").click();
 
     await page.waitForURL(
       (url) => url.hostname === "localhost" && url.port === ECHO_PORT,
       { timeout: 15_000 },
     );
+
+    const creationModal = page.getByTestId("creation-migration-modal");
+    if (await creationModal.isVisible().catch(() => false)) await createNewEchoAccount(creationModal);
+    await completeProfileIfRequired(page);
 
     const walkthrough = page.locator(".wt-card");
     await expect(walkthrough).toBeVisible({ timeout: 10_000 });
@@ -400,6 +430,8 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     );
     const modal = page.getByTestId("creation-migration-modal");
     await expect(modal).toBeVisible();
+    await modal.getByLabel("Date of birth").fill("1994-06-12");
+    await modal.getByLabel("Date you joined the organization").fill("2021-09-06");
     await modal.getByRole("button", { name: "Bring history from an old account" }).click();
     await modal.getByLabel("Old username").fill(oldUsername);
     await modal.getByLabel("Old password").fill("Password1");
@@ -425,7 +457,8 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     });
     expect(oldLogin.status()).toBe(401);
 
-    const skipTour = page.getByRole("button", { name: "Skip tour" });
+    await expect(page.getByTestId("profile-completion-modal")).toHaveCount(0);
+    const skipTour = page.locator(".wt-card .wt-skip");
     await skipTour.waitFor({ state: "visible", timeout: 2_000 }).catch(() => {});
     if (await skipTour.isVisible().catch(() => false)) {
       await skipTour.click();

@@ -158,6 +158,22 @@ async function request(path, { method = "GET", body, signal } = {}) {
   }
 }
 
+async function requestMigration(action, body?) {
+  const path = `/auth/migration/${action}`;
+  const nativeAuth = window.echoDesktopAuth;
+  if (window.location.protocol !== "file:" || !nativeAuth?.accountMigration) {
+    return request(path, { method: action === "status" ? "GET" : "POST", body });
+  }
+
+  let result;
+  try {
+    result = await nativeAuth.accountMigration(action, body);
+  } catch {
+    throw unreachableError();
+  }
+  return parseResponse(new Response(result.body, { status: result.status }), "Request", path);
+}
+
 async function requestMultipart(path, form, errorLabel) {
   const requestUrl = apiUrl(path);
   try {
@@ -236,14 +252,14 @@ export const api = {
   register: (payload) => request("/auth/register", { method: "POST", body: payload }),
   login: (payload) => request("/auth/login", { method: "POST", body: payload }),
   startMigration: (payload) =>
-    request("/auth/migration/start", { method: "POST", body: payload }),
-  migrationStatus: () => request("/auth/migration/status"),
+    requestMigration("start", payload),
+  migrationStatus: () => requestMigration("status"),
   attachMigrationSource: (payload) =>
-    request("/auth/migration/attach-source", { method: "POST", body: payload }),
-  createRhssoUser: () =>
-    request("/auth/migration/create-rhsso-user", { method: "POST" }),
+    requestMigration("attach-source", payload),
+  createRhssoUser: (payload) =>
+    requestMigration("create-rhsso-user", payload),
   confirmMigration: (payload) =>
-    request("/auth/migration/confirm", { method: "POST", body: payload }),
+    requestMigration("confirm", payload),
   requestPasswordHelp: (username) =>
     request("/auth/forgot-password", { method: "POST", body: { username } }),
   setupStatus: () => request("/auth/setup-status"),
@@ -254,6 +270,10 @@ export const api = {
   updateNotificationSettings: (payload) => request("/users/notification-settings", { method: "PUT", body: payload }),
   setThreadFollow: (channelId, threadId, following) => request(`/channels/${encodeURIComponent(channelId)}/threads/${encodeURIComponent(threadId)}/follow`, { method: "PUT", body: { following } }),
   getWorkspace: () => request("/workspace"),
+  claimOrganizationAnniversary: (date: string, claimId: string) => request("/users/me/organization-anniversary", {
+    method: "POST",
+    body: { date, claimId },
+  }),
   updateWorkspace: (payload) => request("/workspace", { method: "PATCH", body: payload }),
   getMentionWebhook: () => request("/mention-webhook"),
   saveMentionWebhook: (payload) => request("/mention-webhook", { method: "PUT", body: payload }),
@@ -392,6 +412,10 @@ export const api = {
   },
   toggleChannelStarred: (channelId) =>
     request(`/channels/${encodeURIComponent(channelId)}/star`, { method: "POST" }),
+  claimBirthdayCelebration: (date: string, claimId: string) => request("/users/me/birthday-celebration", {
+    method: "POST",
+    body: { date, claimId },
+  }),
   markOnboarded: () => request("/users/me/onboarded", { method: "POST" }),
   scheduleMessage: (channelId, payload) =>
     request("/scheduled", { method: "POST", body: { channelId, ...payload } }),

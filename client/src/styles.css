@@ -1623,6 +1623,22 @@ html[dir="rtl"] .auth-tab-ind.right {
 .auth-screen .field {
   gap: 10px;
 }
+.auth-date-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 11px;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  font-size: 14px;
+}
+.auth-date-input:focus-visible {
+  outline: none;
+  border-color: var(--input-focus-border);
+  box-shadow: var(--input-focus-shadow);
+}
 .field > span {
   font-size: 12px;
   font-weight: 600;
@@ -2698,6 +2714,9 @@ html[data-mode="dark"] .backend-connection-error {
   display: inline-flex;
 }
 .author-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: none;
   border: 0;
   padding: 0;
@@ -2745,7 +2764,7 @@ html[data-mode="dark"] .backend-connection-error {
 
 /* Profile card (click a name/avatar/@mention) */
 .profile-modal {
-  width: 320px;
+  width: 360px;
   max-width: calc(100vw - 40px);
   position: relative;
   text-align: center;
@@ -2767,6 +2786,92 @@ html[data-mode="dark"] .backend-connection-error {
   font-weight: 800;
   margin-top: 8px;
 }
+.profile-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 8px;
+}
+.profile-name-row .profile-name { margin-top: 0; overflow-wrap: anywhere; }
+.birthday-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid #f2b7d4;
+  border-radius: 999px;
+  color: #831843;
+  background: linear-gradient(110deg, #fff1e2, #fce7f3);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.birthday-status-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+.birthday-party-popper { display: block; width: 18px; height: 18px; }
+html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
+  border-color: #9d467a;
+  color: #fce7f3;
+  background: linear-gradient(110deg, #582b33, #492052);
+}
+.dm-header-person {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.dm-header-person .ch-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-facts {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  margin: 16px 0 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--border);
+  text-align: left;
+}
+.profile-fact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--surface-2);
+}
+.profile-fact-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+}
+.profile-fact-copy { display: grid; gap: 2px; min-width: 0; }
+.profile-fact-copy dt { color: var(--muted); font-size: 13px; font-weight: 650; }
+.profile-fact-copy dd { margin: 0; color: var(--text); font-size: 14px; font-weight: 700; }
+.profile-fact-meta { color: var(--muted); font-size: 13px; }
 .profile-handle {
   color: var(--muted);
   font-size: 14px;
@@ -2871,6 +2976,14 @@ html[data-mode="dark"] .backend-connection-error {
   .profile-modal .profile-handle {
     font-size: 21px;
   }
+
+  .profile-modal .profile-facts { gap: 2px; margin-top: 24px; border-radius: 17px; }
+  .profile-modal .profile-fact { gap: 15px; padding: 16px 18px; }
+  .profile-modal .profile-fact-icon { width: 46px; height: 46px; border-radius: 14px; }
+  .profile-modal .profile-fact-icon svg { width: 22px; height: 22px; }
+  .profile-modal .profile-fact-copy dt,
+  .profile-modal .profile-fact-meta { font-size: 16px; }
+  .profile-modal .profile-fact-copy dd { font-size: 19px; }
 
   .profile-modal .profile-presence,
   .profile-modal .profile-directory-source {
@@ -4323,6 +4436,38 @@ html[data-mode="dark"] .sidebar {
   padding: 0;
   min-width: 0;
 }
+.birthday-status.birthday-status-icon-only {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  align-self: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.birthday-status-icon-only .birthday-status-icon {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  box-shadow: none;
+}
+.birthday-status-icon-only .birthday-party-popper {
+  width: 18px;
+  height: 18px;
+  /* Center the cone visually, accounting for the confetti above it. */
+  transform: translateY(-2px);
+}
+.dm-name-with-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.dm-row-top > .dm-name-with-status {
+  flex: 1;
+}
 .dm-name {
   white-space: nowrap;
   overflow: hidden;
@@ -4607,7 +4752,7 @@ html[dir="rtl"] .workspace-search-navigation .workspace-recent-channels-menu {
   justify-content: space-between;
   gap: 8px;
 }
-.dm-row-top .dm-name {
+.dm-row-top > .dm-name {
   flex: 1;
   min-width: 0;
 }
@@ -7514,8 +7659,117 @@ html[data-interface-direction="rtl"] .message .msg-menu {
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
-.settings-profile-field:last-child .settings-name-row {
+.settings-profile-field .settings-name-row,
+.settings-birthday {
   max-width: 420px;
+}
+.settings-birthday-field {
+  align-items: start;
+}
+.settings-birthday-field > .settings-profile-field-label {
+  padding-block-start: 14px;
+}
+.settings-birthday {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.settings-birthday-summary,
+.settings-birthday-detail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.settings-birthday-summary {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.settings-birthday-detail {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.settings-birthday-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.settings-birthday-date {
+  min-width: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.settings-birthday-date p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.settings-birthday button {
+  min-height: 44px;
+}
+#settings-birthday-editor {
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--border);
+}
+.settings-birthday-picker {
+  display: grid;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.settings-birthday-picker .settings-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  background-color: var(--surface);
+}
+.profile-completion-modal {
+  max-width: min(480px, calc(100vw - 32px));
+}
+.modal-backdrop.profile-completion-backdrop {
+  z-index: 20000;
+}
+.profile-completion-description {
+  margin: -4px 0 20px;
+  line-height: 1.55;
+}
+.profile-completion-form {
+  display: grid;
+  gap: 16px;
+}
+.profile-completion-form > .btn-primary {
+  width: 100%;
+  min-height: 44px;
+}
+.settings-birthday-picker .settings-input::-webkit-calendar-picker-indicator {
+  opacity: .8;
+  cursor: pointer;
+}
+.organization-anniversary-form {
+  display: grid;
+  gap: 10px;
+  max-width: 420px;
+}
+.organization-anniversary-form :is(button, .link-danger) {
+  min-height: 44px;
+}
+.settings-birthday-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-block-start: 8px;
 }
 .profile-picture-crop {
   position: relative;
@@ -8291,6 +8545,9 @@ html[data-interface-direction="rtl"] .message .msg-menu {
   .settings-profile-field {
     grid-template-columns: 1fr;
     gap: 5px;
+  }
+  .settings-birthday-field > .settings-profile-field-label {
+    padding-block-start: 0;
   }
 }
 .me-button {

@@ -41,7 +41,10 @@ describe("RHSSO username identity", () => {
     t.mock.method(UserAlias, "exists", () => queryResult(null));
     const create = t.mock.method(User, "create", () => assert.fail("must not create a duplicate"));
     const token = jwt.sign({ kind: "identity-migration", intentId }, config.jwtSecret);
-    await assert.rejects(completeRhssoSignup(token), /already taken/);
+    await assert.rejects(completeRhssoSignup(token, {
+      birthdayDate: "1990-05-20",
+      organizationStartDate: "2020-05-20",
+    }), /already taken/);
     assert.deepEqual(checkedNames, ["my_user"]);
     assert.equal(create.mock.callCount(), 0);
   });

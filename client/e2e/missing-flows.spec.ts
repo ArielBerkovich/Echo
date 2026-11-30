@@ -101,9 +101,12 @@ test("registers a new user, completes onboarding, sends a message, and restores 
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Password", { exact: true }).fill("Password1");
     await page.getByLabel("Confirm password").fill("Password1");
+    await page.getByLabel("Date of birth").fill("1994-06-12");
+    await page.getByLabel("Date you joined the organization").fill("2021-09-06");
     await page.getByRole("button", { name: "Create account" }).click();
 
     await expect(page.getByText("Welcome to Echo 👋")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("profile-completion-modal")).toHaveCount(0);
     await page.getByRole("button", { name: "Skip tour" }).click();
     const body = `First message ${uniqueSuffix("signup")}`;
     await page.getByTestId("composer-editor").fill(body);

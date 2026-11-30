@@ -4,6 +4,7 @@ import { ArrowUpRight, ChartNoAxesColumnIncreasing, Check, WandSparkles, LoaderC
 import { api } from "../api.js";
 import RetroBoard from "./RetroBoard.js";
 import Avatar from "./Avatar.js";
+import BirthdayStatus from "./BirthdayStatus.js";
 import Attachments from "./Attachments.js";
 import { useAuthUrl } from "../lib/useAuthUrl.js";
 import { languageDirection } from "../lib/languages.js";
@@ -481,6 +482,7 @@ function Message({
               onClick={() => m.author?.id && onOpenProfile?.(m.author.id)}
             >
               {author?.displayName || "unknown"}
+              <BirthdayStatus birthday={author?.birthday} />
             </button>
             <span className="time">{inThread ? `${formatThreadDate(m.createdAt)} ${t("at")} ` : ""}{formatTime(m.createdAt)}</span>
           </div>

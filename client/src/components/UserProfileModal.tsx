@@ -1,14 +1,17 @@
 import Avatar from "./Avatar.js";
 import Modal from "./Modal.js";
-import { StarIcon, ContactRoundIcon, ChevronRightIcon } from "lucide-react";
+import { StarIcon, ContactRoundIcon, ChevronRightIcon, CakeSliceIcon, BriefcaseBusinessIcon } from "lucide-react";
 import { useI18n } from "../lib/i18n.js";
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import BirthdayStatus from "./BirthdayStatus.js";
+import { ageOnLocalDate } from "../lib/isBirthdayToday.js";
 
 // A small profile card shown when you click someone's name, avatar, or @mention.
 // Offers a quick "Message" action that opens a DM with them.
 export default function UserProfileModal({ user, currentUserId, online, isStarred, onToggleStarred, onMessage, onOpenGroup, onClose }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const [profileStats, setProfileStats] = useState<{ id: string; age: number | null; organizationTenureYears: number | null } | null>(null);
   const [groups, setGroups] = useState([]);
   const [groupsLoaded, setGroupsLoaded] = useState(false);
   useEffect(() => {
@@ -20,7 +23,26 @@ export default function UserProfileModal({ user, currentUserId, online, isStarre
     }).catch(() => {}).finally(() => { if (!cancelled) setGroupsLoaded(true); });
     return () => { cancelled = true; };
   }, [user?.id]);
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId || user.directoryOnly || (user.age !== undefined && user.organizationTenureYears !== undefined)) return;
+    let cancelled = false;
+    api.getUser(userId).then(({ user: profile }) => {
+      if (!cancelled) setProfileStats({ id: userId, age: profile.age, organizationTenureYears: profile.organizationTenureYears });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [userId, user?.directoryOnly, user?.age, user?.organizationTenureYears]);
   if (!user) return null;
+  const age = user.birthday && user.birthYear != null
+    ? ageOnLocalDate(user.birthday, user.birthYear)
+    : user.age !== undefined ? user.age : profileStats?.id === userId ? profileStats.age : null;
+  const organizationTenureYears = user.organizationTenureYears !== undefined
+    ? user.organizationTenureYears
+    : profileStats?.id === userId ? profileStats.organizationTenureYears : null;
+  const birthday = user.birthday && user.birthYear != null
+    ? new Intl.DateTimeFormat(language, { month: "long", day: "numeric", timeZone: "UTC" })
+      .format(new Date(`${user.birthYear}-${user.birthday}T00:00:00Z`))
+    : null;
   const isSelf = user.id === currentUserId;
   const isDirectoryOnly = user.directoryOnly === true;
 
@@ -36,7 +58,10 @@ export default function UserProfileModal({ user, currentUserId, online, isStarre
     >
       <div className="profile-head">
         <Avatar name={user.displayName} src={user.avatarUrl} size={96} />
-        <div className="profile-name" dir="auto">{user.displayName}</div>
+        <div className="profile-name-row">
+          <div className="profile-name" dir="auto">{user.displayName}</div>
+          <BirthdayStatus birthday={user.birthday} />
+        </div>
         <div className="profile-handle">@{user.username}</div>
         {isDirectoryOnly ? <div className="profile-directory-source">{t("managedInRhssO")}</div> : !(["azure", "system"].includes(user.username)) && (
           <div className={`profile-presence ${online ? "online" : ""}`} data-testid="profile-presence">
@@ -45,6 +70,23 @@ export default function UserProfileModal({ user, currentUserId, online, isStarre
           </div>
         )}
       </div>
+      {(birthday || organizationTenureYears != null) && <dl className="profile-facts" data-testid="profile-facts">
+        {birthday && <div className="profile-fact">
+          <span className="profile-fact-icon"><CakeSliceIcon size={18} aria-hidden="true" /></span>
+          <div className="profile-fact-copy">
+            <dt>{t("profileBirthdayLabel")}</dt>
+            <dd>{birthday}</dd>
+            {age != null && <span className="profile-fact-meta">{t("profileAge").replace("{age}", new Intl.NumberFormat(language).format(age))}</span>}
+          </div>
+        </div>}
+        {organizationTenureYears != null && <div className="profile-fact">
+          <span className="profile-fact-icon"><BriefcaseBusinessIcon size={18} aria-hidden="true" /></span>
+          <div className="profile-fact-copy">
+            <dt>{t("profileOrganizationTenureLabel")}</dt>
+            <dd>{t(organizationTenureYears === 1 ? "profileOrganizationTenureValueSingle" : "profileOrganizationTenureValue").replace("{years}", new Intl.NumberFormat(language).format(organizationTenureYears))}</dd>
+          </div>
+        </div>}
+      </dl>}
       <section className="profile-groups" aria-labelledby="profile-groups-title">
         <h3 id="profile-groups-title">{t("groupsTitle")}</h3>
         {!groupsLoaded ? <div className="profile-groups-status" role="status">{t("loadingGroups")}</div> : groups.length ? (

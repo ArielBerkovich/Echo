@@ -19,6 +19,7 @@ import {
   UserRoundIcon,
 } from "lucide-react";
 import Avatar, { GroupAvatar } from "./Avatar.js";
+import BirthdayStatus from "./BirthdayStatus.js";
 import { Input } from "./Input.js";
 import { peopleSearchSuggestions } from "../lib/mentions.js";
 import { useI18n } from "../lib/i18n.js";
@@ -531,6 +532,7 @@ const SearchBox = forwardRef(function SearchBox(
     >
       <Avatar name={u.displayName} src={u.avatarUrl} size={24} />
       <span className="search-name"><span className="search-name-text"><bdi dir="auto">{u.displayName}</bdi></span>{u.deprecated && <span className="deprecated-label">{t("deprecatedLabel")}</span>}</span>
+      <BirthdayStatus birthday={u.birthday} />
       <bdi className="search-handle" dir="ltr">@{u.username}</bdi>
     </button>
   );
@@ -724,6 +726,7 @@ const SearchBox = forwardRef(function SearchBox(
                               size={24}
                             />
                             <span className="search-name"><span className="search-name-text"><bdi dir="auto">{r.displayName}</bdi></span>{users.find((x) => x.id === r.id)?.deprecated && <span className="deprecated-label">{t("deprecatedLabel")}</span>}</span>
+                            <BirthdayStatus birthday={users.find((x) => x.id === r.id)?.birthday} />
                             <span className="search-kind">DM</span>
                           </button>
                         )

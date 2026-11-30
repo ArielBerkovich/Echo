@@ -94,6 +94,8 @@ export default function Login({ onAuthed, initialError = "" }) {
       lastName: "",
       password: "",
       confirmPassword: "",
+      birthdayDate: "",
+      organizationStartDate: "",
     },
   });
   const firstName = watch("firstName");
@@ -224,6 +226,8 @@ export default function Login({ onAuthed, initialError = "" }) {
           ? {
               username: values.username,
               password: values.password,
+              birthdayDate: values.birthdayDate,
+              organizationStartDate: values.organizationStartDate,
               ...(needsSetup ? {} : { firstName: values.firstName, lastName: values.lastName }),
             }
           : { username: values.username, password: values.password };
@@ -526,6 +530,19 @@ export default function Login({ onAuthed, initialError = "" }) {
           {needsSetup ? (
             <span className="field-hint">{t("loginAdminUsernameHint")}</span>
           ) : null}
+
+          {isRegister && !needsSetup && <>
+            <label className="field">
+              <span>{t("birthdayDate")}</span>
+              <input className="auth-date-input" {...register("birthdayDate")} type="date" max={new Date().toISOString().slice(0, 10)} autoComplete="bday" />
+              {errors.birthdayDate && <span className="field-hint error small">{translateError(errors.birthdayDate.message)}</span>}
+            </label>
+            <label className="field">
+              <span>{t("organizationStartDate")}</span>
+              <input className="auth-date-input" {...register("organizationStartDate")} type="date" max={new Date().toISOString().slice(0, 10)} />
+              {errors.organizationStartDate && <span className="field-hint error small">{translateError(errors.organizationStartDate.message)}</span>}
+            </label>
+          </>}
 
           {isRegister && !needsSetup && usernameSuggestions.length > 0 && (
             <div className="auth-username-options">

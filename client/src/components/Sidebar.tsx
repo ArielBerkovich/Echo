@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2Icon, ChevronDownIcon, HashIcon, ListFilterIcon, LockKeyholeIcon, MailOpenIcon, MessageCircleIcon, SquarePenIcon, StarIcon } from "lucide-react";
 import Avatar, { GroupAvatar } from "./Avatar.js";
+import BirthdayStatus from "./BirthdayStatus.js";
 import { relativeTime } from "../lib/time.js";
 import { useAuthUrls } from "../lib/useAuthUrl.js";
 import { shortcutTitle } from "../lib/keyboardShortcuts.js";
@@ -192,7 +193,10 @@ export default function Sidebar({
             online={people.length === 1 && onlineIds.has(people[0].id)}
             showPresence={!(["azure", "system"].includes(conv.withUser.username))}
           />
-          <span className="dm-name" aria-label={label}><bdi dir="auto">{displayLabel}</bdi></span>
+          <span className="dm-name-with-status">
+            <span className="dm-name" aria-label={label}><bdi dir="auto">{displayLabel}</bdi></span>
+            {people.length === 1 && <BirthdayStatus birthday={people[0].birthday} iconOnly />}
+          </span>
         </button>
         <button
           className={`dm-remove ${isStarred ? "reserved" : ""}`}
@@ -355,7 +359,10 @@ export default function Sidebar({
                   />
                   <div className="dm-text">
                     <div className="dm-row-top">
-                      <span className="dm-name" dir="auto">{displayLabel}</span>
+                      <span className="dm-name-with-status">
+                        <span className="dm-name" dir="auto">{displayLabel}</span>
+                        {people.length === 1 && <BirthdayStatus birthday={people[0].birthday} iconOnly />}
+                      </span>
                       {unread && <span className="unread-badge">{conv.unread > 99 ? "99+" : conv.unread}</span>}
                       <span className="dm-time">{relativeTime(conv.lastAt)}</span>
                     </div>

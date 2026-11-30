@@ -7,7 +7,8 @@ import { rhssoUserQuery } from "./lib/rhssoUsers.js";
 import { signToken } from "./auth.js";
 import { emitAll, disconnectUserSockets } from "./realtime.js";
 import { passwordProblem } from "./password.js";
-import { User } from "./models/User.js";
+import { User, isBirthDate } from "./models/User.js";
+import { parseCalendarDay } from "./lib/annualCelebration.js";
 import { Channel } from "./models/Channel.js";
 import { UserAlias } from "./models/UserAlias.js";
 import { MigrationIntent } from "./models/MigrationIntent.js";
@@ -214,7 +215,14 @@ export async function migrationStatus(token) {
   };
 }
 
-export async function completeRhssoSignup(token) {
+export async function completeRhssoSignup(token, { birthdayDate, organizationStartDate } = {}) {
+  const birthday = parseCalendarDay(birthdayDate);
+  const joinedOrganization = parseCalendarDay(organizationStartDate);
+  const birthMonthDay = birthday ? birthdayDate.slice(5) : null;
+  const birthYear = birthday ? Number(birthdayDate.slice(0, 4)) : null;
+  if (!isBirthDate(birthMonthDay, birthYear) || !joinedOrganization || joinedOrganization > new Date()) {
+    throw httpError(400, "A valid birth date and organization start date that are not in the future are required.");
+  }
   const payload = verifyIntentToken(token);
   let completedUser;
   const session = await mongoose.startSession();
@@ -235,6 +243,9 @@ export async function completeRhssoSignup(token) {
           username,
           displayName: String(intent.targetIdentityLabel || username).trim().slice(0, 64),
           passwordHash,
+          birthday: birthMonthDay,
+          birthYear,
+          organizationStartDate,
           rhssoIssuer: intent.targetIssuer,
           rhssoSubject: intent.targetSubject,
           authOrigin: "rhsso",
@@ -256,7 +267,7 @@ export async function completeRhssoSignup(token) {
   }
   if (!completedUser) throw httpError(409, "The RHSSO account could not be created.");
   emitAll("user:new", completedUser.toPublicJSON());
-  return { token: signToken(completedUser), user: completedUser.toPublicJSON() };
+  return { token: signToken(completedUser), user: completedUser.toSelfJSON() };
 }
 
 async function availableIntentUsername(value, session) {
@@ -397,5 +408,5 @@ export async function completeMigration(token, { username: requestedUsername, pa
   });
   emitAll("user:update", { user: publicUser, previousUsername, aliases: publicUser.aliases });
   await disconnectUserSockets(completedUser._id);
-  return { token: signToken(completedUser), user: publicUser };
+  return { token: signToken(completedUser), user: { ...completedUser.toSelfJSON(), aliases: publicUser.aliases } };
 }

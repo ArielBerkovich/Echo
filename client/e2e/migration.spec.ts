@@ -34,6 +34,9 @@ test("a logged-out local account can become a new local identity without losing 
     id: registered.user.id,
     username: newUsername,
     displayName: "Migration Source",
+    birthday: registered.user.birthday,
+    birthYear: registered.user.birthYear,
+    organizationStartDate: registered.user.organizationStartDate,
     aliases: [oldUsername],
   });
 
@@ -108,6 +111,8 @@ test("the account-creation UI migrates a logged-out local user", async ({ page }
 
   await expect(page.getByTestId("rail-logout")).toBeVisible();
   await expect(page.getByText("Preserved Person", { exact: true }).first()).toBeVisible();
+  await expect(page.getByTestId("profile-completion-modal")).toHaveCount(0);
+  await expect(page.getByTestId("composer-editor")).toBeVisible();
   const token = await page.evaluate(() => localStorage.getItem("echo.token"));
   const me = await page.request.get("/api/auth/me", {
     headers: { Authorization: `Bearer ${token}` },

@@ -412,6 +412,36 @@ ipcMain.handle("echo:clear-auth-token", () => {
   return { ok: true };
 });
 ipcMain.handle("echo:start-rhsso-login", () => startRhssoLogin());
+
+const migrationMethods = new Map([
+  ["start", "POST"],
+  ["status", "GET"],
+  ["attach-source", "POST"],
+  ["create-rhsso-user", "POST"],
+  ["confirm", "POST"],
+]);
+
+ipcMain.handle("echo:account-migration", async (event, action, payload) => {
+  const contents = mainWindow?.webContents;
+  const method = migrationMethods.get(action);
+  const baseUrl = backendUrl();
+  if (!contents || event.senderFrame !== contents.mainFrame || !method || !baseUrl) {
+    throw new Error("Invalid account migration request");
+  }
+  // Native session requests can use the HttpOnly cookie set by the login
+  // window. The file renderer's cross-site requests cannot send it.
+  const response = await contents.session.fetch(`${baseUrl.replace(/\/+$/, "")}/api/auth/migration/${action}`, {
+    method,
+    credentials: "include",
+    redirect: "error",
+    signal: AbortSignal.timeout(30_000),
+    ...(method === "POST" ? {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload ?? {}),
+    } : {}),
+  });
+  return { status: response.status, body: await response.text() };
+});
 ipcMain.handle("echo:get-fullscreen", () => ({
   ok: true,
   fullScreen: Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()),

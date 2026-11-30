@@ -44,6 +44,8 @@ test("signs in through RHSSO, sends messages, and signs out from the Electron sh
     const creationModal = mainWindow.getByTestId("creation-migration-modal");
     await expect(creationModal.or(mainWindow.getByTestId("rail-logout"))).toBeVisible();
     if (await creationModal.isVisible().catch(() => false)) {
+      await creationModal.getByLabel("Date of birth").fill("1994-06-12");
+      await creationModal.getByLabel("Date you joined the organization").fill("2021-09-06");
       await creationModal.getByRole("button", { name: "Create a new Echo account" }).click();
     }
 
@@ -56,6 +58,7 @@ test("signs in through RHSSO, sends messages, and signs out from the Electron sh
     if (await skipTour.isVisible().catch(() => false)) await skipTour.click();
     await expect(mainWindow.locator(".wt-overlay")).toHaveCount(0);
 
+    await expect(mainWindow.getByTestId("profile-completion-modal")).toHaveCount(0);
     const composer = mainWindow.getByTestId("composer-editor");
     await expect(composer).toBeVisible();
     const messages = [1, 2, 3].map(
