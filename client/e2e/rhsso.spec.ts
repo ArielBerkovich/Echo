@@ -234,6 +234,11 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
       adminToken = (await adminLogin.json()).token;
     }
 
+    const adminOnboarded = await request.post("/api/users/me/onboarded", {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminOnboarded.ok()).toBeTruthy();
+
     const username = `recover.${uniqueSuffix("sso").replace(/[^a-z0-9]/gi, "").slice(-16)}`;
     const rhssoPassword = "RhssoRecoveryFixture1";
     const echoPassword = "EchoRecoveryFixture1";
