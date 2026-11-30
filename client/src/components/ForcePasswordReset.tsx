@@ -33,8 +33,8 @@ export default function ForcePasswordReset({ user, onDone, onCancel }) {
     try {
       // No current password needed — the account is on a one-time password and
       // the user is already authenticated with it.
-      const { user: updated } = await api.changePassword(undefined, newPassword);
-      onDone(updated);
+      const session = await api.changePassword(undefined, newPassword);
+      onDone(session);
       reset();
     } catch (err) {
       setError(translateError(err.message));

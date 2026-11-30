@@ -1604,7 +1604,7 @@ export default function App() {
       <>
         <ForcePasswordReset
           user={user}
-          onDone={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
+          onDone={handleAuthed}
           onCancel={handleLogout}
         />
         {showSessionExpiredDialog ? <SessionExpiredDialog onSignOut={handleLogout} /> : null}
