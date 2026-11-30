@@ -14,6 +14,18 @@ export type WhatsNewRelease = {
 // Keep release notes in the renderer so they work for air-gapped deployments
 // and always match the desktop binary that shipped them.
 const RELEASES: Record<string, WhatsNewRelease> = {
+  "0.60.0": {
+    id: "0.60.0",
+    title: "What's new in 0.60.0",
+    summary: "If you’re locked out of RHSSO, you can now recover access to your Echo account with help from a workspace admin.",
+    items: [
+      {
+        title: "Password recovery for RHSSO accounts",
+        description: "Use Forgot password? to request a temporary password from your workspace admin. After setting an Echo password, you can sign in to the same account with either RHSSO or your username and Echo password.",
+        category: "New",
+      },
+    ],
+  },
   "0.59.0": {
     id: "0.59.0",
     title: "What's new in 0.59.0",
