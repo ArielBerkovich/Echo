@@ -601,12 +601,11 @@ export default function App() {
   const profileDatesComplete = !!(user?.birthday && user?.birthYear != null && user?.organizationStartDate);
   const celebrationUserId = user?.mustResetPassword || sessionExpired || (!user?.isAdmin && !profileDatesComplete) ? null : user?.id;
 
-  const birthYear = user?.birthYear;
   const organizationStartDate = user?.organizationStartDate;
   const organizationStartYear = Number(organizationStartDate?.slice(0, 4));
-  const showBirthday = useCallback((year: number) => {
-    setCelebrations(queue => [...queue, { kind: "birthday", age: birthYear == null ? null : year - birthYear }]);
-  }, [birthYear]);
+  const showBirthday = useCallback(() => {
+    setCelebrations(queue => [...queue, { kind: "birthday", age: null }]);
+  }, []);
   const showOrganizationAnniversary = useCallback((year: number) => {
     setCelebrations(queue => [...queue, { kind: "anniversary", age: year - organizationStartYear }]);
   }, [organizationStartYear]);
