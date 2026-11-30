@@ -130,7 +130,7 @@ async function loginOrRegisterUser(page, user) {
   return retryResponse.json();
 }
 
-async function ensureWorkspaceAdmin(page) {
+export async function ensureWorkspaceAdmin(page) {
   const statusResponse = await request(page, "get", "/api/auth/setup-status");
   const { needsSetup } = await statusResponse.json();
   if (!needsSetup) return;

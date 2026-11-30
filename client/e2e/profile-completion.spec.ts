@@ -130,3 +130,39 @@ test("public profiles expose birth date and tenure, and the API rejects clearing
   });
   expect(clearOrganizationDate.status()).toBe(400);
 });
+
+test("annual claims are atomic, retryable, and independent across celebrations", async ({ page }) => {
+  const username = `celebration.claims${uniqueSuffix("claim").replace(/[^a-z0-9]/gi, "").slice(-12)}`;
+  const created = await registerUser(page, { username, displayName: "Celebration Claims" });
+  const headers = { Authorization: `Bearer ${created.token}` };
+  const date = new Date().toISOString().slice(0, 10);
+  const monthDay = date.slice(5);
+  const startYear = monthDay === "02-29" ? 2020 : 2021;
+  const saved = await page.request.patch(apiRequestUrl("/api/users/me"), {
+    headers,
+    data: { birthday: monthDay, birthYear: 2000, organizationStartDate: `${startYear}-${monthDay}` },
+  });
+  expect(saved.ok()).toBeTruthy();
+
+  const firstId = "a".repeat(32);
+  const secondId = "b".repeat(32);
+  const claim = async (kind: string, claimId: string) => {
+    const response = await page.request.post(apiRequestUrl(`/api/users/me/${kind}`), {
+      headers,
+      data: { date, claimId },
+    });
+    expect(response.ok()).toBeTruthy();
+    return (await response.json()).show;
+  };
+  const results = await Promise.all([
+    claim("birthday-celebration", firstId),
+    claim("birthday-celebration", secondId),
+  ]);
+  expect(results.filter(Boolean)).toHaveLength(1);
+  const winner = results[0] ? firstId : secondId;
+  const loser = results[0] ? secondId : firstId;
+  expect(await claim("birthday-celebration", winner)).toBe(true);
+  expect(await claim("birthday-celebration", loser)).toBe(false);
+  expect(await claim("organization-anniversary", loser)).toBe(true);
+  expect(await claim("organization-anniversary", winner)).toBe(false);
+});

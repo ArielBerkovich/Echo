@@ -599,7 +599,7 @@ export default function App() {
 
   const birthday = user?.birthday;
   const profileDatesComplete = !!(user?.birthday && user?.birthYear != null && user?.organizationStartDate);
-  const birthdayUserId = user?.mustResetPassword || sessionExpired || (!user?.isAdmin && !profileDatesComplete) ? null : user?.id;
+  const celebrationUserId = user?.mustResetPassword || sessionExpired || (!user?.isAdmin && !profileDatesComplete) ? null : user?.id;
 
   const birthYear = user?.birthYear;
   const organizationStartDate = user?.organizationStartDate;
@@ -610,9 +610,9 @@ export default function App() {
   const showOrganizationAnniversary = useCallback((year: number) => {
     setCelebrations(queue => [...queue, { kind: "anniversary", age: year - organizationStartYear }]);
   }, [organizationStartYear]);
-  useAnnualCelebration(birthdayUserId, birthday, api.claimBirthdayCelebration, showBirthday);
+  useAnnualCelebration(celebrationUserId, birthday, api.claimBirthdayCelebration, showBirthday);
   useAnnualCelebration(
-    workspaceQuery.isLoading ? null : birthdayUserId,
+    workspaceQuery.isLoading ? null : celebrationUserId,
     organizationStartDate?.slice(5),
     api.claimOrganizationAnniversary,
     showOrganizationAnniversary,

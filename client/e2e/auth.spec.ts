@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openLocalAuth, registerUser, requestAsToken, uniqueSuffix } from "./helpers.js";
+import { ensureWorkspaceAdmin, openLocalAuth, registerUser, requestAsToken, uniqueSuffix } from "./helpers.js";
 
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || "Password1";
 
@@ -118,8 +118,7 @@ test("registration rejects weak passwords", async ({ page }) => {
 });
 
 test("registration rejects accounts without both required dates", async ({ page }) => {
-  const setup = await page.request.get("/api/auth/setup-status");
-  test.skip((await setup.json()).needsSetup, "The first workspace admin is exempt from both dates");
+  await ensureWorkspaceAdmin(page);
   const username = `missing.dates${uniqueSuffix("auth").replace(/[^a-z0-9]/gi, "").slice(-12)}`;
   const response = await page.request.post("/api/auth/register", {
     data: { username, firstName: "Missing", lastName: "Dates", password: "Password1" },
