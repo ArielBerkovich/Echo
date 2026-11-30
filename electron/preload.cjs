@@ -52,4 +52,7 @@ contextBridge.exposeInMainWorld("echoDesktopAuth", {
   startRhssoLogin() {
     return ipcRenderer.invoke("echo:start-rhsso-login");
   },
+  accountMigration(action, payload) {
+    return ipcRenderer.invoke("echo:account-migration", action, payload);
+  },
 });
