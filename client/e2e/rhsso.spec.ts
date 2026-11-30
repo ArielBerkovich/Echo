@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { registerUser, uniqueSuffix } from "./helpers.js";
+import { openLocalAuth, registerUser, uniqueSuffix } from "./helpers.js";
 
 // ---------------------------------------------------------------------------
 // RHSSO / Keycloak E2E tests
@@ -94,13 +94,13 @@ test.describe("RHSSO login flows (Mocked, runs in every test run)", () => {
 
     // 4. RHSSO is the primary option; local login is available on the next view.
     await expect(page.getByRole("button", { name: "Sign in with RHSSO" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sign in with local account" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in with username and password" })).toBeVisible();
     expect(redirectAttempted).toBe(false);
-    await page.getByRole("button", { name: "Sign in with local account" }).click();
+    await page.getByRole("button", { name: "Sign in with username and password" }).click();
     await expect(page.getByRole("button", { name: "Back to sign-in options" })).toBeVisible();
     await expect(page.getByLabel("Username")).toBeVisible();
     await page.getByRole("button", { name: "Back to sign-in options" }).click();
-    await expect(page.getByRole("button", { name: "Sign in with local account" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in with username and password" })).toBeVisible();
     await page.getByRole("button", { name: "Sign in with RHSSO" }).click();
     await expect.poll(() => redirectAttempted).toBe(true);
   });
@@ -218,6 +218,102 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     expect(user.username).toBe(RHSSO_USER);
     expect(["Jane Doe", "Or Vazana"]).toContain(user.displayName);
     expect(user.isAdmin).toBe(false);
+  });
+
+  test("recovers an RHSSO account through the admin DM and preserves both sign-in methods (Real)", async ({
+    browser, page, request,
+  }) => {
+    let adminToken = process.env.E2E_ADMIN_TOKEN;
+    if (!adminToken) {
+      const adminLogin = await request.post("/api/auth/login", {
+        data: { username: "admin", password: process.env.E2E_ADMIN_PASSWORD || "Password1" },
+      });
+      test.skip(!adminLogin.ok() && !process.env.E2E_ADMIN_PASSWORD,
+        "Set E2E_ADMIN_PASSWORD or E2E_ADMIN_TOKEN for RHSSO recovery coverage");
+      expect(adminLogin.ok()).toBeTruthy();
+      adminToken = (await adminLogin.json()).token;
+    }
+
+    const adminOnboarded = await request.post("/api/users/me/onboarded", {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminOnboarded.ok()).toBeTruthy();
+
+    const username = `recover.${uniqueSuffix("sso").replace(/[^a-z0-9]/gi, "").slice(-16)}`;
+    const rhssoPassword = "RhssoRecoveryFixture1";
+    const echoPassword = "EchoRecoveryFixture1";
+    await createRhssoUser(request, username, rhssoPassword);
+
+    async function signInWithRhsso(tab) {
+      await tab.goto("/");
+      await tab.getByRole("button", { name: "Sign in with RHSSO" }).click();
+      await tab.waitForURL((url) => url.origin === RHSSO_ORIGIN);
+      await tab.locator("#username").fill(username);
+      await tab.locator("#password").fill(rhssoPassword);
+      await tab.locator("#kc-login").click();
+      await tab.waitForURL((url) => url.origin === ECHO_ORIGIN);
+    }
+
+    async function signedInUser(tab) {
+      await expect(tab.getByTestId("rail-logout")).toBeVisible();
+      const token = await tab.evaluate(() => localStorage.getItem("echo.token"));
+      const me = await tab.request.get("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+      expect(me.ok()).toBeTruthy();
+      return (await me.json()).user;
+    }
+
+    await signInWithRhsso(page);
+    await page.getByTestId("creation-migration-modal").getByRole("button", { name: "Create a new Echo account" }).click();
+    const original = await signedInUser(page);
+    expect(original).toMatchObject({ username, canChangePassword: false });
+
+    const recoveryPage = await browser.newPage({ baseURL: ECHO_ORIGIN });
+    const adminPage = await browser.newPage({ baseURL: ECHO_ORIGIN });
+    const ssoPage = await browser.newPage({ baseURL: ECHO_ORIGIN });
+    try {
+      await recoveryPage.goto("/");
+      await openLocalAuth(recoveryPage);
+      await recoveryPage.getByLabel("Username").fill(username);
+      await recoveryPage.getByRole("button", { name: "Forgot password?" }).click();
+      await expect(recoveryPage.getByRole("status")).toContainText("workspace admin has been notified");
+
+      await adminPage.addInitScript((token) => localStorage.setItem("echo.token", token), adminToken);
+      await adminPage.goto("/dms");
+      await adminPage.getByTestId("dm-open-echo").click();
+      const issueButton = adminPage.getByRole("button", { name: `Issue OTP for @${username} and reply` });
+      const issueResponse = adminPage.waitForResponse((response) =>
+        response.request().method() === "POST" && /\/api\/admin\/password-help\/[^/]+\/issue$/.test(response.url())
+      );
+      await issueButton.click();
+      const issued = await issueResponse;
+      expect(issued.ok()).toBeTruthy();
+      const { reply } = await issued.json();
+      const replyMessage = adminPage.getByTestId(`message-${reply.id}`);
+      await expect(replyMessage).toContainText("It expires in 1 hour");
+      const temporaryPassword = (await replyMessage.locator("strong").innerText()).trim();
+      expect(Boolean(temporaryPassword)).toBe(true);
+
+      await recoveryPage.getByTestId("auth-password").fill(temporaryPassword);
+      await recoveryPage.getByRole("button", { name: "Sign in", exact: true }).click();
+      const reset = recoveryPage.locator(".force-reset-card");
+      await reset.getByPlaceholder("New password", { exact: true }).fill(echoPassword);
+      await reset.getByPlaceholder("Confirm new password").fill(echoPassword);
+      await reset.getByRole("button", { name: "Save and continue" }).click();
+      expect(await signedInUser(recoveryPage)).toMatchObject({
+        id: original.id, username, mustResetPassword: false, canChangePassword: true,
+      });
+
+      const passwordLogin = (password) => request.post("/api/auth/login", { data: { username, password } });
+      expect((await passwordLogin(temporaryPassword)).status()).toBe(401);
+      const permanentLogin = await passwordLogin(echoPassword);
+      expect(permanentLogin.ok()).toBeTruthy();
+      expect((await permanentLogin.json()).user.id).toBe(original.id);
+
+      await signInWithRhsso(ssoPage);
+      expect(await signedInUser(ssoPage)).toMatchObject({ id: original.id, username, canChangePassword: true });
+    } finally {
+      await Promise.all([recoveryPage.close(), adminPage.close(), ssoPage.close()]);
+    }
   });
 
   test("does not offer password changes in settings (Real)", async ({ page }) => {

@@ -70,6 +70,7 @@ function generateOtp(len = 12) {
 async function issueOneTimePassword(target) {
   const tempPassword = generateOtp();
   target.passwordHash = await bcrypt.hash(tempPassword, 10);
+  target.echoPasswordEnabled = true;
   target.mustResetPassword = true;
   target.otpExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
   target.tokenVersion = (target.tokenVersion ?? 0) + 1;
@@ -131,7 +132,7 @@ adminRouter.post("/password-help/:messageId/issue", async (req, res) => {
 
   try {
     const target = await User.findById(claimed.passwordHelpRequest.user);
-    if (!target || target.username === "system" || target.isAdmin || target.rhssoSubject) {
+    if (!target || target.username === "system" || target.isAdmin) {
       throw Object.assign(new Error("This account cannot use a one-time password."), { status: 400 });
     }
 
