@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "node:crypto";
 import rateLimit from "express-rate-limit";
 import bcrypt from "bcryptjs";
-import { User, canUseEchoPassword } from "../models/User.js";
+import { User, canUseEchoPassword, isBirthDate } from "../models/User.js";
 import { Channel } from "../models/Channel.js";
 import { signToken } from "../auth.js";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -10,6 +10,7 @@ import { emitAll } from "../realtime.js";
 import { ensureDmChannel } from "../services/conversationService.js";
 import { sendMessage } from "../services/messageService.js";
 import { passwordProblem } from "../password.js";
+import { parseCalendarDay } from "../lib/annualCelebration.js";
 import { usernameCandidate, usernameFromName } from "../lib/usernames.js";
 import { config } from "../config.js";
 import { rhssoUserQuery, rhssoUsername } from "../lib/rhssoUsers.js";
@@ -243,7 +244,7 @@ authRouter.post("/migration/attach-source", authRateLimit, async (req, res) => {
 
 authRouter.post("/migration/create-rhsso-user", authRateLimit, async (req, res) => {
   try {
-    const result = await completeRhssoSignup(migrationIntentToken(req.headers.cookie));
+    const result = await completeRhssoSignup(migrationIntentToken(req.headers.cookie), req.body || {});
     res.setHeader("Set-Cookie", clearMigrationIntentCookie());
     return res.status(201).json(result);
   } catch (error) {
@@ -343,10 +344,18 @@ authRouter.post("/forgot-password", passwordHelpRateLimit, async (req, res) => {
 
 // POST /api/auth/register
 authRouter.post("/register", authRateLimit, async (req, res) => {
-  const { username: requestedUsername, password, firstName, lastName } = req.body || {};
+  const { username: requestedUsername, password, firstName, lastName, birthdayDate, organizationStartDate } = req.body || {};
   const isAdminSetup = !(await User.exists({ username: { $ne: "system" } }));
   const first = String(firstName || "").trim();
   const last = String(lastName || "").trim();
+  const birthday = parseCalendarDay(birthdayDate);
+  const joinedOrganization = parseCalendarDay(organizationStartDate);
+  const birthMonthDay = birthday ? birthdayDate.slice(5) : null;
+  const birthYear = birthday ? Number(birthdayDate.slice(0, 4)) : null;
+  const profileDatesValid = isBirthDate(birthMonthDay, birthYear) && !!joinedOrganization && joinedOrganization <= new Date();
+  if (!isAdminSetup && !profileDatesValid) {
+    return res.status(400).json({ error: "A valid birth date and organization start date that are not in the future are required" });
+  }
   if (!password || (!isAdminSetup && (!first || !last))) {
     return res.status(400).json({
       error: isAdminSetup ? "password is required" : "first name, last name, and password are required",
@@ -402,6 +411,9 @@ authRouter.post("/register", authRateLimit, async (req, res) => {
         lastName: isAdminSetup ? undefined : last,
         displayName: isAdminSetup ? "Admin" : `${first} ${last}`,
         passwordHash,
+        birthday: profileDatesValid ? birthMonthDay : null,
+        birthYear: profileDatesValid ? birthYear : null,
+        organizationStartDate: profileDatesValid ? organizationStartDate : null,
         isAdmin: isFirstUser,
         authOrigin: "local",
       });
@@ -421,7 +433,7 @@ authRouter.post("/register", authRateLimit, async (req, res) => {
     // Let everyone's client pick up the new user live (search, @mentions) so
     // they don't have to refresh to find them.
     emitAll("user:new", user.toPublicJSON());
-    return res.status(201).json({ token: signToken(user), user: user.toPublicJSON() });
+    return res.status(201).json({ token: signToken(user), user: user.toSelfJSON() });
   } catch (err) {
     if (err.name === "ValidationError") {
       return res.status(400).json({ error: err.message });
@@ -449,10 +461,10 @@ authRouter.post("/login", authRateLimit, async (req, res) => {
     return res.status(401).json({ error: "Temporary password has expired. Ask an admin to issue a new one." });
   }
 
-  return res.json({ token: signToken(user), user: user.toPublicJSON() });
+  return res.json({ token: signToken(user), user: user.toSelfJSON() });
 });
 
 // GET /api/auth/me
 authRouter.get("/me", requireAuth, (req, res) => {
-  res.json({ user: req.user.toPublicJSON() });
+  res.json({ user: req.user.toSelfJSON() });
 });

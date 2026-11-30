@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { User } from "./User.js";
+import { ageOnDate, isBirthDate, organizationTenureYears, User } from "./User.js";
 
 describe("User.toPublicJSON", () => {
   it("exposes built-in avatar overrides", () => {
@@ -23,6 +23,8 @@ describe("User.toPublicJSON", () => {
 
     assert.deepEqual(Object.keys(json).sort(), [
       "avatarUrl",
+      "birthYear",
+      "birthday",
       "canChangePassword",
       "deprecated",
       "displayName",
@@ -88,4 +90,49 @@ describe("User.toPublicJSON", () => {
       assert.equal(user.toPublicJSON().deprecated, deprecated);
     }
   }
+});
+
+describe("User birthday", () => {
+  it("validates recurring dates, including leap day", () => {
+    const user = new User({ username: "birthday", displayName: "Birthday", passwordHash: "hash" });
+    assert.equal(user.toSelfJSON().birthday, null);
+    for (const birthday of ["02-29", "12-31", null]) {
+      user.birthday = birthday;
+      assert.equal(user.validateSync(), undefined);
+    }
+    for (const birthday of ["02-30", "04-31", "00-01", "01-00", "1-01", "2000-01-01"]) {
+      user.birthday = birthday;
+      assert.ok(user.validateSync()?.errors.birthday);
+    }
+  });
+
+  it("includes the birthday in public and account-owner payloads", () => {
+    const user = new User({ username: "birthday", displayName: "Birthday", passwordHash: "hash", birthday: "02-29", birthYear: 2000, organizationStartDate: "2020-05-24" });
+    assert.equal(user.toSelfJSON().birthday, "02-29");
+    assert.equal(user.toSelfJSON().birthYear, 2000);
+    assert.equal(user.toPublicJSON().birthday, "02-29");
+    assert.equal(user.toPublicJSON().birthYear, 2000);
+    assert.equal(user.toSelfJSON().organizationStartDate, "2020-05-24");
+    assert.equal(Object.hasOwn(user.toPublicJSON(), "organizationStartDate"), false);
+  });
+});
+
+it("calculates age at the date boundary and rejects impossible birth dates", () => {
+  const before = new Date("2026-05-23T23:59:59Z");
+  const on = new Date("2026-05-24T00:00:00Z");
+  assert.equal(ageOnDate("05-24", 2000, before), 25);
+  assert.equal(ageOnDate("05-24", 2000, on), 26);
+  assert.equal(ageOnDate("05-24", null, on), null);
+  assert.equal(ageOnDate("05-24", 2026, on), 0);
+  assert.equal(isBirthDate("05-24", 2026, before), false);
+  assert.equal(isBirthDate("02-29", 2001, on), false);
+  assert.equal(isBirthDate("02-29", 2000, on), true);
+  assert.equal(isBirthDate("02-29", "2000", on), false);
+});
+
+it("calculates organization tenure at the anniversary boundary", () => {
+  assert.equal(organizationTenureYears("2021-11-30", new Date("2026-11-29T23:59:59Z")), 4);
+  assert.equal(organizationTenureYears("2021-11-30", new Date("2026-11-30T00:00:00Z")), 5);
+  assert.equal(organizationTenureYears("2026-12-01", new Date("2026-11-30T00:00:00Z")), null);
+  assert.equal(organizationTenureYears("2021-02-30", new Date("2026-11-30T00:00:00Z")), null);
 });

@@ -4,9 +4,11 @@ import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { api, consumeRhssoCallback, getToken, restoreNativeToken, setToken, subscribeAuthExpired } from "./api.js";
 import { disconnectSocket } from "./socket.js";
 import { useRealtime } from "./lib/useRealtime.js";
+import { useAnnualCelebration } from "./lib/useAnnualCelebration.js";
 import { useActivityReads } from "./lib/useActivityReads.js";
 import Login from "./components/Login.js";
 import ForcePasswordReset from "./components/ForcePasswordReset.js";
+import ProfileCompletionModal from "./components/ProfileCompletionModal.js";
 import WorkspaceNavigation from "./components/WorkspaceNavigation.js";
 import WorkspaceOverlays from "./components/WorkspaceOverlays.js";
 import WorkspaceContent from "./components/WorkspaceContent.js";
@@ -32,6 +34,8 @@ import {
 } from "./lib/recentConversations.js";
 import { useHotkeys } from "react-hotkeys-hook";
 import AppErrorBoundary from "./components/AppErrorBoundary.js";
+
+const BirthdayCelebration = lazy(() => import("./components/BirthdayCelebration.js"));
 
 const HIDDEN_KEY = "echo.hiddenChannels";
 function loadHidden() {
@@ -76,6 +80,7 @@ export default function App() {
   const [initialRoute] = useState(() => currentRoute(location));
   const [rhssoError] = useState(() => consumeRhssoCallback());
   const [user, setUser] = useState(null);
+  const [celebrations, setCelebrations] = useState<Array<{ kind: "birthday" | "anniversary"; age: number | null }>>([]);
   const [loading, setLoading] = useState(true);
   const [startupUnavailable, setStartupUnavailable] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -592,6 +597,29 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [hasConnectionIssue]);
 
+  const birthday = user?.birthday;
+  const profileDatesComplete = !!(user?.birthday && user?.birthYear != null && user?.organizationStartDate);
+  const birthdayUserId = user?.mustResetPassword || sessionExpired || (!user?.isAdmin && !profileDatesComplete) ? null : user?.id;
+
+  const birthYear = user?.birthYear;
+  const organizationStartDate = user?.organizationStartDate;
+  const organizationStartYear = Number(organizationStartDate?.slice(0, 4));
+  const showBirthday = useCallback((year: number) => {
+    setCelebrations(queue => [...queue, { kind: "birthday", age: birthYear == null ? null : year - birthYear }]);
+  }, [birthYear]);
+  const showOrganizationAnniversary = useCallback((year: number) => {
+    setCelebrations(queue => [...queue, { kind: "anniversary", age: year - organizationStartYear }]);
+  }, [organizationStartYear]);
+  useAnnualCelebration(birthdayUserId, birthday, api.claimBirthdayCelebration, showBirthday);
+  useAnnualCelebration(
+    workspaceQuery.isLoading ? null : birthdayUserId,
+    organizationStartDate?.slice(5),
+    api.claimOrganizationAnniversary,
+    showOrganizationAnniversary,
+    organizationStartYear + 1,
+  );
+  const celebration = celebrations[0];
+
   // Restore the session on load if a token is present.
   useEffect(() => {
     let cancelled = false;
@@ -911,6 +939,7 @@ export default function App() {
     queryClient.clear();
     restoredUserRef.current = null;
     setUser(null);
+    setCelebrations([]);
     setAllChannels([]);
     setCatalogCounts(null);
     setRecents([]);
@@ -1528,10 +1557,10 @@ export default function App() {
   // follows the user across browsers), after the workspace has had a moment to
   // render so the tour can spotlight real elements.
   useEffect(() => {
-    if (loading || !user || user.onboarded) return;
+    if (loading || !user || user.onboarded || celebration) return;
     const t = setTimeout(openWalkthrough, 700);
     return () => clearTimeout(t);
-  }, [loading, user]);
+  }, [loading, user, celebration]);
 
   function openWalkthrough() {
     const general = channels.find((channel) => channel.name.toLowerCase() === "general");
@@ -1614,6 +1643,22 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {!user.isAdmin && !profileDatesComplete && (
+        <ProfileCompletionModal user={user} onCompleted={(updated) => setUser((previous) => ({ ...previous, ...updated }))} />
+      )}
+      {celebration && !showSessionExpiredDialog && (
+        <Suspense fallback={null}>
+          <BirthdayCelebration
+            key={celebration.kind}
+            kind={celebration.kind}
+            name={user.displayName}
+            workspaceName={workspace?.name || "Echo"}
+            workspaceLogoUrl={workspace?.logoUrl || null}
+            age={celebration.age}
+            onClose={() => setCelebrations(queue => queue.slice(1))}
+          />
+        </Suspense>
+      )}
       {connectionBannerVisible && hasConnectionIssue && (
         <div
           className={`connection-banner ${connectionStatus === "recovering" ? "is-recovering" : "is-reconnecting"}`}

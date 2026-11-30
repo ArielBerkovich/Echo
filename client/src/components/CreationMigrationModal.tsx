@@ -15,6 +15,8 @@ export default function CreationMigrationModal({
   const [oldPassword, setOldPassword] = useState("");
   const [targetUsername, setTargetUsername] = useState(newAccount?.username || "");
   const [targetLabel, setTargetLabel] = useState("");
+  const [birthdayDate, setBirthdayDate] = useState("");
+  const [organizationStartDate, setOrganizationStartDate] = useState("");
   const [showMigration, setShowMigration] = useState(kind === "local");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -79,7 +81,7 @@ export default function CreationMigrationModal({
     setError("");
     setBusy(true);
     try {
-      completeAuthentication(await api.createRhssoUser());
+      completeAuthentication(await api.createRhssoUser({ birthdayDate, organizationStartDate }));
     } catch (err) {
       setError(translateError(err.message));
       setBusy(false);
@@ -107,12 +109,20 @@ export default function CreationMigrationModal({
             <p>
               {t("migrationSignedInAs").replace("{identity}", targetLabel || t("migrationYourRhssoIdentity"))}
             </p>
+            <label className="field">
+              <span>{t("birthdayDate")}</span>
+              <input className="auth-date-input" type="date" required max={new Date().toISOString().slice(0, 10)} value={birthdayDate} onChange={(event) => setBirthdayDate(event.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t("organizationStartDate")}</span>
+              <input className="auth-date-input" type="date" required max={new Date().toISOString().slice(0, 10)} value={organizationStartDate} onChange={(event) => setOrganizationStartDate(event.target.value)} />
+            </label>
             {error ? <span className="field-hint error small">{error}</span> : null}
             <div className="creation-choice-actions">
               <button
                 type="button"
                 className="btn-primary"
-                disabled={busy}
+                disabled={busy || !birthdayDate || !organizationStartDate}
                 onClick={() => setShowMigration(true)}
               >
                 {t("migrationBringOldHistory")}
@@ -120,7 +130,7 @@ export default function CreationMigrationModal({
               <button
                 type="button"
                 className="btn-secondary"
-                disabled={busy}
+                disabled={busy || !birthdayDate || !organizationStartDate}
                 onClick={createRhssoAccount}
               >
                 {busy ? <span className="spinner" /> : t("migrationCreateNewAccount")}

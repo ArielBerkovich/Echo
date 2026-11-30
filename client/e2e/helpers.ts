@@ -66,7 +66,14 @@ export async function openRailAction(page, action, { keyboard = false } = {}) {
 export async function registerUser(page, { username, password = DEFAULT_PASSWORD, displayName }) {
   const [firstName, ...lastParts] = String(displayName || "Test User").split(/\s+/);
   const registration = () => request(page, "post", "/api/auth/register", {
-    data: { username, password, firstName, lastName: lastParts.join(" ") || "User" },
+    data: {
+      username,
+      password,
+      firstName,
+      lastName: lastParts.join(" ") || "User",
+      birthdayDate: "2000-05-24",
+      organizationStartDate: "2020-05-24",
+    },
   });
 
   let response = await registration();
@@ -107,6 +114,8 @@ async function loginOrRegisterUser(page, user) {
       password: user.password,
       firstName: String(user.displayName).split(/\s+/)[0],
       lastName: String(user.displayName).split(/\s+/).slice(1).join(" ") || "User",
+      birthdayDate: "2000-05-24",
+      organizationStartDate: "2020-05-24",
     },
   });
   if (!registerResponse.ok() && registerResponse.status() !== 409) {

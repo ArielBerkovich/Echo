@@ -32,6 +32,13 @@ const personNameInput = z
   .max(64, "Name must be 64 characters or fewer")
   .regex(/^[A-Za-z]+$/, "Name can only contain English letters");
 
+const requiredCalendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date")
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+      && value <= new Date().toISOString().slice(0, 10);
+  }, "Enter a valid date that is not in the future");
+
 export const passwordSchema = z.string().superRefine((value, ctx) => {
   const problem = passwordProblem(value);
   if (problem) {
@@ -64,6 +71,8 @@ export function authSchema(mode) {
       username: usernameInput,
       password: passwordSchema,
       confirmPassword: z.string().min(1, "Please confirm your password"),
+      birthdayDate: requiredCalendarDate,
+      organizationStartDate: requiredCalendarDate,
     })
     .refine((values) => values.password === values.confirmPassword, {
       path: ["confirmPassword"],

@@ -1233,6 +1233,69 @@ test("opens a profile from an @mention in a message", async ({ page }) => {
   await expect(page.getByTestId("profile-modal")).toBeVisible();
   await expect(page.getByTestId("profile-modal")).toContainText(fixture.alice.displayName);
   await expect(page.getByTestId("profile-modal")).toContainText(`@${fixture.alice.username}`);
+  await expect(page.getByTestId("profile-modal")).toContainText("Birthday");
+  await expect(page.getByTestId("profile-modal")).toContainText("May 24");
+  await expect(page.getByTestId("profile-modal")).toContainText(/Time at organization[\s\S]*(?:years|year)/);
+  await expect(page.getByTestId("profile-modal")).toContainText(/Age \d+/);
+});
+
+test("marks users whose birthday is today in messages and their profile", async ({ page }) => {
+  const today = new Date();
+  const monthDay = (date: Date) => String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  await requestAsToken(page, fixture.alice.token, "/users/me", {
+    method: "PATCH",
+    body: { birthday: monthDay(tomorrow), birthYear: 2000 },
+  });
+  await requestAsToken(page, fixture.bob.token, "/users/me", {
+    method: "PATCH",
+    body: { birthday: monthDay(today), birthYear: 2000 },
+  });
+
+  const aliceMessage = await requestAsToken(page, fixture.alice.token, "/messages/upsert", {
+    method: "POST",
+    body: {
+      channelId: fixture.generalChannel.id,
+      body: "Non-birthday status check " + fixture.suffix,
+      externalKey: "non-birthday-status-" + fixture.suffix,
+    },
+  });
+  const bobMessage = await requestAsToken(page, fixture.bob.token, "/messages/upsert", {
+    method: "POST",
+    body: {
+      channelId: fixture.generalChannel.id,
+      body: "Birthday status check " + fixture.suffix,
+      externalKey: "birthday-status-" + fixture.suffix,
+    },
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/channels/general");
+  const bobDmRow = dmRow(page, fixture.bob.displayName);
+  await expect(bobDmRow.getByTestId("birthday-status")).toContainText("Birthday today");
+  await expect(bobDmRow.locator(".avatar-wrap").getByTestId("birthday-status")).toHaveCount(0);
+  const bobRow = messageById(page, bobMessage.message.id);
+  await expect(bobRow.getByTestId("birthday-status")).toContainText("Birthday today");
+  await expect(messageById(page, aliceMessage.message.id).getByTestId("birthday-status")).toHaveCount(0);
+
+  await bobRow.locator(".author-btn").click();
+  const profile = page.getByTestId("profile-modal");
+  await expect(profile.getByTestId("birthday-status")).toContainText("Birthday today");
+  await expect(profile.getByTestId("profile-facts")).toContainText("Birthday");
+  await expect(profile.getByTestId("profile-facts")).toContainText("Age " + (today.getFullYear() - 2000));
+  await profile.getByTestId("profile-close").click();
+
+  await page.getByTestId("rail-dms").click();
+  await dmRow(page, fixture.bob.displayName).locator(".dm-open").click();
+  await expect(page.getByTestId("channel-header").getByTestId("birthday-status")).toContainText("Birthday today");
+
+  const search = page.getByTestId("search-input");
+  await search.fill(fixture.bob.username);
+  const searchResult = page.getByTestId("search-user-" + slug(fixture.bob.username));
+  await expect(searchResult).toBeVisible();
+  await expect(searchResult.getByTestId("birthday-status")).toContainText("Birthday today");
 });
 
 test("localizes profile presence and message action in Hebrew", async ({ page }) => {

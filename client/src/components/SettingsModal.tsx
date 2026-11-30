@@ -1,7 +1,7 @@
 import AIIntegration from "./AIIntegration.js";
 import AzureWorkItemsIntegration from "./AzureWorkItemsIntegration.js";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Building2Icon, CheckIcon, ChevronDownIcon, Code2Icon, DownloadIcon, GitPullRequestIcon, KeyboardIcon, Maximize2Icon, Minimize2Icon, PaletteIcon, PlugZapIcon, SlidersHorizontalIcon, UserRoundIcon, WebhookIcon } from "lucide-react";
+import { Building2Icon, CalendarDaysIcon, CheckIcon, ChevronDownIcon, Code2Icon, DownloadIcon, GitPullRequestIcon, KeyboardIcon, Maximize2Icon, Minimize2Icon, PaletteIcon, PlugZapIcon, SlidersHorizontalIcon, UserRoundIcon, WebhookIcon } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { api, getBackendUrl } from "../api.js";
@@ -183,6 +183,16 @@ export default function SettingsModal({
 }) {
   const { language, setLanguage, t, translateError } = useI18n();
   const [displayName, setDisplayName] = useState(user.displayName);
+  const storedBirthDate = user.birthYear == null ? "" : `${user.birthYear}-${user.birthday}`;
+  const [birthDate, setBirthDate] = useState(storedBirthDate);
+  const [editingBirthday, setEditingBirthday] = useState(false);
+  const [birthdayError, setBirthdayError] = useState("");
+  const birthdayEditButton = useRef<HTMLButtonElement>(null);
+  const savedBirthday = user.birthday
+    ? new Intl.DateTimeFormat(language, { month: "long", day: "numeric", year: user.birthYear == null ? undefined : "numeric", timeZone: "UTC" })
+      .format(new Date(`${user.birthYear ?? 2000}-${user.birthday}T00:00:00Z`))
+    : t("birthdayUnset");
+  const latestCalendarDate = new Date().toISOString().slice(0, 10);
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -190,6 +200,9 @@ export default function SettingsModal({
   const [activeTab, setActiveTab] = useState(settingsTab);
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
+  const [organizationStartDate, setOrganizationStartDate] = useState(user.organizationStartDate ?? "");
+  const [organizationAnniversaryError, setOrganizationAnniversaryError] = useState("");
+  const [organizationAnniversarySaved, setOrganizationAnniversarySaved] = useState(false);
   const [workspaceName, setWorkspaceName] = useState(workspace.name ?? "Echo");
   const [workspaceLogoUrl, setWorkspaceLogoUrl] = useState(workspace.logoUrl || null);
   const [workspaceLogoFile, setWorkspaceLogoFile] = useState(null);
@@ -264,6 +277,10 @@ export default function SettingsModal({
     setDisplayName(user.displayName);
     setAvatarUrl(user.avatarUrl || null);
   }, [user.displayName, user.avatarUrl]);
+
+  useEffect(() => {
+    setOrganizationStartDate(user.organizationStartDate ?? "");
+  }, [user.organizationStartDate]);
 
   useEffect(() => {
     setWorkspaceName(workspace.name ?? "Echo");
@@ -362,6 +379,25 @@ export default function SettingsModal({
     }
   }
 
+  async function saveBirthday(value: string | null) {
+    setBirthdayError("");
+    setBusy(true);
+    try {
+      const { user: updated } = await api.updateProfile({
+        birthday: value ? value.slice(5) : null,
+        birthYear: value ? Number(value.slice(0, 4)) : null,
+      });
+      onUpdated(updated);
+      setEditingBirthday(false);
+      birthdayEditButton.current?.focus();
+      flashSaved();
+    } catch (err) {
+      setBirthdayError(translateError(err.message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveName() {
     if (!nameChanged) return;
     const nextName = displayName.trim();
@@ -400,6 +436,22 @@ export default function SettingsModal({
     setError(null);
     setWorkspaceLogoFile(file);
     setWorkspaceLogoUrl(URL.createObjectURL(file));
+  }
+
+  async function saveOrganizationAnniversary(value: string | null) {
+    setBusy(true);
+    setOrganizationAnniversaryError("");
+    setOrganizationAnniversarySaved(false);
+    try {
+      const { user: updated } = await api.updateProfile({ organizationStartDate: value });
+      onUpdated(updated);
+      setOrganizationStartDate(updated.organizationStartDate ?? "");
+      setOrganizationAnniversarySaved(true);
+    } catch (err) {
+      setOrganizationAnniversaryError(translateError(err.message));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function saveWorkspace() {
@@ -694,7 +746,96 @@ export default function SettingsModal({
                   <button type="button" className="btn-primary" disabled={!nameChanged || busy} onClick={saveName}>{t("save")}</button>
                 </div>
                 </div>
+                <div className="settings-profile-field settings-birthday-field">
+                  <div className="settings-profile-field-label">{t("birthday")}</div>
+                  <div className="settings-birthday">
+                    <div className="settings-birthday-summary">
+                      <div className="settings-birthday-detail">
+                        <span className="settings-birthday-icon" aria-hidden="true"><CalendarDaysIcon size={19} /></span>
+                        <div className="settings-birthday-date">
+                          <span>{savedBirthday}</span>
+                          <p id="settings-birthday-hint">{t("birthdayHint")}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        ref={birthdayEditButton}
+                        className="btn-secondary"
+                        aria-expanded={editingBirthday}
+                        aria-controls="settings-birthday-editor"
+                        onClick={() => {
+                          if (busy) return;
+                          setBirthDate(storedBirthDate);
+                          setBirthdayError("");
+                          setEditingBirthday(!editingBirthday);
+                        }}
+                        aria-disabled={busy || undefined}
+                      >
+                        {editingBirthday ? t("cancel") : user.birthday ? t("edit") : t("addBirthday")}
+                      </button>
+                    </div>
+                    <div id="settings-birthday-editor" hidden={!editingBirthday}>
+                      {editingBirthday && (
+                        <form onSubmit={(event) => {
+                          event.preventDefault();
+                          if (!busy && birthDate && birthDate !== storedBirthDate) saveBirthday(birthDate);
+                        }}>
+                          <label className="settings-birthday-picker">
+                            {t("birthdayDate")}
+                            <input
+                              className="settings-input"
+                              type="date"
+                              min="1000-01-01"
+                              max={latestCalendarDate}
+                              value={birthDate}
+                              onChange={(event) => {
+                                setBirthDate(event.target.value);
+                                setBirthdayError("");
+                              }}
+                              aria-describedby={birthdayError ? "settings-birthday-error" : "settings-birthday-hint"}
+                              aria-invalid={!!birthdayError}
+                              disabled={busy}
+                              required
+                            />
+                          </label>
+                          {birthdayError && <div className="error" id="settings-birthday-error" role="alert">{birthdayError}</div>}
+                          <div className="settings-birthday-actions">
+                            <button type="submit" className="btn-primary"
+                              disabled={!birthDate || birthDate === storedBirthDate || busy}>{t("save")}</button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
+            </section>
+            <section className="settings-section">
+              <h3>{t("organizationAnniversary")}</h3>
+              <p className="settings-hint" id="organization-anniversary-hint">{t("organizationAnniversaryHint")}</p>
+              <form className="organization-anniversary-form" onSubmit={event => {
+                event.preventDefault();
+                if (!busy && organizationStartDate) saveOrganizationAnniversary(organizationStartDate);
+              }}>
+                <label className="settings-birthday-picker">
+                  {t("organizationStartDate")}
+                  <input className="settings-input" type="date" min="1000-01-01" max={latestCalendarDate}
+                    required disabled={busy} value={organizationStartDate}
+                    aria-describedby={organizationAnniversaryError ? "organization-anniversary-error" : "organization-anniversary-hint"}
+                    aria-invalid={!!organizationAnniversaryError}
+                    onChange={event => {
+                      setOrganizationStartDate(event.target.value);
+                      setOrganizationAnniversarySaved(false);
+                      setOrganizationAnniversaryError("");
+                    }} />
+                </label>
+                {organizationAnniversaryError && <div className="error" id="organization-anniversary-error" role="alert">{organizationAnniversaryError}</div>}
+                <div className="workspace-branding-actions">
+                  <button type="submit" className="btn-primary"
+                    disabled={busy || !organizationStartDate || organizationStartDate === user.organizationStartDate}>{t("save")}</button>
+                  {organizationAnniversarySaved && <span className="workspace-save-status" role="status">{t("saved")} ✓</span>}
+                </div>
+              </form>
             </section>
             <section className="settings-section">
               <h3>{t("desktopNotifications")}</h3>
@@ -856,6 +997,7 @@ export default function SettingsModal({
               </div>
             </div>
           </section>}
+
 
           {activeTab === "integrations" && user.isAdmin && <section className="integration-page">
             <div className="integration-page-heading">

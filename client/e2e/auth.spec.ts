@@ -108,12 +108,25 @@ test("forgot password delivers Echo's one-time-password instructions to the admi
 test("registration rejects weak passwords", async ({ page }) => {
   const username = `weak.user${uniqueSuffix("auth").replace(/[^a-z0-9]/gi, "").slice(0, 16)}`;
   const response = await page.request.post("/api/auth/register", {
-    data: { username, firstName: "Weak", lastName: "User", password: "weak" },
+    data: { username, firstName: "Weak", lastName: "User", password: "weak", birthdayDate: "2000-05-24", organizationStartDate: "2020-05-24" },
   });
   expect(response.status()).toBe(400);
   const body = await response.json();
   expect(body).toMatchObject({
     error: "Password must be at least 8 characters",
+  });
+});
+
+test("registration rejects accounts without both required dates", async ({ page }) => {
+  const setup = await page.request.get("/api/auth/setup-status");
+  test.skip((await setup.json()).needsSetup, "The first workspace admin is exempt from both dates");
+  const username = `missing.dates${uniqueSuffix("auth").replace(/[^a-z0-9]/gi, "").slice(-12)}`;
+  const response = await page.request.post("/api/auth/register", {
+    data: { username, firstName: "Missing", lastName: "Dates", password: "Password1" },
+  });
+  expect(response.status()).toBe(400);
+  await expect(response.json()).resolves.toMatchObject({
+    error: "A valid birth date and organization start date that are not in the future are required",
   });
 });
 
@@ -125,6 +138,8 @@ test("login displays server errors", async ({ page }) => {
   if (needsSetup) {
     await page.goto("/");
     await expect(page.getByLabel("Admin username")).toHaveValue("admin");
+    await expect(page.getByLabel("Date of birth")).toHaveCount(0);
+    await expect(page.getByLabel("Date you joined the organization")).toHaveCount(0);
     await page.getByTestId("auth-password").fill("Password1");
     await page.getByLabel("Confirm password").fill("Password1");
     await page.getByRole("button", { name: "Create admin account" }).click();
@@ -150,6 +165,8 @@ test("create account tab submits registration payload", async ({ page }) => {
   if (needsSetup) {
     await page.goto("/");
     await expect(page.getByLabel("Admin username")).toHaveValue("admin");
+    await expect(page.getByLabel("Date of birth")).toHaveCount(0);
+    await expect(page.getByLabel("Date you joined the organization")).toHaveCount(0);
     await page.getByTestId("auth-password").fill("Password1");
     await page.getByLabel("Confirm password").fill("Password1");
     await page.getByRole("button", { name: "Create admin account" }).click();
@@ -178,6 +195,8 @@ test("create account tab submits registration payload", async ({ page }) => {
     await registerPage.getByRole("button", { name: "Continue" }).click();
     await registerPage.getByTestId("auth-password").fill("Password1");
     await registerPage.getByLabel("Confirm password").fill("Password1");
+    await registerPage.getByLabel("Date of birth").fill("1994-06-12");
+    await registerPage.getByLabel("Date you joined the organization").fill("2021-09-06");
     await registerPage.getByRole("button", { name: "Create account" }).click();
   } finally {
     await registerPage.close();
@@ -187,6 +206,8 @@ test("create account tab submits registration payload", async ({ page }) => {
     firstName: "Bob",
     lastName: "Builder",
     password: "Password1",
+    birthdayDate: "1994-06-12",
+    organizationStartDate: "2021-09-06",
   });
 });
 

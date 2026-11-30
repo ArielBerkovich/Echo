@@ -240,8 +240,8 @@ export const api = {
   migrationStatus: () => request("/auth/migration/status"),
   attachMigrationSource: (payload) =>
     request("/auth/migration/attach-source", { method: "POST", body: payload }),
-  createRhssoUser: () =>
-    request("/auth/migration/create-rhsso-user", { method: "POST" }),
+  createRhssoUser: (payload) =>
+    request("/auth/migration/create-rhsso-user", { method: "POST", body: payload }),
   confirmMigration: (payload) =>
     request("/auth/migration/confirm", { method: "POST", body: payload }),
   requestPasswordHelp: (username) =>
@@ -254,6 +254,10 @@ export const api = {
   updateNotificationSettings: (payload) => request("/users/notification-settings", { method: "PUT", body: payload }),
   setThreadFollow: (channelId, threadId, following) => request(`/channels/${encodeURIComponent(channelId)}/threads/${encodeURIComponent(threadId)}/follow`, { method: "PUT", body: { following } }),
   getWorkspace: () => request("/workspace"),
+  claimOrganizationAnniversary: (date: string, claimId: string) => request("/users/me/organization-anniversary", {
+    method: "POST",
+    body: { date, claimId },
+  }),
   updateWorkspace: (payload) => request("/workspace", { method: "PATCH", body: payload }),
   getMentionWebhook: () => request("/mention-webhook"),
   saveMentionWebhook: (payload) => request("/mention-webhook", { method: "PUT", body: payload }),
@@ -392,6 +396,10 @@ export const api = {
   },
   toggleChannelStarred: (channelId) =>
     request(`/channels/${encodeURIComponent(channelId)}/star`, { method: "POST" }),
+  claimBirthdayCelebration: (date: string, claimId: string) => request("/users/me/birthday-celebration", {
+    method: "POST",
+    body: { date, claimId },
+  }),
   markOnboarded: () => request("/users/me/onboarded", { method: "POST" }),
   scheduleMessage: (channelId, payload) =>
     request("/scheduled", { method: "POST", body: { channelId, ...payload } }),
