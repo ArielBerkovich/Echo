@@ -64,7 +64,7 @@ for (const [workspaceName, anniversaryName, milestone] of [
       await dialog.getByRole("button", { name: "Back to workspace" }).click();
     }
 
-    expect(greetings.sort()).toEqual(["Happy birthday, Alice!", `Happy ${anniversaryName}, Alice!`]);
+    expect(greetings.sort()).toEqual(["Happy birthday, Alice!", `Happy ${anniversaryName}, Alice!`].sort());
     await expect(dialog).toHaveCount(0);
     expect(requests).toHaveLength(2);
 
