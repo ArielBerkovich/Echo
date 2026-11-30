@@ -170,27 +170,19 @@ test("navigates the channel browser results with arrow keys and Enter", async ({
 });
 
 test("opens the highlighted channel-detail member with Enter", async ({ page }) => {
-  await requestAsToken(page, fixture.alice.token, `/channels/${fixture.projectChannel.id}/members`, {
-    method: "POST",
-    body: { userId: fixture.bob.id },
-  });
-  try {
-    await page.goto(`/channels/${fixture.projectChannel.id}`);
-    await page.getByTestId("channel-title").click();
+  await page.goto(`/channels/${fixture.projectChannel.id}`);
+  await page.getByTestId("channel-title").click();
 
-    const details = page.getByTestId("channel-details-dialog");
-    await details.getByRole("tab", { name: "Members" }).click();
-    const search = details.getByRole("textbox", { name: "Search members" });
-    await expect(search).toBeFocused();
-    await search.fill(fixture.bob.username);
-    const member = details.getByTestId(`channel-details-person-${fixture.bob.id}`);
-    await expect(member).toBeVisible();
-    await expect(member).toHaveClass(/active/);
-    await search.press("Enter");
-    await expect(page.getByTestId("profile-modal")).toContainText(fixture.bob.displayName);
-  } finally {
-    await requestAsToken(page, fixture.alice.token, `/channels/${fixture.projectChannel.id}/members/${fixture.bob.id}`, { method: "DELETE" });
-  }
+  const details = page.getByTestId("channel-details-dialog");
+  await details.getByRole("tab", { name: "Members" }).click();
+  const search = details.getByRole("textbox", { name: "Search members" });
+  await expect(search).toBeFocused();
+  await search.fill(fixture.bob.username);
+  const member = details.getByTestId(`channel-details-person-${fixture.bob.id}`);
+  await expect(member).toBeVisible();
+  await expect(member).toHaveClass(/active/);
+  await search.press("Enter");
+  await expect(page.getByTestId("profile-modal")).toContainText(fixture.bob.displayName);
 });
 
 test("finds joined private channels in the main search", async ({ page }) => {
