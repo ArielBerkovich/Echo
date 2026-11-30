@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.use({ timezoneId: "UTC", reducedMotion: "reduce" });
+test.use({ timezoneId: "UTC", reducedMotion: "reduce", viewport: { width: 420, height: 400 } });
 
 test("plays a pending birthday in the foreground and recovers a lost claim response", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-29T23:59:45Z") });
@@ -49,14 +49,19 @@ test("plays a pending birthday in the foreground and recovers a lost claim respo
   await foreground();
   await lostRequest;
   await page.clock.fastForward(31_000);
-  const celebration = page.getByRole("dialog", { name: "Happy 11 birthday, Admin!" });
+  const celebration = page.getByRole("dialog", { name: "Happy birthday, Admin!" });
   await expect(celebration).toBeVisible();
+  await expect(celebration.locator(".birthday-wish")).toHaveText(
+    "Here’s to a lovely day and a year full of things worth celebrating. Cake counts.",
+  );
   expect(attempts).toEqual([
     { date: "2026-11-30", claimId: expect.stringMatching(/^[a-f0-9]{32}$/) },
     attempts[0],
   ]);
 
-  await celebration.getByRole("button", { name: "Back to workspace" }).click();
+  const dismiss = celebration.getByRole("button", { name: "Back to workspace" });
+  await expect(dismiss).toBeInViewport({ ratio: 1 });
+  await dismiss.click();
   await foreground();
   await expect(celebration).toHaveCount(0);
   expect(attempts).toHaveLength(2);

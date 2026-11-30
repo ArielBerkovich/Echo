@@ -702,7 +702,6 @@ export const translations = {
     profileCompletionTitle: "Complete your profile",
     profileCompletionDescription: "Add your date of birth and the date you joined the organization to continue. Your date of birth and age will be shown on your profile.",
     profileCompletionContinue: "Save and continue",
-    birthdayGreetingWithAge: "Happy {age} birthday, {name}!",
     profileAge: "Age {age}",
     profileOrganizationTenureLabel: "Time at organization",
     profileOrganizationTenureValue: "{years} years",
@@ -711,7 +710,7 @@ export const translations = {
     addBirthday: "Add birthday",
     removeBirthday: "Remove birthday",
     birthdayGreeting: "Happy birthday, {name}!",
-    birthdayWish: "Here’s to good company, great cake, and a year full of things worth celebrating.",
+    birthdayWish: "Here’s to a lovely day and a year full of things worth celebrating. Cake counts.",
     birthdayContinue: "Back to workspace",
 
     change: "Change",
@@ -1588,7 +1587,6 @@ export const translations = {
     profileCompletionTitle: "השלמת הפרופיל",
     profileCompletionDescription: "כדי להמשיך, יש להזין את תאריך הלידה ואת תאריך ההצטרפות לארגון. תאריך הלידה והגיל יופיעו בפרופיל.",
     profileCompletionContinue: "שמירה והמשך",
-    birthdayGreetingWithAge: "יום הולדת {age} שמח, {name}!",
     profileAge: "גיל {age}",
     profileOrganizationTenureLabel: "ותק בארגון",
     profileOrganizationTenureValue: "{years} שנים",
@@ -1597,7 +1595,7 @@ export const translations = {
     addBirthday: "הוספת יום הולדת",
     removeBirthday: "הסרת יום ההולדת",
     birthdayGreeting: "יום הולדת שמח, {name}!",
-    birthdayWish: "לחיי חברה טובה, עוגה מעולה ושנה מלאה בסיבות לחגוג.",
+    birthdayWish: "לחיי יום נפלא ושנה מלאה בסיבות לחגוג. גם עוגה נחשבת.",
     birthdayContinue: "חזרה לסביבת העבודה",
 
     change: "שינוי",

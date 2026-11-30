@@ -35,11 +35,9 @@ export default function BirthdayCelebration({ kind, name, workspaceName, workspa
   const ageText = new Intl.NumberFormat(language).format(age ?? 0);
   const defaultWorkspace = workspaceName.toLowerCase() === "echo";
   const suffix = /v$/i.test(workspaceName) ? "ersery" : "versery";
-  const greetingValues = { name, age: ageText, anniversary: defaultWorkspace ? "anniversery" : `${workspaceName}${suffix}` };
-  const greetingTemplate = anniversary ? t("organizationAnniversaryGreeting")
-    : age == null ? t("birthdayGreeting") : t("birthdayGreetingWithAge");
-  const greeting = greetingTemplate.replace(/\{(name|age|anniversary)\}/g,
-    (_, key: keyof typeof greetingValues) => greetingValues[key]);
+  const greetingValues = { name, anniversary: defaultWorkspace ? "anniversery" : `${workspaceName}${suffix}` };
+  const greeting = t(anniversary ? "organizationAnniversaryGreeting" : "birthdayGreeting")
+    .replace(/\{(name|anniversary)\}/g, (_, key: keyof typeof greetingValues) => greetingValues[key]);
   const anniversaryWish = defaultWorkspace
     ? t(age === 1 ? "organizationAnniversaryFirstDefaultWish" : "organizationAnniversaryDefaultWish")
     : t(age === 1 ? "organizationAnniversaryFirstWish" : "organizationAnniversaryWish");
