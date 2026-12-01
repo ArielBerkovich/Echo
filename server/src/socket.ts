@@ -15,6 +15,7 @@ import { activeConnections, recordSocketError } from "./metrics.js";
 import { deleteMessage, editMessage, reactToMessage, toggleMessagePin, voteInSurvey } from "./services/messageActionService.js";
 import { sendMessage } from "./services/messageService.js";
 import { acknowledgeSocket, safeSocketHandler } from "./lib/safeSocketHandler.js";
+import { createPresenceTracker } from "./lib/presence.js";
 
 // Wire up the real-time messaging layer on top of the HTTP server.
 export function attachSocket(httpServer) {
@@ -46,12 +47,25 @@ export function attachSocket(httpServer) {
 
   // Presence is calculated from the adapter's cluster-wide socket view rather
   // than a process-local map, so it remains correct when replicas are added.
-  async function broadcastPresence() {
-    const sockets = await io.fetchSockets().catch(() => []);
-    const online = [...new Set(sockets.map((s) => s.data?.userId).filter(Boolean))];
-    io.emit("presence", { online });
-    return online;
-  }
+  const presence = createPresenceTracker({
+    fetchSockets: () => io.fetchSockets(),
+    findGraceUsers: async (since) => {
+      const users = await User.find({ presenceDisconnectedAt: { $gt: since } }, { _id: 1 }).lean();
+      return users.map(user => String(user._id));
+    },
+    markDisconnected: (userId, disconnectedAt) => User.updateOne(
+      { _id: userId },
+      { $max: { presenceDisconnectedAt: disconnectedAt } },
+      { timestamps: false },
+    ),
+    publishOnline: (online) => io.emit("presence", { online }),
+    recordLastSeen: (userId, disconnectedAt) => User.updateOne(
+      { _id: userId, presenceDisconnectedAt: disconnectedAt },
+      { $max: { lastSeenAt: disconnectedAt } },
+      { timestamps: false },
+    ),
+    reportError: (error) => console.error("Could not update presence:", error),
+  });
 
   function connectionError(message, code) {
     const error = new Error(message);
@@ -113,15 +127,13 @@ export function attachSocket(httpServer) {
     // them into a DM created after they connected).
     socket.join(userRoom(socket.user._id.toString()));
 
-    // Mark online, and hand the newcomer the current online roster.
+    // Publish the current online roster, including to the newcomer.
     const uid = socket.user._id.toString();
     socket.data.userId = uid;
-    broadcastPresence().then((online) => {
-      socket.emit("presence", { online });
-    }).catch(() => {});
+    presence.connected(uid);
     socket.on("disconnect", () => {
       activeConnections.dec();
-      broadcastPresence().catch(() => {});
+      presence.disconnected(uid);
     });
 
     // Join rooms for every channel the user belongs to, so they receive live
