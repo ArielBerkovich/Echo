@@ -80,6 +80,7 @@ const userSchema = new mongoose.Schema(
     otpExpiresAt: { type: Date, default: null },
     tokenVersion: { type: Number, default: 0 },
     lastSeenAt: { type: Date, default: null },
+    presenceDisconnectedAt: { type: Date, index: { sparse: true } },
     // Has this user completed the first-run walkthrough? (Per-account, not
     // per-browser, so it follows them across devices.)
     onboarded: { type: Boolean, default: false },

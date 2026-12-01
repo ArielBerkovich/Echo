@@ -49,9 +49,18 @@ export function attachSocket(httpServer) {
   // than a process-local map, so it remains correct when replicas are added.
   const presence = createPresenceTracker({
     fetchSockets: () => io.fetchSockets(),
+    findGraceUsers: async (since) => {
+      const users = await User.find({ presenceDisconnectedAt: { $gt: since } }, { _id: 1 }).lean();
+      return users.map(user => String(user._id));
+    },
+    markDisconnected: (userId, disconnectedAt) => User.updateOne(
+      { _id: userId },
+      { $max: { presenceDisconnectedAt: disconnectedAt } },
+      { timestamps: false },
+    ),
     publishOnline: (online) => io.emit("presence", { online }),
     recordLastSeen: (userId, disconnectedAt) => User.updateOne(
-      { _id: userId },
+      { _id: userId, presenceDisconnectedAt: disconnectedAt },
       { $max: { lastSeenAt: disconnectedAt } },
       { timestamps: false },
     ),

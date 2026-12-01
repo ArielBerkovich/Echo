@@ -6,12 +6,23 @@ import { createPresenceTracker } from "./presence.js";
 function setup(t) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: new Date("2026-01-01T00:00:00Z") });
   const publishOnline = t.mock.fn();
-  const recordLastSeen = t.mock.fn();
+  const recordLastSeen = t.mock.fn(async () => {});
   const reportError = t.mock.fn();
   const fetchSockets = t.mock.fn(async () => []);
-  const presence = createPresenceTracker({ fetchSockets, publishOnline, recordLastSeen, reportError });
+  const markers = new Map<string, Date>();
+  const options = {
+    fetchSockets, publishOnline, recordLastSeen, reportError,
+    async findGraceUsers(since: Date) {
+      return [...markers].filter(([, timestamp]) => timestamp > since).map(([userId]) => userId);
+    },
+    async markDisconnected(userId: string, timestamp: Date) {
+      if (!(markers.get(userId) >= timestamp)) markers.set(userId, timestamp);
+    },
+  };
+  const presence = createPresenceTracker(options);
   return {
     presence, publishOnline, recordLastSeen, reportError, fetchSockets,
+    secondReplica: () => createPresenceTracker(options),
     async advance(ms: number) {
       t.mock.timers.tick(ms);
       await setImmediate();
@@ -83,4 +94,44 @@ test("does not report a user offline when the cluster presence lookup fails", as
   assert.equal(recordLastSeen.mock.callCount(), 0);
   assert.equal(publishOnline.mock.callCount(), 0);
   assert.deepEqual(reportError.mock.calls[0].arguments, [error]);
+});
+
+test("includes another replica's reconnect grace in an unrelated roster update", async (t) => {
+  const { presence, secondReplica, fetchSockets, publishOnline, recordLastSeen, advance } = setup(t);
+  const otherReplica = secondReplica();
+  presence.disconnected("user");
+  await advance(200);
+  fetchSockets.mock.mockImplementation(async () => [{ data: { userId: "other" } }]);
+  otherReplica.connected("other");
+  await advance(250);
+  assert.deepEqual(publishOnline.mock.calls[0].arguments, [["other", "user"]]);
+  fetchSockets.mock.mockImplementation(async () => [{ data: { userId: "user" } }]);
+  otherReplica.connected("user");
+  await advance(5_000);
+  assert.equal(recordLastSeen.mock.callCount(), 0);
+});
+
+test("honors the latest disconnect grace when tabs on separate replicas close in sequence", async (t) => {
+  const { presence, secondReplica, publishOnline, recordLastSeen, advance } = setup(t);
+  const otherReplica = secondReplica();
+  presence.disconnected("user");
+  await advance(4_100);
+  const finalDisconnect = new Date();
+  otherReplica.disconnected("user");
+  await advance(900);
+  assert.deepEqual(publishOnline.mock.calls[0].arguments, [["user"]]);
+  assert.equal(recordLastSeen.mock.callCount(), 0);
+  await advance(4_100);
+  assert.deepEqual(publishOnline.mock.calls[1].arguments, [[]]);
+  assert.deepEqual(recordLastSeen.mock.calls[0].arguments, ["user", finalDisconnect]);
+  assert.equal(recordLastSeen.mock.callCount(), 1);
+});
+
+test("expires the disconnect marker when the timer fires ahead of the wall clock", async (t) => {
+  const { presence, recordLastSeen, advance } = setup(t);
+  const disconnectedAt = new Date();
+  presence.disconnected("user");
+  t.mock.method(Date, "now", () => disconnectedAt.valueOf() + 4_999);
+  await advance(5_000);
+  assert.deepEqual(recordLastSeen.mock.calls[0].arguments, ["user", disconnectedAt]);
 });
