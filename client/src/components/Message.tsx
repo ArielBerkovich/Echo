@@ -1,3 +1,4 @@
+import HonorsNameMarker from "./HonorsNameMarker.js";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, ChartNoAxesColumnIncreasing, Check, WandSparkles, LoaderCircle } from "lucide-react";
@@ -483,6 +484,7 @@ function Message({
             >
               {author?.displayName || "unknown"}
               <BirthdayStatus birthday={author?.birthday} />
+              <HonorsNameMarker userId={m.author?.id} />
             </button>
             <span className="time">{inThread ? `${formatThreadDate(m.createdAt)} ${t("at")} ` : ""}{formatTime(m.createdAt)}</span>
           </div>

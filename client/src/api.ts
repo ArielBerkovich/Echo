@@ -244,6 +244,16 @@ async function createEmoji(name, file) {
 }
 
 export const api = {
+  getHonorsRecipients: () => request("/honors/recipients"),
+  getHonorsNotifications: () => request("/honors/notifications"),
+  dismissHonorsNotification: (id) => request(`/honors/notifications/${encodeURIComponent(id)}`, { method: "PATCH" }),
+  getHonors: () => request("/honors"),
+  createHonorsMedal: (payload) => request("/honors/medals", { method: "POST", body: payload }),
+  getHonorsAwards: (userId) => request(`/honors/users/${encodeURIComponent(userId)}`),
+  getHonorsConfig: () => request("/honors/admin/config"),
+  setHonorsMedalGivers: (medalGiverIds) => request("/honors/admin/config", { method: "PUT", body: { medalGiverIds } }),
+  awardHonorsMedal: (userId, payload) => request(`/honors/users/${encodeURIComponent(userId)}/awards`, { method: "POST", body: payload }),
+  revokeHonorsAward: (awardId) => request(`/honors/awards/${encodeURIComponent(awardId)}`, { method: "DELETE" }),
   getAIIntegration: () => request("/integrations/ai"),
   saveAIIntegration: (settings) => request("/integrations/ai", { method: "PUT", body: settings }),
   getRuntimeConfig: () => request("/config"),

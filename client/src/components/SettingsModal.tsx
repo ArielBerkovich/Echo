@@ -1,7 +1,7 @@
 import AIIntegration from "./AIIntegration.js";
 import AzureWorkItemsIntegration from "./AzureWorkItemsIntegration.js";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Building2Icon, CalendarDaysIcon, CheckIcon, ChevronDownIcon, Code2Icon, DownloadIcon, GitPullRequestIcon, KeyboardIcon, Maximize2Icon, Minimize2Icon, PaletteIcon, PlugZapIcon, SlidersHorizontalIcon, UserRoundIcon, WebhookIcon } from "lucide-react";
+import { AwardIcon, Building2Icon, CalendarDaysIcon, CheckIcon, ChevronDownIcon, Code2Icon, DownloadIcon, GitPullRequestIcon, KeyboardIcon, Maximize2Icon, Minimize2Icon, PaletteIcon, PlugZapIcon, SlidersHorizontalIcon, UserRoundIcon, WebhookIcon } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { api, getBackendUrl } from "../api.js";
@@ -36,6 +36,7 @@ const SETTINGS_TABS = [
   { id: "appearance", label: "Appearance", Icon: PaletteIcon },
   { id: "preferences", label: "Preferences", Icon: SlidersHorizontalIcon },
   { id: "workspace", label: "Workspace", Icon: Building2Icon, adminOnly: true },
+  { id: "honors", label: "Echo Honors", Icon: AwardIcon, adminOnly: true },
   { id: "integrations", label: "Integrations", Icon: GitPullRequestIcon, adminOnly: true },
   { id: "desktop", label: "Desktop", Icon: DownloadIcon },
   { id: "shortcuts", label: "Keyboard shortcuts", Icon: KeyboardIcon },
@@ -329,6 +330,7 @@ export default function SettingsModal({
     appearance: t("appearance"),
     preferences: t("preferences"),
     workspace: t("workspace"),
+    honors: "Echo Honors",
     integrations: t("integrations"),
     desktop: t("desktop"),
     shortcuts: t("shortcuts"),
@@ -1144,6 +1146,8 @@ export default function SettingsModal({
 
           {activeTab === "mcp" && <McpSettings />}
 
+          {activeTab === "honors" && user.isAdmin && <HonorsSettings users={users} />}
+
           {activeTab === "desktop" && <>
             <DesktopWindowSettings />
             <DesktopDownloads downloads={desktopDownloads} error={desktopDownloadsError} />
@@ -1180,6 +1184,21 @@ export default function SettingsModal({
       {avatarDialogOpen && <ProfilePictureDialog file={avatarFile} currentSrc={avatarUrl} onFileSelected={onAvatarFileSelected} onSave={saveAvatar} onClose={() => { setAvatarFile(null); setAvatarDialogOpen(false); }} />}
     </div>
   );
+}
+
+function HonorsSettings({ users }) {
+  const [medalGiverIds, setMedalGiverIds] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => { let cancelled = false; api.getHonorsConfig().then(({ medalGivers = [] }) => { if (!cancelled) setMedalGiverIds(medalGivers.map((giver) => String(giver._id))); }).catch((e) => !cancelled && setError(e.message)).finally(() => !cancelled && setLoading(false)); return () => { cancelled = true; }; }, []);
+  async function save() { setSaving(true); setError(""); setStatus(""); try { const { medalGivers = [] } = await api.setHonorsMedalGivers(medalGiverIds); setMedalGiverIds(medalGivers.map((giver) => String(giver._id))); setStatus("Medal giver access saved."); } catch (e) { setError(e.message || "Could not save medal giver access"); } finally { setSaving(false); } }
+  function toggleGiver(id) { setMedalGiverIds((current) => current.includes(id) ? current.filter((giverId) => giverId !== id) : [...current, id]); }
+  return <section className="settings-section honors-settings" data-testid="honors-settings"><h3>Echo Honors</h3><p className="settings-hint">Choose who can create and award medals. Medal giver access is separate from administrator permissions, and you can select more than one person.</p>
+    {loading ? <p className="settings-hint">Loading configuration…</p> : <><fieldset className="honors-giver-fieldset"><legend className="settings-profile-field-label">Medal givers</legend><div className="honors-giver-options">{users.filter((candidate) => candidate.username !== "system").map((candidate) => <label key={candidate.id} className="honors-giver-option"><input type="checkbox" checked={medalGiverIds.includes(String(candidate.id))} onChange={() => toggleGiver(String(candidate.id))} /><span><strong>{candidate.displayName}</strong><small>@{candidate.username}</small></span></label>)}</div></fieldset><button type="button" className="btn-primary" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save medal givers"}</button></>}
+    {status && <p className="settings-saved">{status}</p>}{error && <p className="error">{error}</p>}
+  </section>;
 }
 
 function DesktopDownloads({ downloads, error }) {

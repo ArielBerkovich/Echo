@@ -59,6 +59,7 @@ export default function WorkspaceOverlays({
       {showNewMessage ? (
         <NewMessageModal
           currentUserId={user.id}
+          currentUserIsAdmin={user.isAdmin}
           users={users}
           customEmojis={customEmojis}
           mode={mode}
@@ -109,7 +110,7 @@ export default function WorkspaceOverlays({
         </AppErrorBoundary>
       ) : null}
       {showTour ? <Walkthrough onClose={onFinishTour} /> : null}
-      {toast ? <div className={`toast${toast.tone === "error" ? " toast-error" : ""}`} role={toast.tone === "error" ? "alert" : "status"} onClick={onClose.toast}>{typeof toast === "string" ? toast : toast.message}</div> : null}
+      {toast ? <div className={`toast${toast.tone === "error" ? " toast-error" : ""}${toast.action ? " toast-action" : ""}`} role={toast.tone === "error" ? "alert" : "status"} onClick={toast.action || onClose.toast}>{typeof toast === "string" ? toast : <>{toast.artwork && <img className="honors-toast-art" src={toast.artwork} alt="" />}{toast.message}</>}</div> : null}
     </Suspense>
   );
 }
