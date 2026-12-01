@@ -51,11 +51,17 @@ function medalArtwork({ color = "#c69238", structure = "round", emblem = "outlin
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 142"><metadata>echo-medal-v9</metadata><defs><linearGradient id="ribbon" x1="0" x2="1" y2=".2"><stop stop-color="#291f20"/><stop offset=".2" stop-color="${color}"/><stop offset=".5" stop-color="#fff0cb"/><stop offset=".77" stop-color="${color}"/><stop offset="1" stop-color="#382726"/></linearGradient><linearGradient id="metal" x1=".1" y1="0" x2=".9" y2="1"><stop stop-color="#fff6d6"/><stop offset=".2" stop-color="#e7c778"/><stop offset=".42" stop-color="#98703a"/><stop offset=".62" stop-color="#f2d995"/><stop offset=".82" stop-color="#8b612d"/><stop offset="1" stop-color="#f5df9e"/></linearGradient><radialGradient id="enamel" cx=".35" cy=".25"><stop stop-color="#fff8e5"/><stop offset=".25" stop-color="${color}"/><stop offset="1" stop-color="#352b25"/></radialGradient><pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0v4M2 0v4" stroke="#fff" stroke-opacity=".12"/></pattern><filter id="shadow" x="-40%" y="-20%" width="180%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2"/><feOffset dy="2"/><feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#shadow)"><path d="M31 3h21l4 61-12-8-12 8zM60 3h21l-1 61-12-8-12 8z" fill="url(#ribbon)" stroke="#755b35" stroke-width="1.5"/><path d="M37 4h4v54l-4 3zM70 4h4v54l-4-3z" fill="#fff1c2" opacity=".48"/><path d="M31 3h21l4 61-12-8-12 8zM60 3h21l-1 61-12-8-12 8z" fill="url(#weave)"/><path d="M43 57 56 68 69 57" fill="none" stroke="url(#metal)" stroke-width="4"/><circle cx="56" cy="42" r="12" fill="#71552e" stroke="url(#metal)" stroke-width="4"/><circle cx="56" cy="42" r="6" fill="none" stroke="#f7e4ad" stroke-width="1.5"/><g fill="#352719" stroke="#d6b56f" stroke-width="1.5">${shape}</g><g fill="url(#metal)" stroke="#fff0bf" stroke-width="1.2">${inner}</g><g fill="url(#enamel)" stroke="#f6dfa0" stroke-width="2.2">${face}</g><clipPath id="emblem-face">${shapePath(structure, 28)}</clipPath><g clip-path="url(#emblem-face)">${fittedArtwork}</g></g></svg>`;
 }
 
-async function ceoId() { const settings = await WorkspaceSettings.findById("workspace").select("honorsCeo").lean(); return String(settings?.honorsCeo || ""); }
+async function medalGiverIds() {
+  const settings = await WorkspaceSettings.findById("workspace").select("honorsMedalGivers honorsCeo").lean();
+  const configured = settings?.honorsMedalGivers || [];
+  const ids = configured.length ? configured : (settings?.honorsCeo ? [settings.honorsCeo] : []);
+  return [...new Set(ids.map(String))];
+}
+async function canAwardMedals(userId: unknown) { return (await medalGiverIds()).includes(String(userId)); }
 function isAdmin(user) { return !!user.isAdmin; }
 honorsRouter.get("/", async (req, res) => {
-  const designatedCeo = await ceoId();
-  res.json({ emblems: designatedCeo === String(req.user._id) ? honorsOutlines : undefined, medals: await MedalDefinition.find({ enabled: true, custom: true }).sort({ name: 1 }).lean(), ceoId: designatedCeo || null });
+  const canAward = await canAwardMedals(req.user._id);
+  res.json({ emblems: canAward ? honorsOutlines : undefined, medals: await MedalDefinition.find({ enabled: true, custom: true }).sort({ name: 1 }).lean(), canAward });
 });
 honorsRouter.get("/recipients", async (_req, res) => {
   const recipientIds = await MedalAward.distinct("recipient", { revokedAt: null });
@@ -63,7 +69,7 @@ honorsRouter.get("/recipients", async (_req, res) => {
 });
 
 honorsRouter.post("/medals", async (req, res) => {
-  if ((await ceoId()) !== String(req.user._id)) return res.sendStatus(403);
+  if (!(await canAwardMedals(req.user._id))) return res.sendStatus(403);
   const name = String(req.body?.name || "").trim();
   const description = String(req.body?.description || "").trim();
   const imageData = String(req.body?.imageData || "");
@@ -110,24 +116,30 @@ honorsRouter.get("/users/:id", async (req, res) => {
 });
 honorsRouter.get("/admin/config", async (req, res) => {
   if (!isAdmin(req.user)) return res.sendStatus(403);
-  const config = await WorkspaceSettings.findById("workspace").populate("honorsCeo", "_id displayName username").lean();
-  res.json({ ceo: config?.honorsCeo || null });
+  const ids = await medalGiverIds();
+  const users = await User.find({ _id: { $in: ids } }).select("_id displayName username").lean();
+  const byId = new Map(users.map((user) => [String(user._id), { ...user, _id: String(user._id) }]));
+  res.json({ medalGivers: ids.map((id) => byId.get(id)).filter(Boolean) });
 });
 honorsRouter.put("/admin/config", async (req, res) => {
   if (!isAdmin(req.user)) return res.sendStatus(403);
-  const id = req.body?.ceoId || null;
-  if (id && !isValidObjectId(id)) return res.status(400).json({ error: "valid CEO user id is required" });
-  const target = id ? await User.findById(id) : null;
-  if (id && (!target || target.username === "system")) return res.status(404).json({ error: "user not found" });
-  const previous = await WorkspaceSettings.findById("workspace").select("honorsCeo").lean();
-  const config = await WorkspaceSettings.findByIdAndUpdate("workspace", { $set: { honorsCeo: target?._id || null } }, { new: true, upsert: true }).populate("honorsCeo", "_id displayName username");
-  if (String(previous?.honorsCeo || "") !== String(target?._id || "")) await HonorsAudit.create({ actor: req.user._id, action: "ceo_changed", target: id || "", details: { previous: String(previous?.honorsCeo || ""), ceoId: id } });
-  res.json({ ceo: config.honorsCeo || null });
+  const requestedIds = req.body?.medalGiverIds;
+  if (!Array.isArray(requestedIds) || requestedIds.some((id) => typeof id !== "string" || !isValidObjectId(id))) return res.status(400).json({ error: "medalGiverIds must be an array of valid user ids" });
+  const ids = [...new Set(requestedIds.map((id) => id.toLowerCase()))];
+  const users = await User.find({ _id: { $in: ids } }).select("_id displayName username").lean();
+  if (users.length !== ids.length || users.some((user) => user.username === "system")) return res.status(404).json({ error: "one or more users were not found" });
+  const previousIds = await medalGiverIds();
+  const previousSorted = [...previousIds].sort();
+  const nextSorted = [...ids].sort();
+  await WorkspaceSettings.findByIdAndUpdate("workspace", { $set: { honorsMedalGivers: ids }, $unset: { honorsCeo: 1 } }, { upsert: true });
+  if (JSON.stringify(previousSorted) !== JSON.stringify(nextSorted)) await HonorsAudit.create({ actor: req.user._id, action: "medal_givers_changed", target: "", details: { previous: previousIds, medalGiverIds: ids } });
+  const byId = new Map(users.map((user) => [String(user._id), { ...user, _id: String(user._id) }]));
+  res.json({ medalGivers: ids.map((id) => byId.get(id)).filter(Boolean) });
 });
 honorsRouter.post("/users/:id/awards", async (req, res) => {
   if (!isValidObjectId(req.params.id)) return res.status(400).json({ error: "valid user id is required" });
-  if (req.user._id.equals(req.params.id)) return res.status(403).json({ error: "the CEO cannot award themselves" });
-  if ((await ceoId()) !== String(req.user._id)) return res.sendStatus(403);
+  if (req.user._id.equals(req.params.id)) return res.status(403).json({ error: "medal givers cannot award themselves" });
+  if (!(await canAwardMedals(req.user._id))) return res.sendStatus(403);
   const medal = await MedalDefinition.findOne({ _id: req.body?.medalId, enabled: true, custom: true });
   if (!medal) return res.status(400).json({ error: "select an available medal" });
   const message = String(req.body?.recognitionMessage || "").trim();
@@ -143,7 +155,7 @@ honorsRouter.post("/users/:id/awards", async (req, res) => {
 });
 honorsRouter.delete("/awards/:id", async (req, res) => {
   if (!isValidObjectId(req.params.id)) return res.status(400).json({ error: "valid award id is required" });
-  if (!isAdmin(req.user) && (await ceoId()) !== String(req.user._id)) return res.sendStatus(403);
+  if (!isAdmin(req.user) && !(await canAwardMedals(req.user._id))) return res.sendStatus(403);
   const award = await MedalAward.findOneAndUpdate(
     { _id: req.params.id, revokedAt: null },
     { $set: { revokedAt: new Date(), revokedBy: req.user._id, notificationPending: false } },

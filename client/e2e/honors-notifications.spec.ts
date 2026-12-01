@@ -31,11 +31,13 @@ const test = base.extend<{ honors: HonorsFixture }>({
     expect(admin.user.isAdmin).toBe(true);
 
     const configPath = "/honors/admin/config";
-    const { ceo } = await requestAsToken(page, admin.token, configPath);
-    test.skip(ceo && ceo._id !== admin.user.id, "Use an isolated workspace or an admin account designated as CEO");
+    const { medalGivers = [] } = await requestAsToken(page, admin.token, configPath);
+    const previousGiverIds = medalGivers.map((giver) => giver._id);
+    test.skip(previousGiverIds.length > 0 && !previousGiverIds.includes(admin.user.id), "Use an isolated workspace or an admin account with medal giver access");
+    const addedAdminAsGiver = !previousGiverIds.includes(admin.user.id);
     const awards: string[] = [];
     try {
-      if (!ceo) await requestAsToken(page, admin.token, configPath, { method: "PUT", body: { ceoId: admin.user.id } });
+      if (addedAdminAsGiver) await requestAsToken(page, admin.token, configPath, { method: "PUT", body: { medalGiverIds: [...previousGiverIds, admin.user.id] } });
       const { medals } = await requestAsToken(page, admin.token, "/honors");
       const medal = medals.find((entry) => entry.name === "Honors notification E2E") ??
         (await requestAsToken(page, admin.token, "/honors/medals", {
@@ -51,6 +53,7 @@ const test = base.extend<{ honors: HonorsFixture }>({
         return award._id;
       };
 
+      await requestAsToken(page, admin.token, "/users/me/onboarded", { method: "POST" });
       await requestAsToken(page, recipient.token, "/users/me/onboarded", { method: "POST" });
       await seedToken(page, recipient.token);
       await use({
@@ -60,12 +63,12 @@ const test = base.extend<{ honors: HonorsFixture }>({
       });
     } finally {
       for (const id of awards) await requestAsToken(page, admin.token, `/honors/awards/${id}`, { method: "DELETE" });
-      if (!ceo) await requestAsToken(page, admin.token, configPath, { method: "PUT", body: { ceoId: null } });
+      if (addedAdminAsGiver) await requestAsToken(page, admin.token, configPath, { method: "PUT", body: { medalGiverIds: previousGiverIds } });
     }
   },
 });
 
-// These tests may temporarily configure the CEO in a freshly provisioned workspace.
+// These tests may temporarily configure medal giver access in a freshly provisioned workspace.
 test.describe.configure({ mode: "default" });
 
 const notification = (page) => page.getByRole("complementary", { name: "Medal notification" });
@@ -152,7 +155,7 @@ test("keeps notifications private and ignores acknowledgement by another user", 
   await expect(notification(page)).toContainText("Private to the recipient");
 });
 
-test("blocks awards from non-CEOs and self-awards from the CEO", async ({ page, honors }) => {
+test("blocks awards from non-givers and self-awards from a medal giver", async ({ page, honors }) => {
   const attempts = [
     { token: honors.recipient.token, recipientId: honors.admin.user.id },
     { token: honors.admin.token, recipientId: honors.admin.user.id },
@@ -164,6 +167,27 @@ test("blocks awards from non-CEOs and self-awards from the CEO", async ({ page, 
       data: { medalId: honors.medal._id },
     });
     expect(response.status()).toBe(403);
+  }
+});
+
+test("allows multiple medal givers, including non-administrators", async ({ page, honors }) => {
+  const configPath = "/honors/admin/config";
+  const { medalGivers = [] } = await requestAsToken(page, honors.admin.token, configPath);
+  const previousIds = medalGivers.map((giver) => giver._id);
+  const nextIds = [...new Set([...previousIds, honors.recipient.user.id])];
+  let awardId: string | undefined;
+  try {
+    await requestAsToken(page, honors.admin.token, configPath, { method: "PUT", body: { medalGiverIds: nextIds } });
+    const { canAward } = await requestAsToken(page, honors.recipient.token, "/honors");
+    expect(canAward).toBe(true);
+    const { award } = await requestAsToken(page, honors.recipient.token, `/honors/users/${honors.admin.user.id}/awards`, {
+      method: "POST", body: { medalId: honors.medal._id, recognitionMessage: "Recognized by a second medal giver." },
+    });
+    awardId = award._id;
+    expect(award.awardedBy.id).toBe(honors.recipient.user.id);
+  } finally {
+    if (awardId) await requestAsToken(page, honors.admin.token, `/honors/awards/${awardId}`, { method: "DELETE" });
+    await requestAsToken(page, honors.admin.token, configPath, { method: "PUT", body: { medalGiverIds: previousIds } });
   }
 });
 
@@ -193,19 +217,19 @@ async function openRecipientProfile(observer, honors) {
   return observer.getByTestId("profile-modal");
 }
 
-test("awards a medal through the CEO UI without a message", async ({ page, browser, baseURL, honors }) => {
-  const ceo = await browser.newPage({ baseURL });
+test("awards a medal through the medal giver UI without a message", async ({ page, browser, baseURL, honors }) => {
+  const giver = await browser.newPage({ baseURL });
   try {
-    const profile = await openRecipientProfile(ceo, honors);
+    const profile = await openRecipientProfile(giver, honors);
     await profile.getByRole("button", { name: "Award Medal" }).click();
-    const dialog = ceo.getByRole("dialog", { name: "Award a medal" });
+    const dialog = giver.getByRole("dialog", { name: "Award a medal" });
     const choice = dialog.getByRole("radio", { name: honors.medal.name, exact: true });
     await choice.locator("..").click();
     await expect(choice).toBeChecked();
     await expect(dialog.getByRole("textbox", { name: "Personal message (optional)" })).toBeEmpty();
-    await ceo.route(`**/api/honors/users/${honors.recipient.user.id}`, (route) =>
+    await giver.route(`**/api/honors/users/${honors.recipient.user.id}`, (route) =>
       route.fulfill({ status: 503, json: { error: "Profile refresh unavailable" } }));
-    const saved = ceo.waitForResponse((response) => response.url().endsWith("/awards") && response.request().method() === "POST");
+    const saved = giver.waitForResponse((response) => response.url().endsWith("/awards") && response.request().method() === "POST");
     await dialog.getByRole("button", { name: "Confirm and award" }).click();
     const response = await saved;
     expect(response.ok()).toBe(true);
@@ -215,7 +239,7 @@ test("awards a medal through the CEO UI without a message", async ({ page, brows
     await page.goto("/");
     await expect(notification(page)).toContainText(honors.medal.name);
   } finally {
-    await ceo.close();
+    await giver.close();
   }
 });
 

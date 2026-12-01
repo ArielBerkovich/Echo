@@ -446,7 +446,7 @@ export function useRealtime({
       const artwork = `data:image/svg+xml,${encodeURIComponent(award.medal.artwork || "")}`;
       void queryClient.invalidateQueries({ queryKey: honorsNotificationsKey });
       showNotification(`Echo Honors · ${award.medal.name}`, {
-        body: `Awarded by ${award.awardedBy?.displayName || "the CEO"}\n${award.recognitionMessage || ""}`,
+        body: `Awarded by ${award.awardedBy?.displayName || "a medal giver"}\n${award.recognitionMessage || ""}`,
         icon: artwork,
         tag: `honors-${award._id || award.id || Date.now()}`,
         onClick: () => window.dispatchEvent(new CustomEvent("echo:honors-open", { detail: award })),

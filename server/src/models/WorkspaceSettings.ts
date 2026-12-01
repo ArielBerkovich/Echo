@@ -5,7 +5,9 @@ const workspaceSettingsSchema = new mongoose.Schema(
     _id: { type: String, default: "workspace" },
     name: { type: String, default: "Echo", trim: true, maxlength: 80 },
     logoKey: { type: String, default: null },
+    // Preserve honorsCeo for existing workspaces; routes migrate it to this list on save.
     honorsCeo: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    honorsMedalGivers: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], default: [] },
     azureWorkItems: {
       enabled: { type: Boolean, default: false },
       projectUrl: { type: String, default: "", trim: true, maxlength: 500 },

@@ -1187,15 +1187,16 @@ export default function SettingsModal({
 }
 
 function HonorsSettings({ users }) {
-  const [ceoId, setCeoId] = useState("");
+  const [medalGiverIds, setMedalGiverIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  useEffect(() => { let cancelled = false; api.getHonorsConfig().then(({ ceo }) => { if (!cancelled) setCeoId(ceo?._id || ""); }).catch((e) => !cancelled && setError(e.message)).finally(() => !cancelled && setLoading(false)); return () => { cancelled = true; }; }, []);
-  async function save() { setSaving(true); setError(""); setStatus(""); try { const { ceo } = await api.setHonorsCeo(ceoId || null); setCeoId(ceo?._id || ""); setStatus("CEO designation saved."); } catch (e) { setError(e.message || "Could not save CEO designation"); } finally { setSaving(false); } }
-  return <section className="settings-section honors-settings" data-testid="honors-settings"><h3>Echo Honors</h3><p className="settings-hint">Designate the organization’s CEO. The designation is independent of administrator access; only the designated CEO can award medals.</p>
-    {loading ? <p className="settings-hint">Loading configuration…</p> : <><label className="settings-profile-field-label" htmlFor="honors-ceo">Designated CEO</label><select id="honors-ceo" className="settings-input" value={ceoId} onChange={(event) => setCeoId(event.target.value)}><option value="">No CEO designated</option>{users.filter((candidate) => candidate.username !== "system").map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.displayName} (@{candidate.username})</option>)}</select><button type="button" className="btn-primary" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save designation"}</button></>}
+  useEffect(() => { let cancelled = false; api.getHonorsConfig().then(({ medalGivers = [] }) => { if (!cancelled) setMedalGiverIds(medalGivers.map((giver) => String(giver._id))); }).catch((e) => !cancelled && setError(e.message)).finally(() => !cancelled && setLoading(false)); return () => { cancelled = true; }; }, []);
+  async function save() { setSaving(true); setError(""); setStatus(""); try { const { medalGivers = [] } = await api.setHonorsMedalGivers(medalGiverIds); setMedalGiverIds(medalGivers.map((giver) => String(giver._id))); setStatus("Medal giver access saved."); } catch (e) { setError(e.message || "Could not save medal giver access"); } finally { setSaving(false); } }
+  function toggleGiver(id) { setMedalGiverIds((current) => current.includes(id) ? current.filter((giverId) => giverId !== id) : [...current, id]); }
+  return <section className="settings-section honors-settings" data-testid="honors-settings"><h3>Echo Honors</h3><p className="settings-hint">Choose who can create and award medals. Medal giver access is separate from administrator permissions, and you can select more than one person.</p>
+    {loading ? <p className="settings-hint">Loading configuration…</p> : <><fieldset className="honors-giver-fieldset"><legend className="settings-profile-field-label">Medal givers</legend><div className="honors-giver-options">{users.filter((candidate) => candidate.username !== "system").map((candidate) => <label key={candidate.id} className="honors-giver-option"><input type="checkbox" checked={medalGiverIds.includes(String(candidate.id))} onChange={() => toggleGiver(String(candidate.id))} /><span><strong>{candidate.displayName}</strong><small>@{candidate.username}</small></span></label>)}</div></fieldset><button type="button" className="btn-primary" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save medal givers"}</button></>}
     {status && <p className="settings-saved">{status}</p>}{error && <p className="error">{error}</p>}
   </section>;
 }

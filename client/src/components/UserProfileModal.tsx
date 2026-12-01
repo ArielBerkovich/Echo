@@ -70,7 +70,7 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
   const [groupsLoaded, setGroupsLoaded] = useState(false);
   const [honors, setHonors] = useState([]);
   const [honorsCollection, setHonorsCollection] = useState([]);
-  const [honorsCeo, setHonorsCeo] = useState(null);
+  const [honorsCanAward, setHonorsCanAward] = useState(false);
   const [selectedAward, setSelectedAward] = useState(null);
   const [awardOpen, setAwardOpen] = useState(false);
   const [medalId, setMedalId] = useState("");
@@ -102,8 +102,8 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    Promise.all([api.getHonorsAwards(userId), api.getHonors()]).then(([{ awards = [] }, { medals = [], ceoId, emblems = {} }]) => {
-      if (!cancelled) { setHonors(awards); setHonorsCollection(medals); setHonorsCeo(ceoId); setEmblems(emblems); }
+    Promise.all([api.getHonorsAwards(userId), api.getHonors()]).then(([{ awards = [] }, { medals = [], canAward = false, emblems = {} }]) => {
+      if (!cancelled) { setHonors(awards); setHonorsCollection(medals); setHonorsCanAward(canAward); setEmblems(emblems); }
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [userId]);
@@ -264,7 +264,7 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
           <img src={`data:image/svg+xml,${encodeURIComponent(award.medal?.artwork || "")}`} alt="" /><span>{award.medal?.name}</span>
         </button>)}</div>
       </section>}
-      {honorsCeo === String(currentUserId) && !isSelf && !isDirectoryOnly && <button type="button" className="btn-secondary honors-award-open" onClick={() => { setAwardOpen(true); setMedalId(""); }}><AwardIcon size={16} /> Award Medal</button>}
+      {honorsCanAward && !isSelf && !isDirectoryOnly && <button type="button" className="btn-secondary honors-award-open" onClick={() => { setAwardOpen(true); setMedalId(""); }}><AwardIcon size={16} /> Award Medal</button>}
       <section className="profile-groups" aria-labelledby="profile-groups-title">
         <header className="profile-section-heading">
           <h3 id="profile-groups-title">{t("groupsTitle")}</h3>
@@ -309,7 +309,7 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
         <h2>{selectedAward.medal?.name}</h2><p>{selectedAward.medal?.description}</p>
         {selectedAward.recognitionMessage && <blockquote>{selectedAward.recognitionMessage}</blockquote>}
         <div className="honors-detail-meta">Awarded by {selectedAward.awardedBy?.displayName} · {new Intl.DateTimeFormat(language, { dateStyle: "long" }).format(new Date(selectedAward.awardedAt))}</div>
-        {(currentUserIsAdmin || honorsCeo === String(currentUserId)) && <button type="button" className="btn-secondary honors-revoke" onClick={() => revokeAward(selectedAward)}>Revoke medal</button>}
+        {(currentUserIsAdmin || honorsCanAward) && <button type="button" className="btn-secondary honors-revoke" onClick={() => revokeAward(selectedAward)}>Revoke medal</button>}
       </Modal>}
       {awardOpen && <Modal
         title="Award a medal"

@@ -50,6 +50,20 @@ const outlines = {
   "falcon": '<path d="M12 8q-2-2-4-2L2 3l2 8 5 4-1.6 4 4.6-1.3 4.6 1.3-1.6-4 5-4 2-8-6 3h-2l-1-2h-2l-1 2"/>',
   "parachute": '<path d="M3 10a9 8 0 0 1 18 0H3zm0 0 7 8m11-8-7 8m-7-8 4 8m6-8-4 8m-3 0h4v3h-4z"/>',
   "flight-helmet": '<path d="M4 12a8 8 0 0 1 16 0v3h-4l-3 5H8l-4-4zm0-1h16m-9 0v4h9m-9 0-4 2"/>',
+  "lion-crest": '<path d="M12 2 9 4 6 3 5 6 2 8l2 3-1 3 3 2 1 4 4-.3L12 22l1-4.3 4 .3 1-4 3-2-1-3 2-3-3-2-1-3-3 1zm-4 9 2 1-2 2m8-3-2 1 2 2m-4-1v3m-2 1q2 1 4 0"/>',
+  owl: '<path d="M4 4q4 0 8 4 4-4 8-4v9q0 6-8 9-8-3-8-9zm0 2 5 5m11-5-5 5m-8 3q3 0 5 3 2-3 5-3m-5-6v3m-2 0h.01m4 0h.01"/>',
+  wolf: '<path d="m4 3 5 3q3-1 6 0l5-3-1 7q2 3 1 6l-4 5-4-2-4 2-4-5q-1-3 1-6zm4 8 3 2 3-2m-6 4 3 2 3-2m-3-4v2"/>',
+  eagle: '<path d="M12 3 9 7l-6-3 3 7-4 3 7 1 3 6 3-6 7-1-4-3 3-7-6 3zm-3 8 3 2 3-2m-3 2v4m-2-9h4"/>',
+  "stag-head": '<path d="M12 10v11m0-8-4 2-3-2-1-5-3-3 1-3 4 4 1 5 4 1m1 1 4 2 3-2 1-5 3-3-1-3-4 4-1 5-4 1m-6 6q2 2 4 0m-5-8 2 1m6-1-2 1"/>',
+  bear: '<path d="M5 8 3 5l2-2 4 2q3-1 6 0l4-2 2 2-2 3q2 3 1 7-1 5-6 7-5-2-6-7-1-4 1-7zm3 3h.01m8 0h.01m-6 3q2-2 4 0l-2 2z"/>',
+  fox: '<path d="m4 3 6 3h4l6-3-1 8q-1 6-7 10-6-4-7-10zm4 7 4 2 4-2m-4 2v3m-3 1q3-2 6 0m-9-7 3 1m9-1-3 1"/>',
+  whale: '<path d="M3 13q2-5 8-5 4 0 7 3l3-2-1 5q-3 5-9 5-6 0-8-4zm8-5q0-3 3-4-1 3 1 4m-7 5h.01m1 4q3 1 5-1m3-5 2-1"/>',
+  dolphin: '<path d="M3 15q4-7 11-7l-1-4 4 3 4-1-2 4q-1 6-8 8l-4-1-4 2 2-4zm9-7q2 3 6 3m-9 2q2 2 5 1m-2-6 2-2"/>',
+  crane: '<path d="M6 21q1-7 5-10l2-6 3-2 2 2-3 2-1 5 4 3-1 6m-6-10 5 2 2-2m-8 0-3-3m-1 2 4 1m2 10h7m-7-3 5 3"/>',
+  horse: '<path d="M6 21V9L4 5l4 1 3-3 7 2 2 5-3 3v8m-11-9 4 1 2-3 5 1m-6-7 2 3m-5 2-3 2m4 5h8m-7-8h.01"/>',
+  bee: '<path d="M12 3 9 7l-3 1 2 3-2 3 4 1 2 6 2-6 4-1-2-3 2-3-3-1zm-5 5L3 5q-2 4 3 7m13-4 3-3q2 4-3 7m-9-1h6m-6 4h6m-4-7 1 3 1-3"/>',
+  turtle: '<path d="M5 10q0-4 7-5 7 1 7 5v5q-7 5-14 0zm-1 1-2-2m2 6-2 2m17-7 2-2m-2 7 2 2M8 8q4 3 8 0m-8 8q4-3 8 0m-4-7v6m-3-3h6"/>',
+  raven: '<path d="M4 4q4 1 8 5l7-3-3 5q2 5-2 8l-5-2-5 3 2-5-3-4 5-1zm8 5 3 3 6-2m-11 2 3 1m-2 4q2 1 4 0"/>',
 };
 
 // A lighter stroke keeps the internal engraving below the silhouette in visual weight.
@@ -104,6 +118,20 @@ const engraving: Record<string, string> = {
   "falcon": '<path d="M4 6l4 2m-3.3 1 3.9 1.7m11.4-4.7-4 2m3.3 1-3.9 1.7M10 13l2 2 2-2m-.3-7.4h.01"/>',
   "parachute": '<path d="M7 9q1-5 5-6 4 1 5 6m-5-6v6"/>',
   "flight-helmet": '<path d="M8 7q4-2.5 8 0m-3 6h5m-11 6h4"/>',
+  "lion-crest": '<path d="m7 7 2 2m8-2-2 2m-4 1v2m-3 4q4 2 8 0"/>',
+  owl: '<path d="M7 7q2 0 5 3 3-3 5-3m-5 7v1m-2-1h.01m4 0h.01m-4 4h4"/>',
+  wolf: '<path d="m7 7 3 3m7-3-3 3m-2 2v2m-3 1 3 2 3-2"/>',
+  eagle: '<path d="m7 7 3 3m7-3-3 3m-2 1v3m-2 2h4"/>',
+  "stag-head": '<path d="m5 6 3 4m11-4-3 4m-4 3v4m-2 2q2 1 4 0"/>',
+  bear: '<path d="M8 10h.01m8 0h.01m-5 4q1-1 2 0m-3 2q2 1 4 0"/>',
+  fox: '<path d="m8 8 4 2 4-2m-4 2v3m-2 2h4"/>',
+  whale: '<path d="M6 13q5-3 11 1m-9 3q3 1 5 0m2-8q0-2 2-3"/>',
+  dolphin: '<path d="M8 11q3 2 7 1m-6 4q2 1 4 0m-2-7 2-2"/>',
+  crane: '<path d="m14 7 3 2m-8 3-3-2m3 8h5"/>',
+  horse: '<path d="m8 8 2 3 5 1m-5 4h4m-6-8h.01"/>',
+  bee: '<path d="M8 10h8m-9 3h10m-6-7 1 4 1-4"/>',
+  turtle: '<path d="M8 8q4 3 8 0m-8 8q4-3 8 0m-4-6v4"/>',
+  raven: '<path d="m8 8 4 3 5-2m-7 4 3 1m-2 3q2 1 4 0"/>',
 };
 
 export const honorsOutlines = Object.fromEntries(
