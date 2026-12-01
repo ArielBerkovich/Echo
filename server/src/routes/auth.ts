@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "node:crypto";
 import rateLimit from "express-rate-limit";
 import bcrypt from "bcryptjs";
-import { User, canUseEchoPassword, isBirthDate, recordUserSession } from "../models/User.js";
+import { User, canUseEchoPassword, isBirthDate } from "../models/User.js";
 import { Channel } from "../models/Channel.js";
 import { signToken } from "../auth.js";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -166,7 +166,6 @@ authRouter.get("/rhsso/callback", async (req, res) => {
       res.setHeader("Set-Cookie", [clearRhssoCookie(), migrationIntentCookie(pending.token)]);
       return rhssoCreationClientRedirect(res, clientOrigin);
     }
-    await recordUserSession(user._id);
     return rhssoClientRedirect(res, "", signToken(user), clientOrigin);
   } catch (error) {
     console.error("RHSSO login failed:", error);
@@ -417,7 +416,6 @@ authRouter.post("/register", authRateLimit, async (req, res) => {
         organizationStartDate: profileDatesValid ? organizationStartDate : null,
         isAdmin: isFirstUser,
         authOrigin: "local",
-        lastSessionAt: new Date(),
       });
     } catch (err) {
       if (err?.code === 11000) {
@@ -463,13 +461,10 @@ authRouter.post("/login", authRateLimit, async (req, res) => {
     return res.status(401).json({ error: "Temporary password has expired. Ask an admin to issue a new one." });
   }
 
-  await recordUserSession(user._id);
   return res.json({ token: signToken(user), user: user.toSelfJSON() });
 });
 
 // GET /api/auth/me
-authRouter.get("/me", requireAuth, async (req, res) => {
-  if (req.authTokenKind !== "api") await recordUserSession(req.user._id);
-  res.set("Cache-Control", "no-store");
+authRouter.get("/me", requireAuth, (req, res) => {
   res.json({ user: req.user.toSelfJSON() });
 });
