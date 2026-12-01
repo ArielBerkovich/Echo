@@ -7755,10 +7755,19 @@ html[data-interface-direction="rtl"] .message .msg-menu {
   opacity: .8;
   cursor: pointer;
 }
-.organization-anniversary-form {
+.organization-anniversary-form,
+.celebration-post-form {
   display: grid;
   gap: 10px;
   max-width: 420px;
+}
+.celebration-post-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  width: fit-content;
+  cursor: pointer;
 }
 .organization-anniversary-form :is(button, .link-danger) {
   min-height: 44px;

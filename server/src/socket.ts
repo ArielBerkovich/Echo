@@ -378,6 +378,7 @@ export function attachSocket(httpServer) {
         }
 
         const author = await User.findById(source.author);
+        const celebration = !!source.annualCelebration || source.forwardedFrom?.celebration === true;
         const sourceAttachments = (source.attachments || []).map((a) => ({
           key: a.key,
           name: a.name,
@@ -394,7 +395,7 @@ export function attachSocket(httpServer) {
           ...(source.retro ? { retro: source.retro } : {}),
           ...(source.card ? { card: source.card } : {}),
           attachments: sourceAttachments,
-          ...(await buildMessageActivityMetadata({ body: source.body, parentId: null, authorId: socket.user._id })),
+          ...(celebration ? {} : await buildMessageActivityMetadata({ body: source.body, parentId: null, authorId: socket.user._id })),
           forwardNote: String(note || "").trim(),
           forwardedFrom: {
             authorName: author?.displayName || "unknown",
@@ -404,6 +405,7 @@ export function attachSocket(httpServer) {
             messageId: source._id.toString(),
             threadId: source.parentId ? source.parentId.toString() : null,
             channelType: sourceChannel.type,
+            ...(celebration ? { celebration: true } : {}),
           },
         });
         message.author = socket.user; // avoid an extra populate round-trip

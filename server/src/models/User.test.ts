@@ -54,6 +54,19 @@ describe("User.toPublicJSON", () => {
     assert.equal(json.canChangePassword, true);
   });
 
+  it("keeps legacy profile dates private for the admin account", () => {
+    const admin = new User({
+      username: "admin", displayName: "Admin", isAdmin: true, passwordHash: "hash",
+      birthday: "06-15", birthYear: 1990, organizationStartDate: "2020-06-15",
+    });
+    assert.equal(admin.toPublicJSON().birthday, null);
+    assert.equal(admin.toPublicJSON().birthYear, null);
+    const profile = admin.toSelfJSON();
+    assert.equal(profile.organizationStartDate, null);
+    assert.equal(profile.announceBirthday, false);
+    assert.equal(profile.announceWorkAnniversary, false);
+  });
+
   it("does not expose password changes for SSO identities", () => {
     const user = new User({
       username: "sso-user",

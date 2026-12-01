@@ -402,6 +402,7 @@ authRouter.post("/register", authRateLimit, async (req, res) => {
     // concurrent registrations both observe count === 0 and both get isAdmin.
     const existing2 = await User.findOne({ username: { $ne: "system" } }, { _id: 1 });
     const isFirstUser = !existing2;
+    const saveProfileDates = !isFirstUser && !isAdminSetup && profileDatesValid;
     const candidate = requested || base;
     let user;
     try {
@@ -411,9 +412,9 @@ authRouter.post("/register", authRateLimit, async (req, res) => {
         lastName: isAdminSetup ? undefined : last,
         displayName: isAdminSetup ? "Admin" : `${first} ${last}`,
         passwordHash,
-        birthday: profileDatesValid ? birthMonthDay : null,
-        birthYear: profileDatesValid ? birthYear : null,
-        organizationStartDate: profileDatesValid ? organizationStartDate : null,
+        birthday: saveProfileDates ? birthMonthDay : null,
+        birthYear: saveProfileDates ? birthYear : null,
+        organizationStartDate: saveProfileDates ? organizationStartDate : null,
         isAdmin: isFirstUser,
         authOrigin: "local",
       });

@@ -15,6 +15,7 @@ export const config = {
       : "mongodb://localhost:27017/echo"),
   jwtSecret: required("JWT_SECRET"),
   clientOrigin: process.env.CLIENT_ORIGIN || "http://localhost:8080",
+  celebrationTimeZone: process.env.CELEBRATION_TIME_ZONE || process.env.TZ || "UTC",
   // Optional directory containing electron-builder update manifests and artifacts.
   desktopUpdateDir: process.env.DESKTOP_UPDATE_DIR || "",
   rhsso: {

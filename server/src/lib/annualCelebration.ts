@@ -30,6 +30,7 @@ export async function claimAnnualCelebration(userId, celebration: Celebration, y
   const claimField = `${kind}CelebrationClaimId`;
   const result = await User.updateOne({
     _id: userId,
+    isAdmin: { $ne: true },
     ...dateFilter,
     $or: [
       { [yearField]: { $lt: year } },

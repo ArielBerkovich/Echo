@@ -97,6 +97,8 @@ Useful defaults:
 
 Set `MONGO_URI` to use an external MongoDB replica set or cluster. Set `ECHO_PUBLIC_HOST` when the RHSSO demo is accessed from another machine.
 
+Set `CELEBRATION_TIME_ZONE` to an IANA timezone such as `Asia/Jerusalem` for the workspace's daily 9 a.m. celebration posts. Docker Compose defaults to UTC. With Helm, set this in `server.extraEnv`.
+
 ## Development
 
 Run the UI against the Docker services:

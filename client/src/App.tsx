@@ -599,7 +599,7 @@ export default function App() {
 
   const birthday = user?.birthday;
   const profileDatesComplete = !!(user?.birthday && user?.birthYear != null && user?.organizationStartDate);
-  const celebrationUserId = user?.mustResetPassword || sessionExpired || (!user?.isAdmin && !profileDatesComplete) ? null : user?.id;
+  const celebrationUserId = user?.isAdmin || user?.mustResetPassword || sessionExpired || !profileDatesComplete ? null : user?.id;
 
   const organizationStartDate = user?.organizationStartDate;
   const organizationStartYear = Number(organizationStartDate?.slice(0, 4));

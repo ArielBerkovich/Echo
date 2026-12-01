@@ -187,7 +187,13 @@ usersRouter.get("/:id", async (req, res) => {
   const user = await findUserById(req.params.id);
   if (!user || user.username === "system") return res.status(404).json({ error: "user not found" });
   const aliases = await aliasesByUserId([user._id]);
-  res.json({ user: { ...user.toPublicJSON(), age: ageOnDate(user.birthday, user.birthYear), organizationTenureYears: organizationTenureYears(user.organizationStartDate), aliases: aliases.get(user._id.toString()) || [] } });
+  const profile = user.toPublicJSON();
+  res.json({ user: {
+    ...profile,
+    age: ageOnDate(profile.birthday, profile.birthYear),
+    organizationTenureYears: user.isAdmin ? null : organizationTenureYears(user.organizationStartDate),
+    aliases: aliases.get(user._id.toString()) || [],
+  } });
 });
 
 // POST /api/users/:id/vip — toggle whether :id is a VIP for the current user.
@@ -230,6 +236,7 @@ usersRouter.post("/me/onboarded", async (req, res) => {
 
 // Claim the animation once per account and local birthday year.
 usersRouter.post("/me/birthday-celebration", async (req, res) => {
+  if (req.user.isAdmin) return res.json({ show: false });
   const claim = readCelebrationClaim(req.body);
   if (claim.error) return res.status(400).json({ error: claim.error });
   const show = await claimAnnualCelebration(req.user._id, { kind: "birthday", birthday: claim.monthDay }, claim.year, claim.claimId);
@@ -237,6 +244,7 @@ usersRouter.post("/me/birthday-celebration", async (req, res) => {
 });
 
 usersRouter.post("/me/organization-anniversary", async (req, res) => {
+  if (req.user.isAdmin) return res.json({ show: false });
   const claim = readCelebrationClaim(req.body);
   if (claim.error) return res.status(400).json({ error: claim.error });
   const organizationStartDate = req.user.organizationStartDate;
@@ -253,7 +261,19 @@ usersRouter.post("/me/organization-anniversary", async (req, res) => {
 // PATCH /api/users/me { displayName?, avatarKey?, birthday?, birthYear?, organizationStartDate? } — update own profile.
 // `avatarKey` is the key returned by /api/uploads; null clears the picture.
 usersRouter.patch("/me", async (req, res) => {
-  const { displayName, avatarKey, birthday, birthYear, organizationStartDate } = req.body || {};
+  const { displayName, avatarKey, birthday, birthYear, organizationStartDate,
+    announceBirthday, announceWorkAnniversary } = req.body || {};
+
+  if (req.user.isAdmin && [birthday, birthYear, organizationStartDate, announceBirthday, announceWorkAnniversary]
+    .some(value => value !== undefined)) {
+    return res.status(403).json({ error: "Celebration settings are unavailable for admin accounts" });
+  }
+
+  for (const [field, value] of Object.entries({ announceBirthday, announceWorkAnniversary })) {
+    if (value === undefined) continue;
+    if (typeof value !== "boolean") return res.status(400).json({ error: "Celebration preferences must be true or false" });
+    req.user[field] = value;
+  }
 
   if (organizationStartDate !== undefined) {
     if (organizationStartDate === null) {

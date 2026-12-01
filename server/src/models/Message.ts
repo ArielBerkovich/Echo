@@ -10,7 +10,24 @@ const messageSchema = new mongoose.Schema(
     },
     author: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     // Body is optional when the message carries one or more attachments.
-    body: { type: String, default: "", trim: true, maxlength: 4000 },
+    body: {
+      type: String, default: "", trim: true,
+      validate: {
+        validator(value: string) {
+          return value == null || !!this.annualCelebration || this.forwardedFrom?.celebration === true || value.length <= 4000;
+        },
+        message: "Message body exceeds 4000 characters",
+      },
+    },
+    annualCelebration: {
+      type: new mongoose.Schema({
+        kind: { type: String, enum: ["birthday", "workAnniversary"], required: true },
+        day: { type: String, required: true },
+        year: { type: Number, required: true },
+        userIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      }, { _id: false }),
+      default: undefined,
+    },
     workItems: [{
       _id: false,
       id: { type: String, required: true },
@@ -165,6 +182,7 @@ const messageSchema = new mongoose.Schema(
         messageId: String, // source message id (to jump to it)
         threadId: String, // root thread id when the original was a reply
         channelType: String, // public | private | dm (helps the access hint)
+        celebration: Boolean,
       },
       default: null,
     },
@@ -196,6 +214,15 @@ messageSchema.index({ author: 1, createdAt: -1 });
 messageSchema.index({ mentionedUserIds: 1, createdAt: -1 });
 messageSchema.index({ mentionsEveryone: 1, channel: 1, createdAt: -1 });
 messageSchema.index({ threadRootAuthor: 1, createdAt: -1 });
+// The posted message is also the durable record of its date and recipients.
+messageSchema.index(
+  { "annualCelebration.day": 1, "annualCelebration.kind": 1 },
+  { unique: true, partialFilterExpression: { "annualCelebration.day": { $exists: true } } },
+);
+messageSchema.index(
+  { "annualCelebration.kind": 1, "annualCelebration.year": 1, "annualCelebration.userIds": 1 },
+  { unique: true, partialFilterExpression: { "annualCelebration.year": { $exists: true } } },
+);
 messageSchema.index(
   { channel: 1, author: 1, idempotencyKey: 1 },
   {

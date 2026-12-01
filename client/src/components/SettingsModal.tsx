@@ -746,7 +746,7 @@ export default function SettingsModal({
                   <button type="button" className="btn-primary" disabled={!nameChanged || busy} onClick={saveName}>{t("save")}</button>
                 </div>
                 </div>
-                <div className="settings-profile-field settings-birthday-field">
+                {!user.isAdmin && <div className="settings-profile-field settings-birthday-field">
                   <div className="settings-profile-field-label">{t("birthday")}</div>
                   <div className="settings-birthday">
                     <div className="settings-birthday-summary">
@@ -807,10 +807,10 @@ export default function SettingsModal({
                       )}
                     </div>
                   </div>
-                </div>
+                </div>}
               </div>
             </section>
-            <section className="settings-section">
+            {!user.isAdmin && <section className="settings-section">
               <h3>{t("organizationAnniversary")}</h3>
               <p className="settings-hint" id="organization-anniversary-hint">{t("organizationAnniversaryHint")}</p>
               <form className="organization-anniversary-form" onSubmit={event => {
@@ -836,7 +836,8 @@ export default function SettingsModal({
                   {organizationAnniversarySaved && <span className="workspace-save-status" role="status">{t("saved")} ✓</span>}
                 </div>
               </form>
-            </section>
+            </section>}
+            {!user.isAdmin && <CelebrationPreferences user={user} onUpdated={onUpdated} />}
             <section className="settings-section">
               <h3>{t("desktopNotifications")}</h3>
               <p className="settings-hint">{t("desktopNotificationsHint")}</p>
@@ -1432,6 +1433,64 @@ function McpSettings() {
 }
 
 // Enable/disable desktop notifications (requests browser permission on enable).
+function CelebrationPreferences({ user, onUpdated }) {
+  const { t, translateError } = useI18n();
+  const [birthday, setBirthday] = useState(user.announceBirthday !== false);
+  const [anniversary, setAnniversary] = useState(user.announceWorkAnniversary !== false);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [error, setError] = useState("");
+  const changed = birthday !== (user.announceBirthday !== false) ||
+    anniversary !== (user.announceWorkAnniversary !== false);
+
+  async function save(event) {
+    event.preventDefault();
+    if (!changed || status === "saving") return;
+    setStatus("saving");
+    setError("");
+    try {
+      const { user: updated } = await api.updateProfile({
+        announceBirthday: birthday,
+        announceWorkAnniversary: anniversary,
+      });
+      onUpdated(updated);
+      setStatus("saved");
+    } catch (err) {
+      setError(translateError(err.message));
+      setStatus("idle");
+    }
+  }
+
+  return (
+    <section className="settings-section">
+      <h3>{t("celebrationPosts")}</h3>
+      <p className="settings-hint" id="celebration-posts-hint">{t("celebrationPostsHint")}</p>
+      <form className="celebration-post-form" onSubmit={save} aria-describedby="celebration-posts-hint">
+        <label className="celebration-post-option">
+          <input type="checkbox" checked={birthday} disabled={status === "saving"} onChange={event => {
+            setBirthday(event.target.checked);
+            setStatus("idle");
+            setError("");
+          }} />
+          {t("announceBirthday")}
+        </label>
+        <label className="celebration-post-option">
+          <input type="checkbox" checked={anniversary} disabled={status === "saving"} onChange={event => {
+            setAnniversary(event.target.checked);
+            setStatus("idle");
+            setError("");
+          }} />
+          {t("announceWorkAnniversary")}
+        </label>
+        {error && <div className="error" role="alert">{error}</div>}
+        <div className="workspace-branding-actions">
+          <button type="submit" className="btn-primary" disabled={!changed || status === "saving"}>{t("save")}</button>
+          {status === "saved" && <span className="workspace-save-status" role="status">{t("saved")} ✓</span>}
+        </div>
+      </form>
+    </section>
+  );
+}
+
 function NotificationToggle() {
   const { t } = useI18n();
   const [perm, setPerm] = useState(() => notifyPermission());
