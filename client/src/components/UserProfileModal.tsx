@@ -14,24 +14,6 @@ const MEDAL_COLORS = [
 ];
 
 const MEDAL_STRUCTURES = [["round", "Classic round"], ["oval", "Oval"], ["shield", "Shield"], ["star", "Star"], ["rosette", "Rosette"], ["compass", "Compass"], ["hexagon", "Hexagon"], ["diamond", "Diamond"], ["octagon", "Octagon"], ["sunburst", "Sunburst"], ["triangle", "Triangle"], ["square", "Square"], ["plaque", "Plaque"]];
-const PREVIEW_EMBLEMS = {
-  laurel: `<path d="M56 100c-12-9-16-24-5-37m5 37c12-9 16-24 5-37M48 89l-9-4m13-4-10-5m8-7-8-5m24 25 9-4m-13-4 10-5m-8-7 8-5"/>`,
-  team: `<circle cx="56" cy="74" r="5"/><circle cx="45" cy="81" r="4"/><circle cx="67" cy="81" r="4"/><path d="M47 99v-4a9 9 0 0 1 18 0v4zm-9 0v-3a7 7 0 0 1 6-7m28 10v-3a7 7 0 0 0-6-7"/>`,
-  building: `<path d="M39 99V75l17-12 17 12v24zm7-1V81h20v17M49 76h2m10 0h2m-14 12h3m8 0h3"/>`,
-  flag: `<path d="M43 101V63m1 2h25l-6 9 6 9H44"/>`,
-  heart: `<path d="M56 101 39 85c-12-12 5-28 17-13 12-15 29 1 17 13z"/>`,
-  anchor: `<circle cx="56" cy="66" r="5"/><path d="M56 71v27m-9-28h18m-31 9c2 13 11 21 22 21s20-8 22-21l-10 7m-24-7-10-7"/>`,
-  ship: `<path d="m37 87 9-19h20l9 19zm-4 4h46l-7 10H42zm23-24V58m0 0 11 8H56"/>`,
-  wave: `<path d="M36 75c7-8 14-8 21 0s14 8 21 0M36 87c7-8 14-8 21 0s14 8 21 0M36 99c7-8 14-8 21 0s14 8 21 0"/>`,
-  compass: `<circle cx="56" cy="82" r="21"/><path d="m64 73-5 14-12 6 5-14zm-8-20v5m0 48v5m-27-29h5m44 0h5"/>`,
-  code: `<path d="m49 72-12 12 12 12m14-24 12 12-12 12m-5-29-5 34"/>`,
-  nodes: `<circle cx="43" cy="73" r="5"/><circle cx="68" cy="73" r="5"/><circle cx="56" cy="96" r="5"/><path d="m47 77 6 14m11-14-6 14m-10-18h14"/>`,
-  terminal: `<rect x="37" y="67" width="38" height="32" rx="4"/><path d="m45 77 6 5-6 5m11 1h10"/>`,
-  gear: `<circle cx="56" cy="84" r="8"/><path d="M56 62v7m0 30v7m22-22h-7m-30 0h-7m37-15-5 5m-21 21-5 5m31 0-5-5m-21-21-5-5"/>`,
-  bulb: `<path d="M46 82a10 10 0 1 1 20 0c0 6-5 8-5 14h-10c0-6-5-8-5-14zm5 19h10m-8 5h6m-3-49v-5m-17 12-4-4m34 4 4-4"/>`,
-  bridge: `<path d="M37 99h38M42 96V80m28 16V80M36 80c7 10 33 10 40 0M44 80V70h24v10M56 70V60"/>`,
-  spark: `<path d="m56 62 5 16 16 6-16 5-5 16-5-16-16-5 16-6zm18 29 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>`,
-};
 function previewShape(structure, radius) {
   if (structure === "round") return `<circle cx="56" cy="87" r="${radius}"/>`;
   if (structure === "oval") return `<ellipse cx="56" cy="87" rx="${radius * .78}" ry="${radius}"/>`;
@@ -46,7 +28,7 @@ function previewShape(structure, radius) {
 function medalPreviewSvg(color, structure, emblem, imageData, emblems, emblemSize) {
   const icon = imageData
     ? `<defs><clipPath id="portrait"><circle cx="56" cy="87" r="13"/></clipPath></defs><image href="${imageData}" x="43" y="74" width="26" height="26" preserveAspectRatio="xMidYMid slice" clip-path="url(#portrait)"/>`
-    : `<g fill="none" stroke="#fff2cb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${emblems[emblem] ? `<g transform="translate(35 66) scale(1.75)" stroke-width="1.5">${emblems[emblem]}</g>` : PREVIEW_EMBLEMS[emblem] || PREVIEW_EMBLEMS.spark}</g>`;
+    : `<g transform="translate(35 66) scale(1.75)">${emblems[emblem] || ""}</g>`;
   // Half-width of the usable square or radius of the circular photo inset.
   const faceSpace = {
     triangle: [10, 12, 87], diamond: [11, 16, 87], star: [13, 15, 87],
@@ -55,10 +37,8 @@ function medalPreviewSvg(color, structure, emblem, imageData, emblems, emblemSiz
     plaque: [18, 22, 87], rosette: [16, 23, 87], sunburst: [17, 24, 87],
   };
   const [halfWidth, photoRadius, centerY] = faceSpace[structure] ?? [19, 26, 87];
-  const scale = (imageData ? photoRadius / 13 : halfWidth / (emblems[emblem] ? 21.5 : 30)) * emblemSize / 100;
-  const legacyCenters = {"laurel":[57,81.5],"team":[55,84],"building":[56,81],"flag":[56,82],"anchor":[56,80.5],"ship":[56,79.5],"wave":[57,87],"compass":[56,82],"code":[56,84],"nodes":[55.5,84.5],"terminal":[56,83],"gear":[56,84],"bulb":[54,79],"bridge":[56,79.5],"spark":[58.5,84.5],"heart":[56,83.459]};
-  const [sourceX, sourceY] = imageData || emblems[emblem] ? [56, 87] : (legacyCenters[emblem] ?? legacyCenters.spark);
-  const fittedArtwork = `<g transform="translate(56 ${centerY}) scale(${scale}) translate(-${sourceX} -${sourceY})">${icon}</g>`;
+  const scale = (imageData ? photoRadius / 13 : halfWidth / 21.5) * emblemSize / 100;
+  const fittedArtwork = `<g transform="translate(56 ${centerY}) scale(${scale}) translate(-56 -87)">${icon}</g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 142"><defs><linearGradient id="ribbon" x2="1" y2=".2"><stop stop-color="#362524"/><stop offset=".45" stop-color="${color}"/><stop offset=".6" stop-color="#fff0cb"/><stop offset="1" stop-color="${color}"/></linearGradient><linearGradient id="metal" x2=".8" y2="1"><stop stop-color="#fff6d6"/><stop offset=".35" stop-color="#e7c778"/><stop offset=".7" stop-color="#98703a"/><stop offset="1" stop-color="#f5df9e"/></linearGradient><radialGradient id="enamel" cx=".3" cy=".2"><stop stop-color="#fff8e5"/><stop offset=".3" stop-color="${color}"/><stop offset="1" stop-color="#352b25"/></radialGradient></defs><path d="M31 3h21l4 61-12-8-12 8zM60 3h21l-1 61-12-8-12 8z" fill="url(#ribbon)"/><circle cx="56" cy="42" r="12" fill="#71552e" stroke="url(#metal)" stroke-width="4"/>${[39,34,29].map((r, i) => `<g fill="${i === 0 ? "#352719" : i === 1 ? "url(#metal)" : "url(#enamel)"}" stroke="${i === 0 ? "#d6b56f" : i === 1 ? "#fff0bf" : "#f6dfa0"}" stroke-width="${i === 2 ? 2 : 1.5}">${previewShape(structure, r)}</g>`).join("")}<clipPath id="emblem-face">${previewShape(structure, 28)}</clipPath><g clip-path="url(#emblem-face)">${fittedArtwork}</g></svg>`;
 }
 
@@ -128,18 +108,13 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
     return () => { cancelled = true; };
   }, [userId]);
   useEffect(() => {
-    function showAward(event) {
-      const award = event.detail;
-      if (String(award?.recipient) === String(userId) || String(award?.recipient?._id) === String(userId)) setSelectedAward(award);
-    }
     function hideAward(event) {
       setHonors((items) => items.filter((award) => award._id !== event.detail?.awardId));
       setSelectedAward((award) => award?._id === event.detail?.awardId ? null : award);
     }
-    window.addEventListener("echo:honors-show-detail", showAward);
     window.addEventListener("echo:honors-revoked", hideAward);
-    return () => { window.removeEventListener("echo:honors-show-detail", showAward); window.removeEventListener("echo:honors-revoked", hideAward); };
-  }, [userId]);
+    return () => window.removeEventListener("echo:honors-revoked", hideAward);
+  }, []);
   async function submitAward() {
     setAwardBusy(true); setAwardError("");
     try {
@@ -405,7 +380,7 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
             <fieldset className="honors-emblem-picker">
               <legend>Emblem</legend>
               <div className="honors-illustrations">
-              {Object.entries(emblems).filter(([id]) => id.startsWith("outline-")).map(([id, artwork]) => (
+              {Object.entries(emblems).map(([id, artwork]) => (
                 <button key={id} type="button" aria-label={id.slice("outline-".length).replaceAll("-", " ")}
                   aria-pressed={!customMedalImage && medalEmblem === id}
                   onClick={() => { setMedalEmblem(id); setCustomMedalImage(""); }}>

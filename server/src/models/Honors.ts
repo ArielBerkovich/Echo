@@ -5,7 +5,6 @@ const medalDefinitionSchema = new mongoose.Schema({
   description: { type: String, default: "" }, artwork: { type: String, required: true }, enabled: { type: Boolean, default: true },
   custom: { type: Boolean, default: false }, createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   emblemSize: { type: Number, default: 100, min: 75, max: 200 },
-  family: { type: String, enum: ["organization", "maritime", "software"], default: "organization" },
   structure: { type: String, enum: ["round", "oval", "shield", "star", "rosette", "compass", "hexagon", "diamond"], default: "round" },
   emblem: { type: String, default: "spark" }, color: { type: String, default: "#c69238" },
 }, { timestamps: true });
@@ -14,7 +13,6 @@ const medalAwardSchema = new mongoose.Schema({
   recipient: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
   awardedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   recognitionMessage: { type: String, default: "", maxlength: 1500 }, awardedAt: { type: Date, default: Date.now },
-  announcementMessageId: { type: mongoose.Schema.Types.ObjectId, ref: "Message", default: null },
   notificationPending: { type: Boolean, default: false },
   revokedAt: { type: Date, default: null }, revokedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
 }, { timestamps: true });
