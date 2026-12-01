@@ -80,6 +80,8 @@ const userSchema = new mongoose.Schema(
     otpExpiresAt: { type: Date, default: null },
     tokenVersion: { type: Number, default: 0 },
     lastSeenAt: { type: Date, default: null },
+    announceBirthday: { type: Boolean, default: true },
+    announceWorkAnniversary: { type: Boolean, default: true },
     presenceDisconnectedAt: { type: Date, index: { sparse: true } },
     // Has this user completed the first-run walkthrough? (Per-account, not
     // per-browser, so it follows them across devices.)
@@ -116,13 +118,18 @@ userSchema.methods.toPublicJSON = function () {
     canChangePassword: canUseEchoPassword(this),
     mustResetPassword: !!this.mustResetPassword,
     onboarded: !!this.onboarded,
-    birthday: this.birthday ?? null,
-    birthYear: this.birthYear ?? null,
+    birthday: this.isAdmin ? null : (this.birthday ?? null),
+    birthYear: this.isAdmin ? null : (this.birthYear ?? null),
   };
 };
 
 userSchema.methods.toSelfJSON = function () {
-  return { ...this.toPublicJSON(), organizationStartDate: this.organizationStartDate ?? null };
+  return {
+    ...this.toPublicJSON(),
+    organizationStartDate: this.isAdmin ? null : (this.organizationStartDate ?? null),
+    announceBirthday: !this.isAdmin && this.announceBirthday !== false,
+    announceWorkAnniversary: !this.isAdmin && this.announceWorkAnniversary !== false,
+  };
 };
 
 export const User = mongoose.model("User", userSchema);

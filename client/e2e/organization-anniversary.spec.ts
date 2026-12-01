@@ -107,3 +107,63 @@ test("a member can set their organization start date but cannot remove it", asyn
   await expect(field).toHaveValue("2021-09-16");
   await expect(form.getByRole("button", { name: "Remove" })).toHaveCount(0);
 });
+
+test("a member can independently opt out of public celebrations and retry a failed save", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("echo.token", "celebration-preferences-test"));
+  await page.routeWebSocket("**/socket.io/**", () => {});
+  const user = {
+    id: "celebration-member", username: "alice", displayName: "Alice", onboarded: true,
+    birthday: "05-24", birthYear: 2000, organizationStartDate: "2020-05-24",
+    announceBirthday: true, announceWorkAnniversary: true,
+  };
+  let attempts = 0;
+  await page.route("**/api/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/auth/me") return route.fulfill({ json: { user } });
+    if (pathname === "/api/users") return route.fulfill({ json: { users: [user] } });
+    if (pathname === "/api/users/me" && route.request().method() === "PATCH") {
+      const preferences = route.request().postDataJSON();
+      expect(preferences).toEqual({ announceBirthday: false, announceWorkAnniversary: true });
+      if (++attempts === 1) return route.fulfill({ status: 500, json: { error: "Could not save" } });
+      Object.assign(user, preferences);
+      return route.fulfill({ json: { user } });
+    }
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto("/settings/account");
+  const birthday = page.getByRole("checkbox", { name: "Announce my birthday" });
+  const anniversary = page.getByRole("checkbox", { name: "Announce my work anniversary" });
+  const form = page.locator(".celebration-post-form");
+  const save = form.getByRole("button", { name: "Save" });
+  await expect(birthday).toBeChecked();
+  await expect(anniversary).toBeChecked();
+  await expect(save).toBeDisabled();
+  await birthday.uncheck();
+  await save.click();
+  await expect(form.getByRole("alert")).toContainText("Please try again");
+  await expect(birthday).not.toBeChecked();
+  await save.click();
+  await expect(form.getByRole("status")).toContainText("Saved");
+  await page.reload();
+  await expect(birthday).not.toBeChecked();
+  await expect(anniversary).toBeChecked();
+});
+
+test("admin account settings have no profile date or celebration controls", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("echo.token", "admin-celebration-test"));
+  await page.routeWebSocket("**/socket.io/**", () => {});
+  const user = { id: "admin-celebration", username: "admin", displayName: "Admin", isAdmin: true, onboarded: true };
+  await page.route("**/api/**", route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/auth/me") return route.fulfill({ json: { user } });
+    if (pathname === "/api/users") return route.fulfill({ json: { users: [user] } });
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/settings/account");
+  await expect(page.getByTestId("settings-display-name")).toBeVisible();
+  await expect(page.locator(".settings-birthday-field")).toHaveCount(0);
+  await expect(page.getByLabel("Date you joined the organization")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Announce my birthday" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Announce my work anniversary" })).toHaveCount(0);
+});
