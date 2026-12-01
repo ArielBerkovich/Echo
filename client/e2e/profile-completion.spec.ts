@@ -15,7 +15,7 @@ test("requires both dates, blocks the workspace until saved, and blurs navigatio
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/me") return route.fulfill({ json: { user } });
     if (path === "/api/users") return route.fulfill({ json: { users: [user], hasMore: false } });
-    if (path === "/api/workspace") return route.fulfill({ json: { workspace: { name: "Echo", logoUrl: null } } });
+    if (path === "/api/workspace") return route.fulfill({ json: { workspace: { name: "Acme", logoUrl: null } } });
     if (path === "/api/users/me" && route.request().method() === "PATCH") {
       savedPayload = route.request().postDataJSON();
       Object.assign(user, savedPayload);
@@ -27,8 +27,11 @@ test("requires both dates, blocks the workspace until saved, and blurs navigatio
   await page.goto("/");
   const modal = page.getByTestId("profile-completion-modal");
   await expect(modal).toBeVisible();
+  await expect(modal.locator(".profile-completion-description")).toHaveText(
+    "Add your date of birth and the date you joined Acme to continue. Your date of birth and age will be shown on your profile.",
+  );
   const birthday = modal.getByLabel("Date of birth");
-  const joined = modal.getByLabel("Date you joined the organization");
+  const joined = modal.getByLabel("Date you joined Acme");
   const save = modal.getByRole("button", { name: "Save and continue" });
   await expect(birthday).toHaveAttribute("required", "");
   await expect(joined).toHaveAttribute("required", "");
@@ -57,6 +60,29 @@ test("requires both dates, blocks the workspace until saved, and blurs navigatio
   await save.click();
   await expect(modal).toHaveCount(0);
   expect(savedPayload).toEqual({ birthday: "05-24", birthYear: 2000, organizationStartDate: "2020-05-24" });
+});
+
+test("uses organization wording when no workspace name is configured", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("echo.token", "profile-completion-fallback-token"));
+  await page.routeWebSocket("**/socket.io/**", () => {});
+  const user = {
+    id: "profile-completion-fallback-member", username: "member", displayName: "Member", isAdmin: false,
+    onboarded: true, birthday: null, birthYear: null, organizationStartDate: null,
+  };
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me") return route.fulfill({ json: { user } });
+    if (path === "/api/users") return route.fulfill({ json: { users: [user], hasMore: false } });
+    if (path === "/api/workspace") return route.fulfill({ json: { workspace: { name: "  ", logoUrl: null } } });
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto("/");
+  const modal = page.getByTestId("profile-completion-modal");
+  await expect(modal.locator(".profile-completion-description")).toHaveText(
+    "Add your date of birth and the date you joined the organization to continue. Your date of birth and age will be shown on your profile.",
+  );
+  await expect(modal.getByLabel("Date you joined the organization")).toBeVisible();
 });
 
 test("an admin with missing dates is exempt from profile completion", async ({ page }) => {

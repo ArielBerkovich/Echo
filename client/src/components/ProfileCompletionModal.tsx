@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { useI18n } from "../lib/i18n.js";
 import Modal from "./Modal.js";
 
-export default function ProfileCompletionModal({ user, onCompleted }) {
+export default function ProfileCompletionModal({ user, workspaceName, onCompleted }) {
   const { t, translateError } = useI18n();
   const [birthdayDate, setBirthdayDate] = useState(
     user.birthday && user.birthYear != null ? `${user.birthYear}-${user.birthday}` : ""
@@ -42,7 +42,9 @@ export default function ProfileCompletionModal({ user, onCompleted }) {
       testId="profile-completion-modal"
       onClose={() => {}}
     >
-      <p className="settings-hint profile-completion-description">{t("profileCompletionDescription")}</p>
+      <p className="settings-hint profile-completion-description">
+        {t("profileCompletionDescription").replace("{organization}", workspaceName?.trim() || t("theOrganization"))}
+      </p>
       <form onSubmit={save} className="profile-completion-form">
         <label className="settings-birthday-picker">
           {t("birthdayDate")}
@@ -59,7 +61,7 @@ export default function ProfileCompletionModal({ user, onCompleted }) {
           />
         </label>
         <label className="settings-birthday-picker">
-          {t("organizationStartDate")}
+          {t("profileCompletionOrganizationStartDate").replace("{organization}", workspaceName?.trim() || t("theOrganization"))}
           <input
             className="settings-input"
             type="date"
