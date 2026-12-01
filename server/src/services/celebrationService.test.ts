@@ -1,8 +1,75 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Types } from "mongoose";
+import { Channel } from "../models/Channel.js";
 import { Message } from "../models/Message.js";
-import { celebrationBody, celebrationDay } from "./celebrationService.js";
+import { User } from "../models/User.js";
+import { WorkspaceSettings } from "../models/WorkspaceSettings.js";
+import { setIO } from "../realtime.js";
+import { celebrationBody, celebrationDay, postDailyCelebrations } from "./celebrationService.js";
+
+test("posts one grouped message per kind and year, honors the 90-day boundary, and skips repeats", async (t) => {
+  const ids = Object.fromEntries(["recent", "boundary", "stale", "online", "optout", "echo", "general"]
+    .map(name => [name, new Types.ObjectId()]));
+  const posted = [];
+  const userQueries = [];
+  let now = new Date("2026-11-30T10:00:00Z");
+  const candidates = () => [
+    { _id: ids.recent, username: "recent", displayName: "Recent", birthday: "11-30", organizationStartDate: "2021-11-30", lastSeenAt: new Date(now.getTime() - 89 * 86_400_000) },
+    { _id: ids.boundary, username: "boundary", displayName: "Boundary", birthday: "11-30", organizationStartDate: "2021-11-30", lastSeenAt: new Date(now.getTime() - 90 * 86_400_000) },
+    { _id: ids.stale, username: "stale", displayName: "Stale", birthday: "11-30", organizationStartDate: "2021-11-30", lastSeenAt: new Date(now.getTime() - 90 * 86_400_000 - 1) },
+    { _id: ids.online, username: "online", displayName: "Online", birthday: "11-30", organizationStartDate: "2021-11-30", lastSeenAt: new Date(now.getTime() - 200 * 86_400_000) },
+    { _id: ids.optout, username: "optout", displayName: "Opted out", birthday: "11-30", organizationStartDate: "2021-11-30", lastSeenAt: now, announceBirthday: false, announceWorkAnniversary: false },
+  ];
+  t.mock.method(Message, "find", (filter) => ({
+    lean: async () => posted.filter(message => message.annualCelebration.day === filter["annualCelebration.day"])
+      .map(message => ({ annualCelebration: message.annualCelebration })),
+  }));
+  t.mock.method(Message, "distinct", async (_field, filter) => posted
+    .filter(message => message.annualCelebration.kind === filter["annualCelebration.kind"] &&
+      message.annualCelebration.year === filter["annualCelebration.year"])
+    .flatMap(message => message.annualCelebration.userIds));
+  t.mock.method(Message, "create", async (message) => {
+    posted.push(message);
+    return { populate: async () => {}, toPublicJSON: () => ({ id: "celebration" }) };
+  });
+  t.mock.method(User, "find", (filter) => {
+    userQueries.push(filter);
+    return { sort() { return this; }, lean: async () => candidates() };
+  });
+  t.mock.method(User, "findOne", () => ({ lean: async () => ({ _id: ids.echo }) }));
+  t.mock.method(Channel, "findOne", () => ({ lean: async () => ({ _id: ids.general }) }));
+  t.mock.method(WorkspaceSettings, "findById", () => ({ lean: async () => ({ name: "Mashov" }) }));
+  setIO({
+    fetchSockets: async () => [{ data: { userId: String(ids.online) } }],
+    to: () => ({ emit() {} }),
+  });
+
+  try {
+    await postDailyCelebrations(now, "UTC");
+    assert.equal(posted.length, 2);
+    const birthday2026 = posted.find(message => message.annualCelebration.kind === "birthday");
+    const anniversary2026 = posted.find(message => message.annualCelebration.kind === "workAnniversary");
+    assert.deepEqual(birthday2026.annualCelebration.userIds, [ids.recent, ids.boundary, ids.online]);
+    assert.deepEqual(anniversary2026.annualCelebration.userIds, [ids.recent, ids.boundary, ids.online]);
+    assert.match(anniversary2026.body, /5 years/);
+    assert.deepEqual(userQueries[0].username, { $nin: ["system", "azure", "azure-bot"] });
+    assert.deepEqual(userQueries[0].isAdmin, { $ne: true });
+    assert.deepEqual(userQueries[0].deprecated, { $ne: true });
+    assert.deepEqual(userQueries[0].hidden, { $ne: true });
+
+    now = new Date("2027-11-30T10:00:00Z");
+    await postDailyCelebrations(now, "UTC");
+    assert.equal(posted.length, 4, "the next year's birthday and anniversary should both post");
+    assert.ok(posted.filter(message => message.annualCelebration.year === 2027).every(message => message.annualCelebration.day === "2027-11-30"));
+    assert.match(posted.find(message => message.annualCelebration.kind === "workAnniversary" && message.annualCelebration.year === 2027).body, /6 years/);
+
+    await postDailyCelebrations(now, "UTC");
+    assert.equal(posted.length, 4, "a scheduler retry on the same day must not duplicate either message");
+  } finally {
+    setIO(null);
+  }
+});
 
 test("uses the workspace date and fires from 9 a.m. through the end of that day", () => {
   const at = (iso: string) => celebrationDay(new Date(iso), "Asia/Jerusalem");
