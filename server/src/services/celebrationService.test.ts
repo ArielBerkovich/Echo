@@ -31,6 +31,35 @@ test("formats grouped anniversaries with completed years and singular grammar", 
   assert.match(celebrationBody("workAnniversary", people.slice(0, 1), "Echo"), /Happy work anniversary, Maya Chen!.*Today is your work anniversary and marks \*\*1 year\*\* with the team/s);
 });
 
+test("formats one birthday as a direct greeting and groups multiple tagged people", () => {
+  const single = celebrationBody("birthday", [{ username: "maya.chen", displayName: "Maya Chen" }]);
+  assert.equal(single, "🎂 **Happy birthday, @maya.chen!**\n\nWishing you a wonderful day and a great year ahead!");
+
+  const grouped = celebrationBody("birthday", [
+    { username: "maya.chen", displayName: "Maya Chen" },
+    { username: "noa_levi", displayName: "Noa Levi" },
+  ]);
+  assert.equal(grouped,
+    "🎂 **Happy birthday!**\n\nJoin us in celebrating these teammates today.\n\n- **@maya.chen**\n- **@noa_levi**\n\nWe hope you each have a wonderful birthday and a great year ahead!");
+  assert.doesNotMatch(grouped, /\bage\b|\byears? old\b/i);
+});
+
+test("formats a single work anniversary with the workspace name and completed years", () => {
+  assert.equal(celebrationBody("workAnniversary", [
+    { username: "maya_chen", displayName: "Maya Chen", years: 3 },
+  ], "Mashov"),
+  "🎉 **Happy Mashovversary, @maya_chen!**\n\nToday is your work anniversary and marks **3 years** with Mashov.\n\nThank you for everything you bring to Mashov. We’re glad you’re here!");
+});
+
+test("uses neutral work-anniversary wording for missing, blank, and default workspace names", () => {
+  for (const workspaceName of [undefined, "", "   ", "Echo"]) {
+    const body = celebrationBody("workAnniversary", [{ displayName: "Maya Chen", years: 2 }], workspaceName);
+    assert.match(body, /Happy work anniversary, Maya Chen!/);
+    assert.match(body, /marks \*\*2 years\*\* with the team\./);
+    assert.doesNotMatch(body, /Echo|undefined|null/);
+  }
+});
+
 test("keeps birthday ages private and treats profile names and branding as literal text", () => {
   const people = [{ displayName: "@everyone\n[Click](https://example.test)", years: 69 }];
   const birthday = celebrationBody("birthday", people);
