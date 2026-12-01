@@ -1643,7 +1643,7 @@ export default function App() {
   return (
     <div className="app-shell">
       {!user.isAdmin && !profileDatesComplete && (
-        <ProfileCompletionModal user={user} onCompleted={(updated) => setUser((previous) => ({ ...previous, ...updated }))} />
+        <ProfileCompletionModal user={user} workspaceName={workspace?.name} onCompleted={(updated) => setUser((previous) => ({ ...previous, ...updated }))} />
       )}
       {celebration && !showSessionExpiredDialog && (
         <Suspense fallback={null}>
