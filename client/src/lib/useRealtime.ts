@@ -1,3 +1,5 @@
+import { honorsNotificationsKey } from "../components/HonorsNotifications.js";
+import { honorsRecipientsKey } from "../components/HonorsNameMarker.js";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api.js";
@@ -149,6 +151,8 @@ export function useRealtime({
     };
 
     const onConnect = () => {
+      void queryClient.invalidateQueries({ queryKey: honorsRecipientsKey });
+      void queryClient.invalidateQueries({ queryKey: honorsNotificationsKey });
       clearTimeout(retryTimer);
       retryDelay = 1000;
       hasConnected = true;
@@ -437,6 +441,31 @@ export function useRealtime({
     };
     socket.on("message:new", onMessage);
 
+    const onHonorsAward = ({ award } = {}) => {
+      if (!award?.medal) return;
+      const artwork = `data:image/svg+xml,${encodeURIComponent(award.medal.artwork || "")}`;
+      void queryClient.invalidateQueries({ queryKey: honorsNotificationsKey });
+      showNotification(`Echo Honors · ${award.medal.name}`, {
+        body: `Awarded by ${award.awardedBy?.displayName || "the CEO"}\n${award.recognitionMessage || ""}`,
+        icon: artwork,
+        tag: `honors-${award._id || award.id || Date.now()}`,
+        onClick: () => window.dispatchEvent(new CustomEvent("echo:honors-open", { detail: award })),
+      });
+    };
+    socket.on("honors:award", onHonorsAward);
+    const refreshHonorsRecipients = () => {
+      void queryClient.invalidateQueries({ queryKey: honorsRecipientsKey });
+      void queryClient.invalidateQueries({ queryKey: honorsNotificationsKey });
+    };
+    socket.on("honors:recipients-changed", refreshHonorsRecipients);
+    const refreshHonorsNotifications = () => void queryClient.invalidateQueries({ queryKey: honorsNotificationsKey });
+    socket.on("honors:notification-seen", refreshHonorsNotifications);
+    const onHonorsRevoked = ({ awardId }) => {
+      refreshHonorsNotifications();
+      window.dispatchEvent(new CustomEvent("echo:honors-revoked", { detail: { awardId } }));
+    };
+    socket.on("honors:revoked", onHonorsRevoked);
+
     const onThreadFollow = ({ threadId, following, muted }) => {
       queryClient.setQueryData(queryKeys.notificationSettings, (previous) => previous ? {
         ...previous,
@@ -462,6 +491,10 @@ export function useRealtime({
 
     return () => {
       socket.off("message:new", onMessage);
+      socket.off("honors:award", onHonorsAward);
+      socket.off("honors:recipients-changed", refreshHonorsRecipients);
+      socket.off("honors:revoked", onHonorsRevoked);
+      socket.off("honors:notification-seen", refreshHonorsNotifications);
       socket.off("thread:follow", onThreadFollow);
       socket.off("activity:bump", onActivityBump);
       socket.off("channel:catalog", onActivityBump);

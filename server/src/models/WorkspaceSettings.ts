@@ -5,6 +5,7 @@ const workspaceSettingsSchema = new mongoose.Schema(
     _id: { type: String, default: "workspace" },
     name: { type: String, default: "Echo", trim: true, maxlength: 80 },
     logoKey: { type: String, default: null },
+    honorsCeo: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     azureWorkItems: {
       enabled: { type: Boolean, default: false },
       projectUrl: { type: String, default: "", trim: true, maxlength: 500 },

@@ -1,3 +1,4 @@
+import HonorsNameMarker from "./HonorsNameMarker.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { SearchIcon, UsersRoundIcon, UserPlusIcon } from "lucide-react";
@@ -298,6 +299,7 @@ export default function MembersPanel({ channel, users = [], onOpenProfile, onAdd
                       onClick={() => onOpenProfile?.(member.id)}
                     >
                       {member.displayName}
+                      <HonorsNameMarker userId={member.id} />
                       {member.id === channel.createdBy && <span className="channel-details-creator">{t("creator")}</span>}
                       {member.id !== channel.createdBy && managerIdSet.has(member.id) && (
                         <span className="channel-details-creator">{t("manager")}</span>

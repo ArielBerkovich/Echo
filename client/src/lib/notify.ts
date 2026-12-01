@@ -64,7 +64,7 @@ export function notificationsActive() {
 
 // Show one notification; clicking it focuses the app and runs onClick (e.g. to
 // jump to the conversation). `tag` collapses repeats from the same conversation.
-export function showNotification(title, { body, tag, onClick } = {}) {
+export function showNotification(title, { body, tag, icon, onClick } = {}) {
   if (!notificationsActive()) return false;
 
   const desktop = desktopNotifications();
@@ -86,6 +86,7 @@ export function showNotification(title, { body, tag, onClick } = {}) {
       opts.tag = tag;
       opts.renotify = true; // re-alert for a new message in the same conversation
     }
+    if (icon) opts.icon = icon;
     const n = new Notification(title, opts);
     n.onclick = () => {
       window.focus();

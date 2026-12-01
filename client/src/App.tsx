@@ -1,5 +1,7 @@
+import HonorsNotifications from "./components/HonorsNotifications.js";
+import { HonorsRecipientsContext, honorsRecipientsKey } from "./components/HonorsNameMarker.js";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { api, consumeRhssoCallback, getToken, restoreNativeToken, setToken, subscribeAuthExpired } from "./api.js";
 import { disconnectSocket } from "./socket.js";
@@ -80,6 +82,12 @@ export default function App() {
   const [initialRoute] = useState(() => currentRoute(location));
   const [rhssoError] = useState(() => consumeRhssoCallback());
   const [user, setUser] = useState(null);
+  const { data: honorsRecipients } = useQuery({
+    queryKey: honorsRecipientsKey,
+    queryFn: api.getHonorsRecipients,
+    enabled: !!user,
+  });
+  const honorsRecipientIds = useMemo(() => new Set<string>(honorsRecipients?.recipientIds ?? []), [honorsRecipients]);
   const [celebrations, setCelebrations] = useState<Array<{ kind: "birthday" | "anniversary"; age: number | null }>>([]);
   const [loading, setLoading] = useState(true);
   const [startupUnavailable, setStartupUnavailable] = useState(false);
@@ -1641,7 +1649,9 @@ export default function App() {
   }
 
   return (
+    <HonorsRecipientsContext.Provider value={honorsRecipientIds}>
     <div className="app-shell">
+      <HonorsNotifications key={user.id} userId={user.id} />
       {!user.isAdmin && !profileDatesComplete && (
         <ProfileCompletionModal user={user} onCompleted={(updated) => setUser((previous) => ({ ...previous, ...updated }))} />
       )}
@@ -1929,5 +1939,6 @@ export default function App() {
       />
       {showSessionExpiredDialog ? <SessionExpiredDialog onSignOut={handleLogout} /> : null}
     </div>
+    </HonorsRecipientsContext.Provider>
   );
 }

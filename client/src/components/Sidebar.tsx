@@ -1,3 +1,4 @@
+import HonorsNameMarker from "./HonorsNameMarker.js";
 import { useMemo, useState } from "react";
 import { CheckCircle2Icon, ChevronDownIcon, HashIcon, ListFilterIcon, LockKeyholeIcon, MailOpenIcon, MessageCircleIcon, SquarePenIcon, StarIcon } from "lucide-react";
 import Avatar, { GroupAvatar } from "./Avatar.js";
@@ -196,6 +197,7 @@ export default function Sidebar({
           <span className="dm-name-with-status">
             <span className="dm-name" aria-label={label}><bdi dir="auto">{displayLabel}</bdi></span>
             {people.length === 1 && <BirthdayStatus birthday={people[0].birthday} iconOnly />}
+              {people.length === 1 && <HonorsNameMarker userId={people[0].id} />}
           </span>
         </button>
         <button
@@ -362,6 +364,7 @@ export default function Sidebar({
                       <span className="dm-name-with-status">
                         <span className="dm-name" dir="auto">{displayLabel}</span>
                         {people.length === 1 && <BirthdayStatus birthday={people[0].birthday} iconOnly />}
+              {people.length === 1 && <HonorsNameMarker userId={people[0].id} />}
                       </span>
                       {unread && <span className="unread-badge">{conv.unread > 99 ? "99+" : conv.unread}</span>}
                       <span className="dm-time">{relativeTime(conv.lastAt)}</span>
