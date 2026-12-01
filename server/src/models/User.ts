@@ -79,6 +79,7 @@ const userSchema = new mongoose.Schema(
     mustResetPassword: { type: Boolean, default: false },
     otpExpiresAt: { type: Date, default: null },
     tokenVersion: { type: Number, default: 0 },
+    lastSessionAt: { type: Date, default: null },
     // Has this user completed the first-run walkthrough? (Per-account, not
     // per-browser, so it follows them across devices.)
     onboarded: { type: Boolean, default: false },
@@ -124,3 +125,15 @@ userSchema.methods.toSelfJSON = function () {
 };
 
 export const User = mongoose.model("User", userSchema);
+
+export async function recordUserSession(userId) {
+  try {
+    await User.updateOne(
+      { _id: userId },
+      { $max: { lastSessionAt: new Date() } },
+      { timestamps: false },
+    );
+  } catch (error) {
+    console.error("Could not record last session:", error);
+  }
+}

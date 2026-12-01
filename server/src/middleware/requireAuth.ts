@@ -20,6 +20,7 @@ export async function requireAuth(req, res, next) {
     }
     await ensureActivityReadBaseline(user);
     req.user = user;
+    req.authTokenKind = payload.kind;
     next();
   } catch {
     return res.status(401).json({ error: "Invalid or expired token" });

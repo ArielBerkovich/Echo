@@ -7,7 +7,7 @@ import jwt from "jsonwebtoken";
 import express from "express";
 import { adminRouter } from "./routes/admin.js";
 import { usersRouter } from "./routes/users.js";
-import { signToken } from "./auth.js";
+import { signApiToken, signToken } from "./auth.js";
 import { authRouter } from "./routes/auth.js";
 import { User } from "./models/User.js";
 import { rhssoUsername } from "./lib/rhssoUsers.js";
@@ -138,6 +138,7 @@ describe("RHSSO OpenID Connect flow", () => {
   it("logs a recreated RHSSO user into the same Echo account by username", async (t) => {
     const user = { _id: "existing-echo-user", username: "jane.doe", rhssoSubject: "old-id", tokenVersion: 0 };
     const queries = [];
+    const sessionUpdates = t.mock.method(User, "updateOne", async () => ({}));
     t.mock.method(User, "findOne", async (query) => {
       queries.push(query);
       return query.username === user.username ? user : null;
@@ -162,6 +163,7 @@ describe("RHSSO OpenID Connect flow", () => {
         assert.equal(jwt.verify(fragment.get("rhsso_token"), config.jwtSecret).sub, user._id);
       }
       assert.equal(queries.length, 2);
+      assert.equal(sessionUpdates.mock.callCount(), 2);
       for (const query of queries) {
         assert.equal(query.username, "jane.doe");
         assert.equal(query.rhssoSubject, undefined);
@@ -187,6 +189,7 @@ describe("RHSSO OpenID Connect flow", () => {
     t.mock.method(User, "findOne", async (query) => query.username === user.username ? user : null);
     t.mock.method(User, "findById", async (id) => String(id) === String(user._id) ? user : admin);
     t.mock.method(user, "save", async () => user);
+    const sessionUpdates = t.mock.method(User, "updateOne", async () => ({}));
 
     const app = express();
     app.use(express.json());
@@ -235,6 +238,28 @@ describe("RHSSO OpenID Connect flow", () => {
       assert.equal(recovered.user.mustResetPassword, false);
       assert.equal(recovered.user.canChangePassword, true);
       assert.equal(user.rhssoSubject, subject);
+
+      const restore = (token) => fetch(`${origin}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      assert.equal(sessionUpdates.mock.callCount(), 2);
+      assert.equal((await restore(session.token)).status, 401);
+      assert.equal((await restore(signApiToken(user))).status, 200);
+      assert.equal(sessionUpdates.mock.callCount(), 2);
+
+      const restored = await restore(recovered.token);
+      assert.equal(restored.status, 200);
+      assert.equal(restored.headers.get("cache-control"), "no-store");
+      assert.equal(sessionUpdates.mock.callCount(), 3);
+      const [filter, update, options] = sessionUpdates.mock.calls[2].arguments;
+      assert.deepEqual(filter, { _id: user._id });
+      assert.ok(update.$max.lastSessionAt instanceof Date);
+      assert.equal(options.timestamps, false);
+
+      sessionUpdates.mock.mockImplementationOnce(async () => {
+        throw new Error("Session timestamp write failed");
+      });
+      assert.equal((await restore(recovered.token)).status, 200);
     } finally {
       recoveryServer.closeAllConnections();
       await new Promise((resolve) => recoveryServer.close(resolve));

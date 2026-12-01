@@ -7,7 +7,7 @@ import { rhssoUserQuery } from "./lib/rhssoUsers.js";
 import { signToken } from "./auth.js";
 import { emitAll, disconnectUserSockets } from "./realtime.js";
 import { passwordProblem } from "./password.js";
-import { User, isBirthDate } from "./models/User.js";
+import { User, isBirthDate, recordUserSession } from "./models/User.js";
 import { parseCalendarDay } from "./lib/annualCelebration.js";
 import { Channel } from "./models/Channel.js";
 import { UserAlias } from "./models/UserAlias.js";
@@ -266,6 +266,7 @@ export async function completeRhssoSignup(token, { birthdayDate, organizationSta
     await session.endSession();
   }
   if (!completedUser) throw httpError(409, "The RHSSO account could not be created.");
+  await recordUserSession(completedUser._id);
   emitAll("user:new", completedUser.toPublicJSON());
   return { token: signToken(completedUser), user: completedUser.toSelfJSON() };
 }
@@ -408,5 +409,6 @@ export async function completeMigration(token, { username: requestedUsername, pa
   });
   emitAll("user:update", { user: publicUser, previousUsername, aliases: publicUser.aliases });
   await disconnectUserSockets(completedUser._id);
+  await recordUserSession(completedUser._id);
   return { token: signToken(completedUser), user: { ...completedUser.toSelfJSON(), aliases: publicUser.aliases } };
 }
