@@ -14,6 +14,23 @@ export type WhatsNewRelease = {
 // Keep release notes in the renderer so they work for air-gapped deployments
 // and always match the desktop binary that shipped them.
 const RELEASES: Record<string, WhatsNewRelease> = {
+  "0.63.0": {
+    id: "0.63.0",
+    title: "What's new in 0.63.0",
+    summary: "Give custom Echo Honors medals their own look with more shapes, colors, and emblems.",
+    items: [
+      {
+        title: "Custom medal designer",
+        description: "Choose from more medal shapes, set ribbon and metal colors separately, and preview your design as you make changes.",
+        category: "Improved",
+      },
+      {
+        title: "Medal emblems",
+        description: "Choose from more emblem designs, including a lighthouse, a dragon, and a compass rose.",
+        category: "New",
+      },
+    ],
+  },
   "0.62.0": {
     id: "0.62.0",
     title: "What's new in 0.62.0",
