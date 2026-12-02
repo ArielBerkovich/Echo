@@ -1,5 +1,8 @@
+import { honorsEchoLogo } from "./honorsEchoLogo.js";
+
 // Original outlines designed for small medal faces on a 24 × 24 grid.
 const outlines = {
+  "echo-gold": '<path d="M6.4 13.4a6 6 0 1 1 4.2 3.7l-3.8 2.3 1-3.8a6 6 0 0 1-1.4-2.2ZM2.4 9.2A10 10 0 0 1 13.4 2M16.3 2.9a10 10 0 0 1 4.3 4.1m1.1 3a10 10 0 0 1-7 11.7m-3.1.3a10 10 0 0 1-9.3-8.5"/>',
   submarine: '<path d="M2 13.7C2 11 4.4 9.5 7.1 10c5.3 1 10.3 4.5 14 7.2-4.6.9-10.8 1.4-15 .4C3.6 17 2 15.8 2 13.7ZM9.3 10.5V7.3q0-1 1-1 2.4.4 3.3 2v4.1M11.3 6.6V3.4m1.5 3.8V5M18.8 15.7l1.2-2 1.7.6-.9 2.5m-1 1.1 1.2 2.3h1l-.8-2.8M7.8 18l1 1.8h6.4l-.8-1.5"/>',
   "tall-ship": '<path d="M11 2v3m0-2 4 2M7 5h8q2.8 3.5 2.3 7.4-4.7-.2-8.7 1.9Q10.5 10 7 5ZM5.5 8.5H8m-2.5 0q2 2.1.1 4.5 1.2-.5 3.2-.4M15.3 5.7l6.2 6.2q-2.4-.3-4.1 1M3.7 17.3q9-.8 17-4.8l-2.3 5.6q-6.8 3.7-13.7 1.7ZM2.5 21q2.4 1.2 4.8 0t4.8 0 4.8 0 4.6 0"/>',
   "ship-wheel": '<ellipse cx="12" cy="12" rx="7.3" ry="8.3" transform="rotate(-28 12 12)"/><circle cx="12" cy="12" r="2"/><path d="M12 2v7.7m0 4.6V22M2 12h7.7m4.6 0H22M5 5l5.4 5.4m3.2 3.2L19 19M5 19l5.4-5.4m3.2-3.2L19 5"/>',
@@ -68,6 +71,7 @@ const outlines = {
 
 // A lighter stroke keeps the internal engraving below the silhouette in visual weight.
 const engraving: Record<string, string> = {
+  "echo-gold": '<circle cx="9.5" cy="11.2" r=".38"/><circle cx="12" cy="11.2" r=".38"/><circle cx="14.5" cy="11.2" r=".38"/>',
   submarine: '<path d="M3 12.4c3.5-2.1 10.3 1.5 15.7 4.3M4.2 12.1q1.2 2.1-.2 3.8m5.8-7.1 3.1 1.2M10 16.6q3.4.7 6.6.4"/><circle cx="7" cy="13.3" r=".64"/><circle cx="9.2" cy="14" r=".55"/><circle cx="11.2" cy="14.7" r=".47"/>',
   "tall-ship": '<path d="M8.9 9.5q4-1.3 7.4-.6m-7.2 5.4-1 2.2m3.7-3.4-.2 2.5m3-2.8.3 1.7M6 18.6q6.6-.1 12.8-3.8"/>',
   "ship-wheel": '<ellipse cx="12" cy="12" rx="6.1" ry="7" transform="rotate(-28 12 12)"/><path d="M11.3 11.7l.9-.6.8.7-.5 1-1-.1z"/>',
@@ -171,5 +175,5 @@ export const honorsOutlines = Object.fromEntries(
       ${art}
       ${relief[name] ? "" : `<g stroke="#efc387" stroke-width=".85">${engraving[name]}</g>`}
     </g>`,
-  ]),
+  ]).concat([["outline-echo-logo", honorsEchoLogo]]),
 );
