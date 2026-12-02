@@ -1,11 +1,12 @@
 import AIIntegration from "./AIIntegration.js";
 import AzureWorkItemsIntegration from "./AzureWorkItemsIntegration.js";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AwardIcon, Building2Icon, CalendarDaysIcon, CheckIcon, ChevronDownIcon, Code2Icon, DownloadIcon, GitPullRequestIcon, KeyboardIcon, Maximize2Icon, Minimize2Icon, PaletteIcon, PlugZapIcon, SlidersHorizontalIcon, UserRoundIcon, WebhookIcon } from "lucide-react";
+import { AwardIcon, Building2Icon, CalendarDaysIcon, CheckIcon, ChevronDownIcon, Code2Icon, DownloadIcon, GitPullRequestIcon, KeyboardIcon, Maximize2Icon, Minimize2Icon, PaletteIcon, PlusIcon, PlugZapIcon, SlidersHorizontalIcon, UserRoundIcon, WebhookIcon, XIcon } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { api, getBackendUrl } from "../api.js";
 import Avatar from "./Avatar.js";
+import useRecipientPickerKeyboard from "./useRecipientPickerKeyboard.js";
 import { loadUserDirectory } from "../lib/userDirectory.js";
 import { MAX_DISPLAY_NAME_LENGTH } from "../lib/profile.js";
 import ApiDocsPage from "./ApiDocsPage.js";
@@ -1187,18 +1188,162 @@ export default function SettingsModal({
 }
 
 function HonorsSettings({ users }) {
-  const [medalGiverIds, setMedalGiverIds] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { t } = useI18n();
+  const [medalGivers, setMedalGivers] = useState(null);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  useEffect(() => { let cancelled = false; api.getHonorsConfig().then(({ medalGivers = [] }) => { if (!cancelled) setMedalGiverIds(medalGivers.map((giver) => String(giver._id))); }).catch((e) => !cancelled && setError(e.message)).finally(() => !cancelled && setLoading(false)); return () => { cancelled = true; }; }, []);
-  async function save() { setSaving(true); setError(""); setStatus(""); try { const { medalGivers = [] } = await api.setHonorsMedalGivers(medalGiverIds); setMedalGiverIds(medalGivers.map((giver) => String(giver._id))); setStatus("Medal giver access saved."); } catch (e) { setError(e.message || "Could not save medal giver access"); } finally { setSaving(false); } }
-  function toggleGiver(id) { setMedalGiverIds((current) => current.includes(id) ? current.filter((giverId) => giverId !== id) : [...current, id]); }
-  return <section className="settings-section honors-settings" data-testid="honors-settings"><h3>Echo Honors</h3><p className="settings-hint">Choose who can create and award medals. Medal giver access is separate from administrator permissions, and you can select more than one person.</p>
-    {loading ? <p className="settings-hint">Loading configuration…</p> : <><fieldset className="honors-giver-fieldset"><legend className="settings-profile-field-label">Medal givers</legend><div className="honors-giver-options">{users.filter((candidate) => candidate.username !== "system").map((candidate) => <label key={candidate.id} className="honors-giver-option"><input type="checkbox" checked={medalGiverIds.includes(String(candidate.id))} onChange={() => toggleGiver(String(candidate.id))} /><span><strong>{candidate.displayName}</strong><small>@{candidate.username}</small></span></label>)}</div></fieldset><button type="button" className="btn-primary" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save medal givers"}</button></>}
-    {status && <p className="settings-saved">{status}</p>}{error && <p className="error">{error}</p>}
-  </section>;
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getHonorsConfig()
+      .then(({ medalGivers = [] }) => {
+        if (!cancelled) setMedalGivers(medalGivers);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message || "Could not load medal giver access");
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const matches = useMemo(() => {
+    if (!open || !medalGivers) return [];
+    const selectedIds = new Set(medalGivers.map((giver) => String(giver._id)));
+    const search = query.trim().replace(/^@/, "").toLowerCase();
+    return users.filter((candidate) =>
+      candidate.username !== "system"
+      && !selectedIds.has(String(candidate.id))
+      && `${candidate.displayName} ${candidate.username}`.toLowerCase().includes(search)
+    ).slice(0, 20);
+  }, [medalGivers, open, query, users]);
+
+  const { activeIndex, activeItem, activeOptionRef, handleKeyDown, setActiveIndex } =
+    useRecipientPickerKeyboard({ items: matches, hasQuery: open, onSelect: addGiver });
+
+  function addGiver(candidate) {
+    setMedalGivers((current) => [...current, { ...candidate, _id: String(candidate.id) }]);
+    setQuery("");
+    setActiveIndex(0);
+    setStatus("");
+  }
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    setStatus("");
+    try {
+      const { medalGivers: savedGivers = [] } = await api.setHonorsMedalGivers(medalGivers.map((giver) => String(giver._id)));
+      setMedalGivers(savedGivers);
+      setStatus("Medal giver access saved.");
+    } catch (e) {
+      setError(e.message || "Could not save medal giver access");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="settings-section honors-settings" data-testid="honors-settings">
+      <h3>Echo Honors</h3>
+      <p className="settings-hint">Choose who can create and award medals. Medal giver access is separate from administrator permissions, and you can select more than one person.</p>
+      {medalGivers ? (
+        <>
+          <div className="honors-giver-picker">
+            <label className="settings-profile-field-label" htmlFor="honors-giver-search">Medal givers</label>
+            {medalGivers.length > 0 && (
+              <div className="forward-selected-chips">
+                {medalGivers.map((giver) => (
+                  <span className="forward-chip" key={giver._id}>
+                    <span><bdi>{giver.displayName || giver.username}</bdi></span>
+                    <button
+                      type="button"
+                      className="chip-remove"
+                      aria-label={`${t("remove")} ${giver.displayName || giver.username} (@${giver.username})`}
+                      disabled={saving}
+                      onClick={() => {
+                        setMedalGivers((current) => current.filter(({ _id }) => _id !== giver._id));
+                        setStatus("");
+                      }}
+                    >
+                      <XIcon size={13} aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <input
+              id="honors-giver-search"
+              className={`people-filter forward-destination-search${open ? " has-results" : ""}`}
+              type="search"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={open}
+              aria-controls={open ? "honors-giver-results" : undefined}
+              aria-activedescendant={activeItem ? `honors-giver-option-${activeItem.id}` : undefined}
+              placeholder={t("searchPeople")}
+              value={query}
+              disabled={saving}
+              onFocus={() => { setOpen(true); setActiveIndex(0); }}
+              onClick={() => setOpen(true)}
+              onBlur={() => setOpen(false)}
+              onChange={(event) => { setQuery(event.target.value); setOpen(true); setActiveIndex(0); }}
+              onKeyDown={(event) => {
+                if (open && event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setOpen(false);
+                  return;
+                }
+                if (!open && event.key === "ArrowDown") {
+                  event.preventDefault();
+                  setOpen(true);
+                  setActiveIndex(0);
+                  return;
+                }
+                handleKeyDown(event);
+              }}
+            />
+            {open && (
+              <div className="forward-destination-list groups-member-results">
+                <div id="honors-giver-results" role="listbox" aria-label={t("peopleToAdd")}>
+                  {matches.map((candidate, index) => (
+                    <button
+                      type="button"
+                      id={`honors-giver-option-${candidate.id}`}
+                      key={candidate.id}
+                      className={`forward-destination-row${activeIndex === index ? " keyboard-active" : ""}`}
+                      role="option"
+                      aria-selected="false"
+                      tabIndex={-1}
+                      ref={index === activeIndex ? activeOptionRef : undefined}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => addGiver(candidate)}
+                    >
+                      <Avatar name={candidate.displayName} src={candidate.avatarUrl} size={34} />
+                      <span className="forward-destination-copy">
+                        <strong><bdi>{candidate.displayName}</bdi></strong>
+                        <small dir="ltr">@{candidate.username}</small>
+                      </span>
+                      <span className="forward-selection-indicator" aria-hidden="true"><PlusIcon size={14} /></span>
+                    </button>
+                  ))}
+                </div>
+                {!matches.length && <div className="people-empty" role="status">{t("noPeopleMatch")}</div>}
+              </div>
+            )}
+          </div>
+          <button type="button" className="btn-primary" disabled={saving} onClick={save}>
+            {saving ? "Saving…" : "Save medal givers"}
+          </button>
+        </>
+      ) : !error && <p className="settings-hint">Loading configuration…</p>}
+      {status && <p className="settings-saved" role="status">{status}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
 }
 
 function DesktopDownloads({ downloads, error }) {

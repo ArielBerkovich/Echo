@@ -61,6 +61,8 @@ describe("workspace routes", () => {
       { overlay: null, view: "settings", settingsTab: "account", convId: null, convType: null, searchQuery: null }
     );
     assert.equal(parseWorkspacePath("/settings/shortcuts").settingsTab, "shortcuts");
+    assert.equal(parseWorkspacePath("/settings/honors").settingsTab, "honors");
+    assert.equal(workspacePath({ view: "settings", settingsTab: "honors" }), "/settings/honors");
     assert.equal(workspacePath({ view: "settings", settingsTab: "webhooks" }), "/settings/webhooks");
     assert.equal(parseWorkspacePath("/settings/webhooks").settingsTab, "webhooks");
     assert.equal(parseWorkspacePath("/settings/preferences").settingsTab, "preferences");
