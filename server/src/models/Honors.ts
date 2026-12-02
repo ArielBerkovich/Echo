@@ -5,7 +5,8 @@ const medalDefinitionSchema = new mongoose.Schema({
   description: { type: String, default: "" }, artwork: { type: String, required: true }, enabled: { type: Boolean, default: true },
   custom: { type: Boolean, default: false }, createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   emblemSize: { type: Number, default: 100, min: 75, max: 200 },
-  structure: { type: String, enum: ["round", "oval", "shield", "star", "rosette", "compass", "hexagon", "diamond"], default: "round" },
+  structure: { type: String, enum: ["round", "oval", "shield", "star", "rosette", "compass", "hexagon", "diamond", "octagon", "sunburst", "triangle", "square", "plaque"], default: "round" },
+  metalColor: { type: String, default: "#d4a760" },
   emblem: { type: String, default: "spark" }, color: { type: String, default: "#c69238" },
 }, { timestamps: true });
 const medalAwardSchema = new mongoose.Schema({
