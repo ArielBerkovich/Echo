@@ -18802,3 +18802,39 @@ html[data-theme="calm"] .channel-list::-webkit-scrollbar-track {
 .honors-notification-copy p { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .honors-notification-copy > span { color: var(--muted); font-size: 13px; }
 .honors-notification-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+
+.honors-emblem-picker .honors-illustrations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 6px;
+  padding: 3px;
+  max-height: clamp(76px, 22dvh, 180px);
+}
+.honors-emblem-picker .honors-illustrations button {
+  align-content: start;
+  gap: 4px;
+  width: 100%;
+  height: auto;
+  min-height: 72px;
+  border-color: #766044;
+  border-radius: 9px;
+  background: linear-gradient(150deg, #31333b, #191b23);
+  color: #fff0d5;
+  padding: 5px 3px;
+}
+.honors-emblem-picker .honors-illustrations button[aria-pressed="true"] {
+  background: linear-gradient(150deg, #5a442f, #302822);
+  border-color: #f4d396;
+  box-shadow: inset 0 0 0 1px #f4d396;
+}
+.honors-emblem-picker .honors-illustrations button:focus-visible {
+  outline: 2px solid #f4d396;
+  outline-offset: 1px;
+}
+.honors-emblem-picker .honors-illustrations img { width: 38px; height: 38px; }
+.honors-emblem-picker .honors-illustrations span {
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+  text-transform: capitalize;
+}

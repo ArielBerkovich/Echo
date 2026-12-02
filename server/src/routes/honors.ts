@@ -30,8 +30,8 @@ function shapePath(structure: string, radius: number) {
   const inner = structure === "star" ? radius * .58 : structure === "compass" ? radius * .68 : structure === "sunburst" ? radius * .92 : structure === "rosette" ? radius * .88 : radius;
   return `<path d="${polygonPath(points, radius, inner)}"/>`;
 }
-function medalArtwork({ color = "#c69238", structure = "round", emblem = "outline-compass-rose", imageData = "", emblemSize = 100 } = {}) {
-  const icon = honorsOutlines[emblem];
+function medalArtwork({ color = "#c69238", metalColor = "#d4a760", structure = "round", emblem = "outline-compass-rose", imageData = "", emblemSize = 100, preview = false } = {}) {
+  const icon = emblem === "__EMBLEM__" ? emblem : honorsOutlines[emblem];
   const inset = imageData
     ? `<defs><clipPath id="portrait"><circle cx="56" cy="87" r="13"/></clipPath></defs><image href="${imageData}" x="43" y="74" width="26" height="26" preserveAspectRatio="xMidYMid slice" clip-path="url(#portrait)"/>`
     : `<g transform="translate(35 66) scale(1.75)">${icon}</g>`;
@@ -43,12 +43,52 @@ function medalArtwork({ color = "#c69238", structure = "round", emblem = "outlin
     plaque: [18, 22, 87], rosette: [16, 23, 87], sunburst: [17, 24, 87],
   };
   const [halfWidth, photoRadius, centerY] = faceSpace[structure] ?? [19, 26, 87];
-  const scale = (imageData ? photoRadius / 13 : halfWidth / 21.5) * emblemSize / 100;
-  const fittedArtwork = `<g transform="translate(56 ${centerY}) scale(${scale}) translate(-56 -87)">${inset}</g>`;
-  const shape = shapePath(structure, 39);
-  const inner = shapePath(structure, 34);
-  const face = shapePath(structure, 29);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 142"><metadata>echo-medal-v9</metadata><defs><linearGradient id="ribbon" x1="0" x2="1" y2=".2"><stop stop-color="#291f20"/><stop offset=".2" stop-color="${color}"/><stop offset=".5" stop-color="#fff0cb"/><stop offset=".77" stop-color="${color}"/><stop offset="1" stop-color="#382726"/></linearGradient><linearGradient id="metal" x1=".1" y1="0" x2=".9" y2="1"><stop stop-color="#fff6d6"/><stop offset=".2" stop-color="#e7c778"/><stop offset=".42" stop-color="#98703a"/><stop offset=".62" stop-color="#f2d995"/><stop offset=".82" stop-color="#8b612d"/><stop offset="1" stop-color="#f5df9e"/></linearGradient><radialGradient id="enamel" cx=".35" cy=".25"><stop stop-color="#fff8e5"/><stop offset=".25" stop-color="${color}"/><stop offset="1" stop-color="#352b25"/></radialGradient><pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0v4M2 0v4" stroke="#fff" stroke-opacity=".12"/></pattern><filter id="shadow" x="-40%" y="-20%" width="180%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2"/><feOffset dy="2"/><feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#shadow)"><path d="M31 3h21l4 61-12-8-12 8zM60 3h21l-1 61-12-8-12 8z" fill="url(#ribbon)" stroke="#755b35" stroke-width="1.5"/><path d="M37 4h4v54l-4 3zM70 4h4v54l-4-3z" fill="#fff1c2" opacity=".48"/><path d="M31 3h21l4 61-12-8-12 8zM60 3h21l-1 61-12-8-12 8z" fill="url(#weave)"/><path d="M43 57 56 68 69 57" fill="none" stroke="url(#metal)" stroke-width="4"/><circle cx="56" cy="42" r="12" fill="#71552e" stroke="url(#metal)" stroke-width="4"/><circle cx="56" cy="42" r="6" fill="none" stroke="#f7e4ad" stroke-width="1.5"/><g fill="#352719" stroke="#d6b56f" stroke-width="1.5">${shape}</g><g fill="url(#metal)" stroke="#fff0bf" stroke-width="1.2">${inner}</g><g fill="url(#enamel)" stroke="#f6dfa0" stroke-width="2.2">${face}</g><clipPath id="emblem-face">${shapePath(structure, 28)}</clipPath><g clip-path="url(#emblem-face)">${fittedArtwork}</g></g></svg>`;
+  const scale = (imageData ? photoRadius / 13 : halfWidth / 21.5);
+  const fittedArtwork = `<g transform="translate(56 ${centerY}) scale(${scale}) scale(${preview ? "__SIZE__" : emblemSize / 100}) translate(-56 -87)">${inset}</g>`;
+  const ribbon = "M31 9H81L73 37 56 54 39 37Z";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 142">
+    <metadata>echo-medal-v17</metadata>
+    <defs>
+      <linearGradient id="silk" x2="1" y2=".2"><stop stop-color="#fff" stop-opacity=".25"/><stop offset=".47" stop-color="#000" stop-opacity=".38"/><stop offset=".52" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
+      <linearGradient id="metal-light" x1=".15" x2=".86" y2="1"><stop stop-color="#fff" stop-opacity=".62"/><stop offset=".23" stop-color="#fff" stop-opacity="0"/><stop offset=".44" stop-color="#000" stop-opacity=".37"/><stop offset=".65" stop-color="#fff" stop-opacity=".48"/><stop offset=".84" stop-color="#000" stop-opacity=".29"/><stop offset="1" stop-color="#fff" stop-opacity=".24"/></linearGradient>
+      <radialGradient id="enamel" cx=".35" cy=".26" r=".8"><stop stop-color="#08101a" stop-opacity=".45"/><stop offset="1" stop-color="#08101a" stop-opacity=".9"/></radialGradient>
+      <pattern id="weave" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M0 1h2" stroke="#fff" stroke-opacity=".2" stroke-width=".4"/></pattern>
+      <clipPath id="emblem-face">${shapePath(structure, 30)}</clipPath>
+    </defs>
+    <path d="${ribbon}" fill="${color}" stroke="#33252a"/>
+    <path d="${ribbon}" fill="url(#weave)"/>
+    <path d="${ribbon}" fill="url(#silk)"/>
+    <path d="M38 11l6 25 12 12 12-12 6-25M43 11l5 23 8 8 8-8 5-23" fill="none" stroke="#ffe8ad" stroke-width="1" opacity=".72"/>
+    <rect x="28" y="7" width="56" height="6" rx="2" fill="${metalColor}" stroke="#403631"/>
+    <rect x="28" y="7" width="56" height="6" rx="2" fill="url(#metal-light)"/>
+    <path d="M32 8.5h48" stroke="#fff0c5" opacity=".65"/>
+    <ellipse cx="56" cy="49" rx="6" ry="8" fill="#362a20" stroke="${metalColor}" stroke-width="3.5"/>
+    <g transform="translate(0 2)" fill="#34241a" stroke="#49311e" stroke-width="2">${shapePath(structure, 40)}</g>
+    <g fill="${metalColor}" stroke="#342a23" stroke-width="1.2">${shapePath(structure, 40)}</g>
+    <g fill="url(#metal-light)">${shapePath(structure, 40)}</g>
+    <g fill="none" stroke="#fff" stroke-opacity=".64" stroke-width=".85">${shapePath(structure, 38)}</g>
+    <g fill="none" stroke="#231e1a" stroke-opacity=".7" stroke-width="1" stroke-dasharray=".7 1.65">${shapePath(structure, 35.7)}</g>
+    <g fill="${metalColor}" stroke="#342a23" stroke-width="2">${shapePath(structure, 32)}</g>
+    <g fill="url(#enamel)" stroke="${metalColor}" stroke-width=".8">${shapePath(structure, 31.5)}</g>
+    <g clip-path="url(#emblem-face)">${fittedArtwork}</g>
+  </svg>`;
+}
+
+const medalPreviews = Object.fromEntries(structureKeys.map((structure) => [
+  structure,
+  {
+    emblem: medalArtwork({ structure, color: "__COLOR__", metalColor: "__METAL__", emblem: "__EMBLEM__", preview: true }),
+    photo: medalArtwork({ structure, color: "__COLOR__", metalColor: "__METAL__", imageData: "__PHOTO__", preview: true }),
+  },
+]));
+
+function withCurrentArtwork(medal) {
+  if (!medal.custom || !/<metadata>echo-medal-v(?:[1-9]|1[0-6])<\/metadata>/.test(medal.artwork) ||
+      !Object.hasOwn(honorsOutlines, medal.emblem) || !structureKeys.includes(medal.structure) ||
+      !/^#[0-9a-f]{6}$/i.test(medal.color)) return medal;
+  const imageData = medal.artwork.match(/<image href="(data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*)"/)?.[1] || "";
+  if (!imageData && medal.artwork.includes("<image")) return medal;
+  return { ...medal, artwork: medalArtwork({ ...medal, metalColor: /^#[0-9a-f]{6}$/i.test(medal.metalColor) ? medal.metalColor : undefined, imageData }) };
 }
 
 async function medalGiverIds() {
@@ -61,7 +101,7 @@ async function canAwardMedals(userId: unknown) { return (await medalGiverIds()).
 function isAdmin(user) { return !!user.isAdmin; }
 honorsRouter.get("/", async (req, res) => {
   const canAward = await canAwardMedals(req.user._id);
-  res.json({ emblems: canAward ? honorsOutlines : undefined, medals: await MedalDefinition.find({ enabled: true, custom: true }).sort({ name: 1 }).lean(), canAward });
+  res.json({ emblems: canAward ? honorsOutlines : undefined, medalPreviews: canAward ? medalPreviews : undefined, medals: (await MedalDefinition.find({ enabled: true, custom: true }).sort({ name: 1 }).lean()).map(withCurrentArtwork), canAward });
 });
 honorsRouter.get("/recipients", async (_req, res) => {
   const recipientIds = await MedalAward.distinct("recipient", { revokedAt: null });
@@ -80,12 +120,14 @@ honorsRouter.post("/medals", async (req, res) => {
     return res.status(400).json({ error: "Emblem size must be between 75% and 200%." });
   }
   const color = String(req.body?.color || "#c69238");
+  const metalColor = String(req.body?.metalColor ?? "#d4a760");
+  if (!/^#[0-9a-f]{6}$/i.test(metalColor)) return res.status(400).json({ error: "medal metal color must be a six digit hex color" });
   if (!name || name.length > 80) return res.status(400).json({ error: "medal name is required (80 characters maximum)" });
   if (description.length > 300) return res.status(400).json({ error: "medal description must be 300 characters or fewer" });
   if (!structureKeys.includes(structure) || !Object.hasOwn(honorsOutlines, emblem)) return res.status(400).json({ error: "choose an available medal shape and emblem" });
   if (!/^#[0-9a-f]{6}$/i.test(color)) return res.status(400).json({ error: "medal color must be a six digit hex color" });
   if (imageData && (!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(imageData) || imageData.length > 30000)) return res.status(400).json({ error: "medal image must be a PNG, JPEG, or WebP image under 22 KB" });
-  const medal = await MedalDefinition.create({ _id: `custom-${randomUUID()}`, name, description, artwork: medalArtwork({ color, structure, emblem, imageData, emblemSize }), color, structure, emblem, emblemSize, enabled: true, custom: true, createdBy: req.user._id });
+  const medal = await MedalDefinition.create({ _id: `custom-${randomUUID()}`, name, description, artwork: medalArtwork({ color, metalColor, structure, emblem, imageData, emblemSize }), color, metalColor, structure, emblem, emblemSize, enabled: true, custom: true, createdBy: req.user._id });
   res.status(201).json({ medal });
 });
 honorsRouter.get("/notifications", async (req, res) => {
@@ -93,7 +135,7 @@ honorsRouter.get("/notifications", async (req, res) => {
     recipient: req.user._id, revokedAt: null, notificationPending: true,
   }).sort({ awardedAt: -1 }).limit(25).populate("awardedBy", "displayName").lean();
   const definitions = await MedalDefinition.find({ _id: { $in: awards.map((award) => award.medalDefinitionId) } }).lean();
-  const medals = new Map(definitions.map((medal) => [medal._id, medal]));
+  const medals = new Map(definitions.map((medal) => [medal._id, withCurrentArtwork(medal)]));
   res.json({ awards: awards.map((award) => ({ ...award, medal: medals.get(award.medalDefinitionId) })).filter((award) => award.medal) });
 });
 
@@ -111,7 +153,7 @@ honorsRouter.get("/users/:id", async (req, res) => {
   if (!isValidObjectId(req.params.id)) return res.status(400).json({ error: "valid user id is required" });
   const awards = await MedalAward.find({ recipient: req.params.id, revokedAt: null }).populate("awardedBy", "displayName username").sort({ awardedAt: -1 }).lean();
   const definitions = await MedalDefinition.find({ _id: { $in: awards.map((award) => award.medalDefinitionId) } }).lean();
-  const byId = new Map(definitions.map((medal) => [medal._id, medal]));
+  const byId = new Map(definitions.map((medal) => [medal._id, withCurrentArtwork(medal)]));
   res.json({ awards: awards.map((award) => ({ ...award, medal: byId.get(award.medalDefinitionId) })) });
 });
 honorsRouter.get("/admin/config", async (req, res) => {
@@ -148,7 +190,7 @@ honorsRouter.post("/users/:id/awards", async (req, res) => {
   if (!recipient || recipient.username === "system") return res.status(404).json({ error: "user not found" });
   const award = await MedalAward.create({ medalDefinitionId: medal._id, recipient: recipient._id, awardedBy: req.user._id, recognitionMessage: message, notificationPending: true });
   await HonorsAudit.create({ actor: req.user._id, action: "medal_awarded", target: String(award._id), details: { recipient: String(recipient._id), medalId: medal._id } });
-  const payload = { award: { ...award.toObject(), medal: medal.toObject(), awardedBy: { id: String(req.user._id), displayName: req.user.displayName } } };
+  const payload = { award: { ...award.toObject(), medal: withCurrentArtwork(medal.toObject()), awardedBy: { id: String(req.user._id), displayName: req.user.displayName } } };
   emitToUser(String(recipient._id), "honors:award", payload);
   emitAll("honors:recipients-changed", {});
   res.status(201).json(payload);

@@ -8,38 +8,42 @@ import { api } from "../api.js";
 import BirthdayStatus from "./BirthdayStatus.js";
 import { ageOnLocalDate } from "../lib/isBirthdayToday.js";
 
-const MEDAL_COLORS = [
+const RIBBON_COLORS = [
   ["Gold", "#b78b43"], ["Burgundy", "#974858"], ["Navy", "#345b91"],
   ["Teal", "#287f76"], ["Violet", "#795a97"],
 ];
 
-const MEDAL_STRUCTURES = [["round", "Classic round"], ["oval", "Oval"], ["shield", "Shield"], ["star", "Star"], ["rosette", "Rosette"], ["compass", "Compass"], ["hexagon", "Hexagon"], ["diamond", "Diamond"], ["octagon", "Octagon"], ["sunburst", "Sunburst"], ["triangle", "Triangle"], ["square", "Square"], ["plaque", "Plaque"]];
-function previewShape(structure, radius) {
-  if (structure === "round") return `<circle cx="56" cy="87" r="${radius}"/>`;
-  if (structure === "oval") return `<ellipse cx="56" cy="87" rx="${radius * .78}" ry="${radius}"/>`;
-  if (structure === "shield") return `<path d="M56 ${87-radius} ${56+radius*.84} ${87-radius*.66} ${56+radius*.7} ${87+radius*.2} 56 ${87+radius} ${56-radius*.7} ${87+radius*.2} ${56-radius*.84} ${87-radius*.66}Z"/>`;
-  if (structure === "diamond") return `<path d="M56 ${87-radius} ${56+radius*.8} 87 56 ${87+radius} ${56-radius*.8} 87Z"/>`;
-  if (structure === "plaque") return `<path d="M${56-radius*.5} ${87-radius}h${radius}l${radius*.5} ${radius*.5}v${radius}l-${radius*.5} ${radius*.5}h-${radius}l-${radius*.5} -${radius*.5}v-${radius}z"/>`;
-  const points = ({ hexagon: 6, octagon: 8, triangle: 3, square: 4, star: 10, compass: 16, sunburst: 32, rosette: 24 }[structure] || 24);
-  const inner = structure === "star" ? radius * .58 : structure === "compass" ? radius * .68 : structure === "sunburst" ? radius * .92 : structure === "rosette" ? radius * .88 : radius;
-  const path = Array.from({ length: points }, (_, i) => { const r = points > 8 && i % 2 ? inner : radius; const angle = -Math.PI / 2 + i * Math.PI * 2 / points; return `${i ? "L" : "M"}${(56 + Math.cos(angle) * r).toFixed(2)} ${(87 + Math.sin(angle) * r).toFixed(2)}`; }).join(" ");
-  return `<path d="${path}Z"/>`;
+const METAL_COLORS = [
+  ["Gold", "#d4a760"], ["Silver", "#aebbc9"], ["Bronze", "#ad744b"],
+  ["Rose gold", "#d29586"], ["Gunmetal", "#5b6776"],
+];
+
+function MedalColorPicker({ label, colors, value, onChange }) {
+  return (
+    <fieldset className="honors-swatches">
+      <legend>{label}</legend>
+      {colors.map(([name, color]) => (
+        <button key={color} type="button" aria-label={name} aria-pressed={value === color} onClick={() => onChange(color)}>
+          <span style={{ backgroundColor: color }} />
+        </button>
+      ))}
+      <label className="honors-custom-color">
+        <input type="color" value={value} aria-label={`Custom ${label.toLowerCase()}`} onChange={(event) => onChange(event.target.value)} />
+        Custom
+      </label>
+    </fieldset>
+  );
 }
-function medalPreviewSvg(color, structure, emblem, imageData, emblems, emblemSize) {
-  const icon = imageData
-    ? `<defs><clipPath id="portrait"><circle cx="56" cy="87" r="13"/></clipPath></defs><image href="${imageData}" x="43" y="74" width="26" height="26" preserveAspectRatio="xMidYMid slice" clip-path="url(#portrait)"/>`
-    : `<g transform="translate(35 66) scale(1.75)">${emblems[emblem] || ""}</g>`;
-  // Half-width of the usable square or radius of the circular photo inset.
-  const faceSpace = {
-    triangle: [10, 12, 87], diamond: [11, 16, 87], star: [13, 15, 87],
-    compass: [13, 17, 87], square: [13, 18, 87], shield: [15, 18, 85],
-    oval: [16, 21, 87], hexagon: [15, 23, 87], octagon: [17, 24, 87],
-    plaque: [18, 22, 87], rosette: [16, 23, 87], sunburst: [17, 24, 87],
-  };
-  const [halfWidth, photoRadius, centerY] = faceSpace[structure] ?? [19, 26, 87];
-  const scale = (imageData ? photoRadius / 13 : halfWidth / 21.5) * emblemSize / 100;
-  const fittedArtwork = `<g transform="translate(56 ${centerY}) scale(${scale}) translate(-56 -87)">${icon}</g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 142"><defs><linearGradient id="ribbon" x2="1" y2=".2"><stop stop-color="#362524"/><stop offset=".45" stop-color="${color}"/><stop offset=".6" stop-color="#fff0cb"/><stop offset="1" stop-color="${color}"/></linearGradient><linearGradient id="metal" x2=".8" y2="1"><stop stop-color="#fff6d6"/><stop offset=".35" stop-color="#e7c778"/><stop offset=".7" stop-color="#98703a"/><stop offset="1" stop-color="#f5df9e"/></linearGradient><radialGradient id="enamel" cx=".3" cy=".2"><stop stop-color="#fff8e5"/><stop offset=".3" stop-color="${color}"/><stop offset="1" stop-color="#352b25"/></radialGradient></defs><path d="M31 3h21l4 61-12-8-12 8zM60 3h21l-1 61-12-8-12 8z" fill="url(#ribbon)"/><circle cx="56" cy="42" r="12" fill="#71552e" stroke="url(#metal)" stroke-width="4"/>${[39,34,29].map((r, i) => `<g fill="${i === 0 ? "#352719" : i === 1 ? "url(#metal)" : "url(#enamel)"}" stroke="${i === 0 ? "#d6b56f" : i === 1 ? "#fff0bf" : "#f6dfa0"}" stroke-width="${i === 2 ? 2 : 1.5}">${previewShape(structure, r)}</g>`).join("")}<clipPath id="emblem-face">${previewShape(structure, 28)}</clipPath><g clip-path="url(#emblem-face)">${fittedArtwork}</g></svg>`;
+
+const DEFAULT_MEDAL_STRUCTURE = "round";
+const MEDAL_STRUCTURES = [["round", "Classic round"], ["oval", "Oval"], ["shield", "Shield"], ["star", "Star"], ["rosette", "Rosette"], ["compass", "Compass"], ["hexagon", "Hexagon"], ["diamond", "Diamond"], ["octagon", "Octagon"], ["sunburst", "Sunburst"], ["triangle", "Triangle"], ["square", "Square"], ["plaque", "Plaque"]];
+function medalPreviewSvg(template, color, metalColor, artwork, imageData, emblemSize) {
+  return (imageData ? template?.photo : template?.emblem)
+    ?.replaceAll("__COLOR__", color)
+    .replaceAll("__METAL__", metalColor)
+    .replace("__SIZE__", String(emblemSize / 100))
+    .replace("__EMBLEM__", () => artwork || "")
+    .replace("__PHOTO__", () => imageData) || "";
 }
 
 const PROFILE_ITEMS_PER_PAGE = 4;
@@ -84,9 +88,11 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
   const [medalImageLoading, setMedalImageLoading] = useState(false);
   const [customMedalImage, setCustomMedalImage] = useState("");
   const [emblems, setEmblems] = useState({});
-  const [medalStructure, setMedalStructure] = useState("");
+  const [medalPreviews, setMedalPreviews] = useState({});
+  const [medalStructure, setMedalStructure] = useState(DEFAULT_MEDAL_STRUCTURE);
   const [medalEmblem, setMedalEmblem] = useState("outline-compass-rose");
-  const [medalColor, setMedalColor] = useState("#b78b43");
+  const [ribbonColor, setRibbonColor] = useState("#b78b43");
+  const [metalColor, setMetalColor] = useState("#d4a760");
   useEffect(() => {
     let cancelled = false;
     setGroups([]);
@@ -102,8 +108,8 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    Promise.all([api.getHonorsAwards(userId), api.getHonors()]).then(([{ awards = [] }, { medals = [], canAward = false, emblems = {} }]) => {
-      if (!cancelled) { setHonors(awards); setHonorsCollection(medals); setHonorsCanAward(canAward); setEmblems(emblems); }
+    Promise.all([api.getHonorsAwards(userId), api.getHonors()]).then(([{ awards = [] }, { medals = [], canAward = false, emblems = {}, medalPreviews = {} }]) => {
+      if (!cancelled) { setHonors(awards); setHonorsCollection(medals); setHonorsCanAward(canAward); setEmblems(emblems); setMedalPreviews(medalPreviews); }
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [userId]);
@@ -135,10 +141,10 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
   async function createCustomMedal() {
     setAwardBusy(true); setAwardError("");
     try {
-      const { medal } = await api.createHonorsMedal({ name: customMedalName, description: customMedalDescription, structure: medalStructure, emblem: medalEmblem, emblemSize, color: medalColor, imageData: customMedalImage || undefined });
+      const { medal } = await api.createHonorsMedal({ name: customMedalName, description: customMedalDescription, structure: medalStructure, emblem: medalEmblem, emblemSize, color: ribbonColor, metalColor, imageData: customMedalImage || undefined });
       setHonorsCollection((items) => [...items, medal]); setMedalId(medal._id); setCreateMedalOpen(false);
       setCustomMedalName(""); setCustomMedalDescription(""); setCustomMedalImage("");
-      setMedalStructure("");
+      setMedalStructure(DEFAULT_MEDAL_STRUCTURE);
       setEmblemSize(100);
       setAwardOpen(true);
     } catch (error) { setAwardError(error.message || "Could not create medal"); }
@@ -351,40 +357,30 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
             <label>Medal name<input value={customMedalName} onChange={(event) => setCustomMedalName(event.target.value)} required maxLength={80} placeholder="e.g. Medal of Service" /></label>
             <label>What it recognizes (optional)<textarea value={customMedalDescription} onChange={(event) => setCustomMedalDescription(event.target.value)} maxLength={300} placeholder="Describe the contribution this medal honors" /></label>
             <label>Shape<select required value={medalStructure} onChange={(event) => setMedalStructure(event.target.value)}>
-              <option value="" disabled>Choose a shape</option>
               {MEDAL_STRUCTURES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select></label>
             <label className="honors-size-slider">
               <span>Emblem size <output>{emblemSize}%</output></span>
               <input type="range" min={75} max={200} step={5} value={emblemSize} onChange={(event) => setEmblemSize(event.currentTarget.valueAsNumber)} />
             </label>
-            <fieldset className="honors-swatches">
-              <legend>Medal color</legend>
-              {MEDAL_COLORS.map(([name, color]) => (
-                <button key={color} type="button" aria-label={name} aria-pressed={medalColor === color} onClick={() => setMedalColor(color)}>
-                  <span style={{ backgroundColor: color }} />
-                </button>
-              ))}
-              <label className="honors-custom-color">
-                <input type="color" value={medalColor} aria-label="Custom medal color" onChange={(event) => setMedalColor(event.target.value)} />
-                Custom
-              </label>
-            </fieldset>
+            <MedalColorPicker label="Ribbon color" colors={RIBBON_COLORS} value={ribbonColor} onChange={setRibbonColor} />
+            <MedalColorPicker label="Medal metal color" colors={METAL_COLORS} value={metalColor} onChange={setMetalColor} />
             <details className="honors-more-design"><summary>Add an image</summary>
               <label>Image inside the medal <input type="file" accept="image/*" disabled={medalImageLoading} onChange={(event) => void selectCustomMedalImage(event.currentTarget.files?.[0], event.currentTarget)} /></label>
               {customMedalImage && <div className="honors-image-preview"><img src={customMedalImage} alt="Selected image preview" /><span>Shown in the medal center</span><button type="button" onClick={() => setCustomMedalImage("")}>Remove</button></div>}
             </details>
           </div>
           <div className="honors-design-preview-column">
-          <aside className="honors-designer-preview"><span className="honors-designer-preview-label">LIVE PREVIEW</span><img src={`data:image/svg+xml,${encodeURIComponent(medalPreviewSvg(medalColor, medalStructure || "round", medalEmblem, customMedalImage, emblems, emblemSize))}`} alt="Live preview of the custom medal" /><strong>{customMedalName || "Your medal name"}</strong>{customMedalDescription.trim() && <p dir="auto">{customMedalDescription}</p>}</aside>
+          <aside className="honors-designer-preview"><span className="honors-designer-preview-label">LIVE PREVIEW</span><img src={`data:image/svg+xml,${encodeURIComponent(medalPreviewSvg(medalPreviews[medalStructure], ribbonColor, metalColor, emblems[medalEmblem], customMedalImage, emblemSize))}`} alt="Live preview of the custom medal" /><strong>{customMedalName || "Your medal name"}</strong>{customMedalDescription.trim() && <p dir="auto">{customMedalDescription}</p>}</aside>
             <fieldset className="honors-emblem-picker">
               <legend>Emblem</legend>
               <div className="honors-illustrations">
               {Object.entries(emblems).map(([id, artwork]) => (
-                <button key={id} type="button" aria-label={id.slice("outline-".length).replaceAll("-", " ")}
+                <button key={id} type="button"
                   aria-pressed={!customMedalImage && medalEmblem === id}
                   onClick={() => { setMedalEmblem(id); setCustomMedalImage(""); }}>
                   <img loading="lazy" alt="" src={`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${artwork}</svg>`)}`} />
+                  <span>{id.slice("outline-".length).replaceAll("-", " ")}</span>
                 </button>
               ))}
               </div>
@@ -392,7 +388,7 @@ export default function UserProfileModal({ user, currentUserId, currentUserIsAdm
           </div>
         </div>
         {awardError && <p className="error" role="alert">{awardError}</p>}
-        <div className="honors-design-actions"><button type="button" className="btn-secondary" disabled={awardBusy || medalImageLoading} onClick={returnToAward}>Back to award</button><button type="submit" className="btn-primary" disabled={awardBusy || medalImageLoading || !medalStructure || !customMedalName.trim()}>{awardBusy ? "Creating…" : "Save medal"}</button></div>
+        <div className="honors-design-actions"><button type="button" className="btn-secondary" disabled={awardBusy || medalImageLoading} onClick={returnToAward}>Back to award</button><button type="submit" className="btn-primary" disabled={awardBusy || medalImageLoading || !customMedalName.trim()}>{awardBusy ? "Creating…" : "Save medal"}</button></div>
         </form>
       </Modal>}
     </Modal>
