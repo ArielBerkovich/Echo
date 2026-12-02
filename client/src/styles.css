@@ -2961,14 +2961,8 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
 .toast-action { display:flex; align-items:center; gap:9px; cursor:pointer; }
 .honors-toast-art { width:34px; height:40px; flex:none; filter:drop-shadow(0 2px 3px #0004); }
 .honors-settings select { max-width:500px; margin:8px 0 14px; }
-.honors-giver-fieldset { min-width: 0; margin: 12px 0 14px; padding: 0; border: 0; }
-.honors-giver-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; padding: 2px 4px 4px 2px; }
-.honors-giver-option { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); cursor: pointer; }
-.honors-giver-option:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
-.honors-giver-option input { accent-color: var(--accent); flex: 0 0 auto; }
-.honors-giver-option span { display: grid; min-width: 0; gap: 2px; }
-.honors-giver-option strong, .honors-giver-option small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.honors-giver-option small { color: var(--muted); font-size: 11px; }
+.honors-giver-picker { margin: 12px 0 14px; }
+.honors-giver-picker > label { display: block; margin-bottom: 8px; }
 .profile-presence,
 .profile-directory-source {
   display: inline-flex;
