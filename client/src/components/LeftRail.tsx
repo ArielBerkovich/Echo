@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIcon, BookmarkIcon, CalendarDaysIcon, CompassIcon, ContactRoundIcon, HomeIcon, MessageSquareTextIcon, SettingsIcon } from "lucide-react";
+import { ActivityIcon, AlarmClockIcon, BookmarkIcon, CalendarDaysIcon, CompassIcon, ContactRoundIcon, HomeIcon, MessageSquareTextIcon, SettingsIcon } from "lucide-react";
 import Avatar from "./Avatar.js";
 import Logo from "./Logo.js";
 import { LeaveIcon, MoreIcon } from "./Icons.js";
@@ -11,6 +11,7 @@ import { uploadSizeError } from "../lib/uploads.js";
 import { useAuthUrl, useAuthUrls } from "../lib/useAuthUrl.js";
 import { shortcutTitle } from "../lib/keyboardShortcuts.js";
 import { useI18n } from "../lib/i18n.js";
+import { useReminders } from "./Reminders.js";
 
 const icon = (Icon) => () => <Icon size={22} strokeWidth={2} />;
 const ITEMS = [
@@ -28,6 +29,7 @@ function railNameFontSize(name) {
 
 export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroups, badges = {}, user, workspace, workspaceLoading = false, onLogout, onUpdated, customEmojis = [], latestActivity }) {
   const { t } = useI18n();
+  const reminderState = useReminders();
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [displayNameDialogOpen, setDisplayNameDialogOpen] = useState(false);
@@ -147,7 +149,7 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
     setDisplayNameDialogOpen(false);
   }
 
-  const labels = { home: t("home"), dms: t("dms"), activity: t("activity"), saved: t("savedMessages"), calendar: t("calendar") };
+  const labels = { home: t("home"), dms: t("dms"), activity: t("activity"), saved: t("savedMessages"), calendar: t("calendar"), reminders: t("reminders") };
   return (
     <nav className="rail" aria-label={t("primaryNavigation")} ref={railRef}>
       <div className={`rail-brand${brandReady ? " ready" : ""}`} aria-label={workspace?.name || "Echo"} data-testid="rail-brand">
@@ -161,7 +163,7 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
       <div className="rail-top" ref={railTopRef}>
         {ITEMS.map(({ key, shortcutId, Icon }) => {
           const label = labels[key];
-          const count = badges[key] || 0;
+          const count = key === "reminders" ? (reminderState?.dueCount || 0) : (badges[key] || 0);
           const isLatestReaction = key === "activity" && latestActivity?.kind === "reaction" && latestActivity.unread && latestActivity.emoji;
           const reactionEmoji = isLatestReaction
             ? customEmojis.find((emoji) => `:${emoji.name}:`.toLowerCase() === latestActivity.emoji.toLowerCase())
@@ -234,6 +236,20 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
             </> : null}
           </div>
         ) : null}
+        <button
+          type="button"
+          className={`rail-item rail-primary-item rail-item-reminders ${view === "reminders" ? "active" : ""}`}
+          data-testid="rail-reminders"
+          aria-label={labels.reminders}
+          title={labels.reminders}
+          aria-current={view === "reminders" ? "page" : undefined}
+          onClick={() => onSelect("reminders")}
+        >
+          <span className="rail-icon" data-testid="rail-icon">
+            <AlarmClockIcon size={22} strokeWidth={2} />
+            {reminderState?.dueCount > 0 && <span className="rail-badge" data-testid="rail-badge-reminders" aria-hidden="true">{reminderState.dueCount > 99 ? "99+" : reminderState.dueCount}</span>}
+          </span>
+        </button>
       </div>
       {overflowActions.length > 0 ? (
         <div

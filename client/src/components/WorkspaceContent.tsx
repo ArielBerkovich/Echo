@@ -12,6 +12,7 @@ const ChannelBrowser = lazy(() => import("./ChannelBrowser.js"));
 const ChannelView = lazy(() => import("./ChannelView.js"));
 const GroupsPanel = lazy(() => import("./GroupsPanel.js"));
 const SavedFeed = lazy(() => import("./SavedFeed.js"));
+const RemindersFeed = lazy(() => import("./Reminders.js"));
 const SearchResults = lazy(() => import("./SearchResults.js"));
 const SettingsModal = lazy(() => import("./SettingsModal.js"));
 
@@ -80,6 +81,8 @@ function ActiveWorkspaceView({ view, groups, search, browse, feeds, conversation
         onUnsave={feeds.onUnsave}
       />
     );
+  } else if (view === "reminders") {
+    content = <RemindersFeed />;
   } else if (view === "settings") {
     content = <SettingsModal {...feeds.settings} />;
   } else if (!conversation.channel || (view !== "home" && conversation.channel.type !== "dm")) {

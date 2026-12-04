@@ -51,6 +51,8 @@ for (const viewport of [{ width: 1280, height: 850 }, { width: 375, height: 667 
     const source = await message(page, prefix + "x".repeat(4000 - prefix.length));
     await due(page, await remind(page, source.id));
     const alert = page.getByTestId("reminder-alert");
+    expect(await alert.evaluate(node => getComputedStyle(node).borderInlineStartWidth)).toBe("1px");
+    await alert.screenshot({ path: `../docs/qa/assets/reminder-alert-${viewport.width === 1280 ? "desktop" : "mobile"}.png` });
     await expect(alert.locator('p[role="status"]')).toContainText("…");
     expect((await alert.locator('p[role="status"]').innerText()).isWellFormed()).toBe(true);
     await expect(alert.getByRole("button", { name: "Done", exact: true })).toBeInViewport();
@@ -183,7 +185,7 @@ for (const [name, instant, expected] of [
       await local.getByRole("menuitem", { name: "Remind me", exact: true }).click(); await local.getByRole("button", { name: "Tomorrow at 9:00", exact: true }).click();
       await expect(local.getByTestId("reminder-dialog")).toHaveCount(0);
       expect((await requestAsToken(page, fixture.alice.token, "/reminders")).items[0].dueAt).toBe(expected);
-    } finally { await zone.close(); }
+    } finally { await local.unrouteAll({ behavior: "ignoreErrors" }); await zone.close(); }
   });
 }
 
@@ -260,7 +262,7 @@ test("nonexistent local times during daylight-saving changes are rejected", asyn
     await local.getByRole("button", { name: "Set reminder", exact: true }).click();
     await expect(local.getByTestId("reminder-dialog")).toHaveCount(0);
     expect((await requestAsToken(page, fixture.alice.token, "/reminders")).items[0].dueAt).toBe("2027-03-14T07:30:00.000Z");
-  } finally { await zone.close(); }
+    } finally { await local.unrouteAll({ behavior: "ignoreErrors" }); await zone.close(); }
 });
 
 test("Undo cannot delete a schedule changed by another tab", async ({ page }) => {

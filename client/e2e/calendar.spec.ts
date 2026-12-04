@@ -116,6 +116,45 @@ test("week groups excess collisions and can add a group to guests", async ({ pag
   }
 });
 
+test("same-time calendar reminders queue together and open the selected event", async ({ page }) => {
+  const { alice, suffix } = await seedWorkspaceFixture(page);
+  const startsAt = new Date(Date.now() + 5 * 60_000).toISOString();
+  const endsAt = new Date(Date.parse(startsAt) + 30 * 60_000).toISOString();
+  const titles = [`Collision one ${suffix}`, `Collision two ${suffix}`];
+  for (const title of titles) {
+    await requestAsToken(page, alice.token, "/calendar/meetings", {
+      method: "POST", body: { title, description: "QA notification collision", startsAt, endsAt, guestIds: [], room: "QA room" },
+    });
+  }
+  await requestAsToken(page, alice.token, "/users/notification-settings", {
+    method: "PUT", body: { calendarReminders: true },
+  });
+  await page.addInitScript(() => {
+    const target = window as any;
+    target.nativeNotifications = [];
+    target.echoDesktopNotifications = {
+      onNotificationClick() {},
+      showNotification: notification => { target.nativeNotifications.push(notification); return "native-test"; },
+    };
+    document.hasFocus = () => true;
+    localStorage.setItem("echo.notify", "on");
+  });
+  await page.addInitScript(token => localStorage.setItem("echo.token", token), alice.token);
+  await page.goto("/calendar");
+
+  const alerts = page.locator(".calendar-reminder-alerts");
+  await expect(alerts).toContainText("1 more reminders");
+  await expect(alerts).toContainText("starting in 5 minutes");
+  await expect.poll(() => page.evaluate(() => (window as any).nativeNotifications.length)).toBe(0);
+  await alerts.getByRole("button", { name: "1 more reminders", exact: true }).click();
+  const queuedEvent = page.locator("#calendar-reminder-queue").getByRole("button").filter({ hasText: titles[1] });
+  await expect(queuedEvent).toBeVisible();
+  await queuedEvent.click();
+  await expect(page.getByRole("dialog", { name: titles[1] })).toBeVisible();
+  await expect(alerts).toContainText(titles[0]);
+  await expect(alerts).not.toContainText(titles[1]);
+});
+
 test("past invitations and notices disappear while future invitations remain", async ({ page }) => {
   const { alice, bob } = await seedWorkspaceFixture(page);
   const created: string[] = [];

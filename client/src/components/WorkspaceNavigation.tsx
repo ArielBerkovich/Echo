@@ -80,6 +80,7 @@ export default function WorkspaceNavigation({
     view !== "settings" &&
     view !== "browse" &&
     view !== "calendar" &&
+    view !== "reminders" &&
     view !== "groups"
   );
 

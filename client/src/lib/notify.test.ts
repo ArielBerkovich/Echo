@@ -26,6 +26,7 @@ describe("notification preferences", () => {
   const originalWindow = globalThis.window;
   const originalNotification = globalThis.Notification;
   const originalLocalStorage = globalThis.localStorage;
+  const originalDocument = globalThis.document;
 
   beforeEach(() => {
     globalThis.localStorage = createStorage();
@@ -35,6 +36,7 @@ describe("notification preferences", () => {
     globalThis.window = originalWindow;
     globalThis.Notification = originalNotification;
     globalThis.localStorage = originalLocalStorage;
+    globalThis.document = originalDocument;
   });
 
   it("reports unsupported notifications outside a browser-like environment", async () => {
@@ -123,6 +125,23 @@ describe("notification preferences", () => {
     assert.equal(focused, true);
     assert.equal(clicked, true);
     assert.equal(created[0].closed, true);
+  });
+
+  it("suppresses native bridge notifications while the app is focused unless always is requested", () => {
+    const created = [];
+    globalThis.window = {
+      echoDesktopNotifications: {
+        showNotification: notification => { created.push(notification); return "native-1"; },
+        onNotificationClick() {},
+      },
+    };
+    globalThis.document = { visibilityState: "visible", hasFocus: () => true };
+    setNotifyPref(true);
+
+    assert.equal(showNotification("Reminder", { body: "Hello" }), false);
+    assert.equal(created.length, 0);
+    assert.equal(showNotification("Reminder", { body: "Hello", always: true }), true);
+    assert.equal(created.length, 1);
   });
 
   it("returns whether a test notification was sent", () => {

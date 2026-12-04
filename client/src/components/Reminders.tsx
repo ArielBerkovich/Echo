@@ -182,10 +182,14 @@ export function RemindersProvider({ user, onJump, children }) {
     {children}
     {dialog && <ReminderDialog key={dialog.item?.id || dialog.message.id} snoozing={!!dialog.item} now={currentTime} clockReady={!!data?.now} loadError={loadError} onRetry={refetch} onSave={save} onClose={() => setDialog(null)} />}
     {alert && <aside className="reminder-alert" aria-label={t("reminderDue")} data-testid="reminder-alert">
-      <div className="reminder-alert-heading"><strong><AlarmClock size={18} aria-hidden="true" /> {t("reminderDue")}</strong><button className="icon-button" type="button" aria-label={t("dismissReminderAlert")} title={t("dismissReminderAlert")} onClick={() => setAlerts(previous => previous.slice(1))}><X size={18} /></button></div>
-      <p role="status">{alert.message ? <><span className="reminder-alert-context">{`${alert.message.channelType === "dm" ? "" : "#"}${alert.message.channelName}`}</span><span className="reminder-alert-preview" dir="auto">{reminderPreview(alert.message.body) || t("reminderAttachment")}</span></> : t("reminderUnavailable")}</p>
+      <span className="reminder-alert-icon"><AlarmClock size={24} aria-hidden="true" /></span>
+      <div className="reminder-alert-content">
+        <span className="reminder-alert-kicker">{t("reminderDue")}</span>
+        <p role="status">{alert.message ? <><span className="reminder-alert-context">{`${alert.message.channelType === "dm" ? "" : "#"}${alert.message.channelName}`}</span><span className="reminder-alert-preview" dir="auto">{reminderPreview(alert.message.body) || t("reminderAttachment")}</span></> : t("reminderUnavailable")}</p>
+      </div>
+      <button className="icon-button reminder-alert-dismiss" type="button" aria-label={t("dismissReminderAlert")} title={t("dismissReminderAlert")} onClick={() => setAlerts(previous => previous.slice(1))}><X size={16} strokeWidth={2} aria-hidden="true" /></button>
       <div className="reminder-actions">
-        {alert.message && <button type="button" className="btn-secondary" onClick={() => { onJump(alert.message); setAlerts(previous => previous.slice(1)); }}>{t("openReminderMessage")}</button>}
+        {alert.message && <button type="button" className="btn-secondary calendar-reminder-alert-open" onClick={() => { onJump(alert.message); setAlerts(previous => previous.slice(1)); }}>{t("openReminderMessage")}</button>}
         <button type="button" className="btn-secondary" disabled={busy} onClick={() => context.snooze(alert)}>{t("snoozeReminder")}</button>
         <button type="button" className="btn-primary" disabled={busy} onClick={() => remove(alert)}>{t("completeReminder")}</button>
       </div>

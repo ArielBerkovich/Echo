@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Echo calendar and reminders · release QA</title>
+  <style>
+    :root { color-scheme: light; --ink:#172033; --muted:#536176; --line:#dce3ec; --paper:#fff; --wash:#f4f7fb; --pass:#087443; --blue:#235de0; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--wash); color:var(--ink); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { width:min(1120px,calc(100% - 32px)); margin:36px auto 72px; }
+    h1 { margin:0 0 8px; font-size:clamp(28px,4vw,40px); line-height:1.12; letter-spacing:-.035em; }
+    h2 { margin:32px 0 12px; font-size:22px; }
+    p { color:var(--muted); }
+    .intro { margin:0 0 22px; font-size:17px; }
+    .summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:22px 0; }
+    .metric,.panel { padding:18px; border:1px solid var(--line); border-radius:14px; background:var(--paper); }
+    .metric strong { display:block; font-size:25px; letter-spacing:-.03em; }
+    .metric span { color:var(--muted); font-size:13px; }
+    .pass { color:var(--pass); font-weight:750; }
+    .findings { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+    .findings h3 { margin:0 0 5px; font-size:16px; }
+    .findings p { margin:0; font-size:14px; }
+    .screens { display:grid; grid-template-columns:2fr 1fr; align-items:start; gap:14px; }
+    figure { margin:0; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--paper); }
+    figure img { display:block; width:100%; height:auto; }
+    figcaption { padding:10px 13px; color:var(--muted); font-size:13px; }
+    .table-wrap { overflow:auto; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
+    table { width:100%; border-collapse:collapse; }
+    th,td { padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; text-align:left; }
+    th { position:sticky; top:0; background:#edf2f8; font-size:12px; letter-spacing:.04em; text-transform:uppercase; }
+    td:first-child { width:30%; font-weight:650; }
+    td:nth-child(2) { width:66px; white-space:nowrap; }
+    tr:last-child td { border-bottom:0; }
+    code { padding:2px 5px; border-radius:5px; background:#eef2f8; }
+    footer { margin-top:24px; color:var(--muted); font-size:13px; }
+    @media(max-width:700px) { .screens { grid-template-columns:1fr; } td:first-child { min-width:210px; } td:last-child { min-width:260px; } }
+    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Calendar &amp; Reminders QA</h1>
+  <p class="intro">Release readiness check for Echo’s calendar and message-reminder flows. I exercised the browser UI, real API, cross-tab delivery, failure recovery, and small-screen layouts; I also inspected the captured alert screenshots.</p>
+
+  <section class="summary" aria-label="Test summary">
+    <div class="metric"><strong class="pass">42 / 42</strong><span>Reminder E2E · Chromium</span></div>
+    <div class="metric"><strong class="pass">42 / 42</strong><span>Reminder E2E · Firefox</span></div>
+    <div class="metric"><strong class="pass">16 / 16</strong><span>Calendar E2E · Chromium</span></div>
+    <div class="metric"><strong class="pass">358 / 358</strong><span>Client + server unit tests</span></div>
+    <div class="metric"><strong class="pass">Pass</strong><span>Client + server type/syntax checks</span></div>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin-top:0">Issues found and fixed</h2>
+    <div class="findings">
+      <article><h3>Reminders API returned 404</h3><p>The router existed but was never mounted in the Express app. Mounted <code>/api/reminders</code> and rebuilt the server service.</p></article>
+      <article><h3>Client had no reminder API methods</h3><p>Added typed client calls for list, create, snooze, atomic claim, and delete; the feed and alert can now reach the real backend.</p></article>
+      <article><h3>Reminder UI was unreachable</h3><p>Added the message action, authenticated provider, URL route, lazy feed, last-position rail entry, and due-count badge. The route survives refresh.</p></article>
+      <article><h3>Reminder alert had a heavy accent rail</h3><p>Removed the thick side stripe, leaving a clean, even border around the reminder card.</p></article>
+      <article><h3>Long participant names crowded mobile actions</h3><p>Limited the alert’s channel or participant label to one ellipsized line so the message preview and action buttons stay visible.</p></article>
+      <article><h3>Alerts rendered below the page</h3><p>Added a prominent fixed alert with a bounded preview, responsive actions, safe-area spacing, visible queue count, and mobile viewport constraints.</p></article>
+      <article><h3>Fallback content was inconsistent</h3><p>Aligned attachment/unavailable copy and labels with the dialog and accessible button names. Added English and Hebrew reminder strings.</p></article>
+      <article><h3>Firefox test teardown raced a timezone request</h3><p>Unregistered the nested page’s route handlers before closing its context. The fall-back DST case then passed in isolation and in the clean suite.</p></article>
+      <article><h3>Focused desktop could show duplicate calendar notifications</h3><p>Moved the visible-and-focused guard ahead of the Electron bridge selection. Explicit “always display” notifications and the Settings test-notification action still work.</p></article>
+    </div>
+  </section>
+
+  <h2>Visual review</h2>
+  <div class="screens">
+    <figure><img src="assets/reminder-alert-desktop.png" alt="Echo reminder alert with a uniform border and no side stripe on desktop"><figcaption>Desktop · the thick accent rail is gone; the card keeps its icon tile, quiet close button, and clear actions.</figcaption></figure>
+    <figure><img src="assets/reminder-alert-mobile.png" alt="Echo reminder alert with a uniform border and stacked actions on a phone viewport"><figcaption>Mobile · the alert stays in the viewport and its actions stack cleanly.</figcaption></figure>
+  </div>
+
+  <h2>Functional test cases</h2>
+  <p>Every row below passed in the final run. Reminder cases ran in both Chromium and Firefox. Calendar cases ran in Chromium.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Test case</th><th>Result</th><th>What was verified / UX improvement</th></tr></thead>
+    <tbody>
+      <tr><td>Reminders is last rail destination · desktop</td><td class="pass">PASS</td><td>Direct navigation, keyboard order, active state, reload persistence.</td></tr>
+      <tr><td>Reminders is last rail destination · short desktop</td><td class="pass">PASS</td><td>Rail overflow remains available while Reminders stays directly reachable.</td></tr>
+      <tr><td>Reminders is last rail destination · mobile</td><td class="pass">PASS</td><td>Horizontal rail ordering and keyboard navigation remain predictable.</td></tr>
+      <tr><td>Three simultaneous due reminders · 1280px</td><td class="pass">PASS</td><td>Queue count, progression, completion, snooze, and due badge all stay in sync.</td></tr>
+      <tr><td>Three simultaneous due reminders · 375px</td><td class="pass">PASS</td><td>Alert sits below the toolbar, fits the viewport, and exposes all actions.</td></tr>
+      <tr><td>Schedule, undo, reschedule, reload, open source, cancel</td><td class="pass">PASS</td><td>Full message-menu lifecycle and recoverable Undo flow.</td></tr>
+      <tr><td>Overdue reminder reconnect, snooze, complete</td><td class="pass">PASS</td><td>Due reminders remain in the feed until completed; snoozing moves them to Upcoming.</td></tr>
+      <tr><td>API ownership, access, validation, atomic claim</td><td class="pass">PASS</td><td>Unauthorized users cannot read or change schedules; competing claims alert once.</td></tr>
+      <tr><td>Reminder feed on a small viewport</td><td class="pass">PASS</td><td>List content and action buttons fit without horizontal overflow.</td></tr>
+      <tr><td>Jump to thread reply and direct message</td><td class="pass">PASS</td><td>Opens the correct conversation and thread target.</td></tr>
+      <tr><td>Custom local time and one reminder per message</td><td class="pass">PASS</td><td>Custom times persist, and rescheduling does not create duplicates.</td></tr>
+      <tr><td>Reminder becomes due while disconnected</td><td class="pass">PASS</td><td>Reconnect refetch delivers the in-app alert without losing the schedule.</td></tr>
+      <tr><td>Two tabs compete for one due alert</td><td class="pass">PASS</td><td>Atomic claim allows one alert; completion synchronizes to the other tab.</td></tr>
+      <tr><td>Background notification opens source message</td><td class="pass">PASS</td><td>Click opens the source and leaves its reminder active.</td></tr>
+      <tr><td>Desktop notifications disabled</td><td class="pass">PASS</td><td>In-app alert and completion still work.</td></tr>
+      <tr><td>Maximum-length Unicode preview · 1280px</td><td class="pass">PASS</td><td>Preview truncates cleanly, preserves graphemes, and keeps actions visible.</td></tr>
+      <tr><td>Maximum-length Unicode preview · 375px</td><td class="pass">PASS</td><td>No horizontal overflow; alert actions stay on screen.</td></tr>
+      <tr><td>Long direct-message participant name</td><td class="pass">PASS</td><td>Long names cannot push alert actions outside a phone viewport.</td></tr>
+      <tr><td>Edit and delete reminder source</td><td class="pass">PASS</td><td>Live content updates; deleted source becomes an unavailable placeholder.</td></tr>
+      <tr><td>Private-channel access revoked</td><td class="pass">PASS</td><td>Secret content is scrubbed immediately and the open-message action disappears.</td></tr>
+      <tr><td>Delayed claim response after snooze</td><td class="pass">PASS</td><td>Late response cannot resurrect an old due alert.</td></tr>
+      <tr><td>Delayed claim response after completion</td><td class="pass">PASS</td><td>Late response cannot restore a completed reminder.</td></tr>
+      <tr><td>Lost successful claim response · refetch</td><td class="pass">PASS</td><td>Idempotent retry recovers the committed alert.</td></tr>
+      <tr><td>Lost successful claim response · reload</td><td class="pass">PASS</td><td>Persisted claim identity recovers the alert after reload.</td></tr>
+      <tr><td>Failed reminder creation can be retried</td><td class="pass">PASS</td><td>Failure leaves the message and dialog usable for another attempt.</td></tr>
+      <tr><td>Failed snooze can be retried</td><td class="pass">PASS</td><td>Existing reminder is retained and its action can be retried.</td></tr>
+      <tr><td>Failed completion can be retried</td><td class="pass">PASS</td><td>Reminder remains recoverable instead of disappearing optimistically.</td></tr>
+      <tr><td>Concurrent scheduling requests</td><td class="pass">PASS</td><td>Unique server state keeps one personal reminder per message.</td></tr>
+      <tr><td>Tomorrow at 09:00 · spring-forward boundary</td><td class="pass">PASS</td><td>Preset uses local calendar time across the DST transition.</td></tr>
+      <tr><td>Tomorrow at 09:00 · fall-back boundary</td><td class="pass">PASS</td><td>Preset remains at local 09:00 when DST ends.</td></tr>
+      <tr><td>Backlog of 12 reminders</td><td class="pass">PASS</td><td>Every alert advances once; no queue items are lost or duplicated.</td></tr>
+      <tr><td>Initial reminder load fails then recovers</td><td class="pass">PASS</td><td>Retry loads saved reminders without clearing them.</td></tr>
+      <tr><td>Cancel reminder creation</td><td class="pass">PASS</td><td>Cancel leaves no server-side schedule.</td></tr>
+      <tr><td>Markup in source message</td><td class="pass">PASS</td><td>Untrusted HTML renders as text and cannot execute.</td></tr>
+      <tr><td>Nonexistent local time during DST jump</td><td class="pass">PASS</td><td>Invalid wall time is rejected; a valid 03:30 time maps to the correct instant.</td></tr>
+      <tr><td>Undo after another tab reschedules</td><td class="pass">PASS</td><td>Optimistic undo cannot delete a newer schedule.</td></tr>
+      <tr><td>Unavailable randomUUID and blocked session storage</td><td class="pass">PASS</td><td>Fallback claim generation still delivers reminders.</td></tr>
+      <tr><td>Attachment-only message</td><td class="pass">PASS</td><td>Clear attachment copy appears and Open message navigates to the source.</td></tr>
+      <tr><td>Device clock set to 2000</td><td class="pass">PASS</td><td>Due calculation follows server time rather than a stale device clock.</td></tr>
+      <tr><td>Device clock set to 2030</td><td class="pass">PASS</td><td>Due calculation also resists a device clock set far in the future.</td></tr>
+      <tr><td>30-minute preset with clock years ahead</td><td class="pass">PASS</td><td>Preset is based on server time and remains a useful future time.</td></tr>
+      <tr><td>Scheduling while server-time fetch is slow</td><td class="pass">PASS</td><td>Time-dependent controls wait for authoritative server time.</td></tr>
+      <tr><td>Calendar recurrence, privacy, RSVP, competing edits</td><td class="pass">PASS</td><td>Series behavior, visibility, responses, edit conflicts, and cancellation.</td></tr>
+      <tr><td>Calendar collision grouping and group guests</td><td class="pass">PASS</td><td>Excess overlapping events group cleanly and groups can be added as guests.</td></tr>
+      <tr><td>Same-time calendar reminders and selected-event navigation</td><td class="pass">PASS</td><td>Simultaneous starts share a queue, avoid a duplicate native alert while focused, and View opens the selected event while preserving the remaining alert.</td></tr>
+      <tr><td>Past calendar invitations and notices</td><td class="pass">PASS</td><td>Expired invitations/notices are removed while future invitations remain.</td></tr>
+      <tr><td>Daily recurring invitation response</td><td class="pass">PASS</td><td>Accept/decline can apply across the entire recurring series.</td></tr>
+      <tr><td>Workspace all-day event date bounds</td><td class="pass">PASS</td><td>Exclusive end-date behavior is correct and invalid ranges are rejected.</td></tr>
+      <tr><td>Create event from calendar UI</td><td class="pass">PASS</td><td>Required title and end-after-start validation work; the saved event opens with day-first date and correct time.</td></tr>
+      <tr><td>Accept, maybe, decline on mobile</td><td class="pass">PASS</td><td>All three RSVP actions stay on one row at 375px, save the expected response, and clear each pending invite.</td></tr>
+      <tr><td>Edit one recurrence, then following occurrences</td><td class="pass">PASS</td><td>Single-date edits remain isolated; a later “following” edit updates only that occurrence and the remaining series.</td></tr>
+      <tr><td>View another user’s shared calendar</td><td class="pass">PASS</td><td>Workspace event details are visible without guest identities; private events reveal busy time only; declined events do not block availability.</td></tr>
+      <tr><td>Start alert eligibility by RSVP state</td><td class="pass">PASS</td><td>Pending, accepted, tentative, and organizer events alert; declined events and events outside the reminder window do not.</td></tr>
+      <tr><td>Invite updates, guest removal, and cancellation</td><td class="pass">PASS</td><td>Invitees receive current event details when updated, a removal notice when dropped, and a cancellation notice when the event is deleted.</td></tr>
+      <tr><td>Availability search across overlapping busy time</td><td class="pass">PASS</td><td>The finder accounts for overlapping organizer and guest events, then offers a common slot after both calendars clear and applies it.</td></tr>
+      <tr><td>Accept two overlapping invitations</td><td class="pass">PASS</td><td>Both RSVPs remain accepted; the week view shows both events side by side so a double booking is visible.</td></tr>
+      <tr><td>Maximum-size and multi-day events</td><td class="pass">PASS</td><td>160-character title, 4,000-character notes, 120-character room, 52-occurrence series, and a 25-hour event work on mobile; values beyond limits are rejected.</td></tr>
+      <tr><td>Mobile reminder queue dismissal and navigation</td><td class="pass">PASS</td><td>A 160-character event title fits at 375px; dismissing the current alert promotes the next, queued alerts can be dismissed, and View opens the selected event.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <footer>Verified against the local Vite UI at port 5713 and the Docker Compose backend. The reminder E2E suite uses its real API fixtures and runs sequentially to avoid state races.</footer>
+</main>
+</body>
+</html>

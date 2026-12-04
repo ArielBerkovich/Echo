@@ -244,6 +244,11 @@ async function createEmoji(name, file) {
 }
 
 export const api = {
+  getReminders: (signal?: AbortSignal) => request("/reminders", { signal }),
+  setReminder: (messageId: string, dueAt: string) => request("/reminders", { method: "POST", body: { messageId, dueAt } }),
+  snoozeReminder: (id: string, dueAt: string) => request(`/reminders/${encodeURIComponent(id)}`, { method: "PATCH", body: { dueAt } }),
+  claimReminder: (id: string, dueAt: string, claimId: string) => request(`/reminders/${encodeURIComponent(id)}/notify`, { method: "POST", body: { dueAt, claimId } }),
+  removeReminder: (id: string, dueAt?: string) => request(`/reminders/${encodeURIComponent(id)}`, { method: "DELETE", ...(dueAt ? { body: { dueAt } } : {}) }),
   calendarMeetings: (start: string, end: string, firstDay: string, endDay: string, person: string | null, signal?: AbortSignal) =>
     request(`/calendar/meetings?${new URLSearchParams({ start, end, firstDay, endDay, ...(person ? { person } : {}) })}`, { signal }),
   createCalendarMeeting: (body) => request("/calendar/meetings", { method: "POST", body }),

@@ -1,4 +1,4 @@
-const STATIC_VIEWS = new Set(["browse", "groups", "calendar", "activity", "saved", "dms", "settings"]);
+const STATIC_VIEWS = new Set(["browse", "groups", "calendar", "activity", "saved", "reminders", "dms", "settings"]);
 const SETTINGS_TABS = new Set(["account", "appearance", "preferences", "webhooks", "workspace", "honors", "integrations", "desktop", "shortcuts", "api", "mcp"]);
 
 export function isEchoMessageLink(href, origin = typeof window === "undefined" ? "http://localhost" : window.location.origin) {
@@ -27,6 +27,7 @@ export function workspacePath({ view = "home", convId = null, convName = null, c
   if (view === "calendar") return "/calendar";
   if (view === "activity") return "/activity";
   if (view === "saved") return "/saved";
+  if (view === "reminders") return "/reminders";
   if (view === "settings") return `/settings/${SETTINGS_TABS.has(settingsTab) ? settingsTab : "account"}`;
   if (view === "dms") {
     if (!conversation || convType !== "dm") return "/dms";

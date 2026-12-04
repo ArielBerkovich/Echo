@@ -1,7 +1,7 @@
 import HonorsNameMarker from "./HonorsNameMarker.js";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, ChartNoAxesColumnIncreasing, Check, WandSparkles, LoaderCircle } from "lucide-react";
+import { AlarmClock as AlarmClockIcon, ArrowUpRight, ChartNoAxesColumnIncreasing, Check, WandSparkles, LoaderCircle } from "lucide-react";
 import { api } from "../api.js";
 import RetroBoard from "./RetroBoard.js";
 import Avatar from "./Avatar.js";
@@ -17,6 +17,7 @@ import { parseCardMarkup } from "../lib/cards.js";
 import { decorateGroupMentions, displayGroupMentions } from "../lib/groupMentions.js";
 import Card from "./Card.js";
 import { useI18n } from "../lib/i18n.js";
+import { useReminderActions } from "./Reminders.js";
 import {
   ShareIcon, EmojiAddIcon, ReplyIcon, BookmarkIcon, PencilIcon, TrashIcon, PinIcon, CopyIcon, MoreIcon, QuoteIcon,
 } from "./Icons.js";
@@ -100,6 +101,7 @@ function Message({
   canInteract = true,
 }) {
   const { t, language } = useI18n();
+  const reminderActions = useReminderActions();
   const direction = languageDirection(language);
   const isMine = m.author?.id === currentUserId;
   const forwardedOrigin = m.forwardedFrom
@@ -834,6 +836,9 @@ function Message({
             >
               <BookmarkIcon /> {saved ? t("removeFromSaved") : t("saveForLater")}
             </button>
+            {reminderActions && <button type="button" role="menuitem" data-testid={`message-${mid}-remind`} onClick={() => { reminderActions.schedule(m); onCloseMenu(); }}>
+              <AlarmClockIcon size={16} aria-hidden="true" /> {t("remindMe")}
+            </button>}
             {canPin && (
               <button
                 type="button"
