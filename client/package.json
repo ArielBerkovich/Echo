@@ -18,6 +18,7 @@
     "@emoji-mart/react": "^1.1.1",
     "@fontsource/asap": "^5.3.0",
     "@fontsource/rubik": "^5.3.0",
+    "@fullcalendar/react": "^7.1.5",
     "@hookform/resolvers": "^5.4.0",
     "@radix-ui/react-dialog": "^1.1.23",
     "@tanstack/react-query": "^5.101.4",
@@ -44,6 +45,7 @@
     "socket.io-client": "^4.8.3",
     "socket.io-parser": "4.2.7",
     "tailwind-merge": "^3.6.0",
+    "temporal-polyfill": "^1.0.9",
     "turndown": "^7.2.0",
     "zod": "^4.4.3"
   },

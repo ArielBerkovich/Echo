@@ -8,6 +8,7 @@ import helmet from "helmet";
 import { config } from "./config.js";
 import { authRouter } from "./routes/auth.js";
 import { channelsRouter } from "./routes/channels.js";
+import { calendarRouter } from "./routes/calendar.js";
 import { usersRouter } from "./routes/users.js";
 import { dmsRouter } from "./routes/dms.js";
 import { activityRouter } from "./routes/activity.js";
@@ -57,6 +58,7 @@ export function createApp() {
   app.use("/api/auth", authRouter);
   app.use("/api/channels", channelsRouter);
   app.use("/api/users", usersRouter);
+  app.use("/api/calendar", calendarRouter);
   app.use("/api/honors", honorsRouter);
   app.use("/api/groups", groupsRouter);
   app.use("/api/workspace", workspaceRouter);

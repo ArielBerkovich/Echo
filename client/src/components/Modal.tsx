@@ -15,6 +15,7 @@ export default function Modal({
   closeTestId,
   closeDisabled = false,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   onPointerDownOutside,
   showHeader = true,
   showClose = true,
@@ -38,6 +39,7 @@ export default function Modal({
             )}
             data-testid={testId}
             onOpenAutoFocus={onOpenAutoFocus}
+            onCloseAutoFocus={onCloseAutoFocus}
             aria-describedby={undefined}
             onEscapeKeyDown={(event) => {
               // Escape belongs to the topmost modal. Prevent background

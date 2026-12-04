@@ -10,6 +10,50 @@ const kinds = ["birthday", "workAnniversary"] as const;
 const recentMs = 90 * 86_400_000;
 type CelebrationKind = typeof kinds[number];
 
+const workspaceCelebrationUsers = {
+  username: { $nin: ["system", "azure", "azure-bot"] },
+  avatarUrlOverride: null,
+  isAdmin: { $ne: true },
+  deprecated: { $ne: true },
+  hidden: { $ne: true },
+};
+
+export async function listCalendarCelebrations(month: string) {
+  const year = Number(month.slice(0, 4));
+  const monthDay = new RegExp(`^${month.slice(5)}-\\d{2}$`);
+  const startDate = new RegExp(`^\\d{4}-${month.slice(5)}-\\d{2}$`);
+  const users = await User.find({
+    ...workspaceCelebrationUsers,
+    $or: [
+      { birthday: monthDay, announceBirthday: { $ne: false } },
+      { organizationStartDate: startDate, announceWorkAnniversary: { $ne: false } },
+    ],
+  }, { displayName: 1, avatarKey: 1, birthday: 1, organizationStartDate: 1, announceBirthday: 1, announceWorkAnniversary: 1 })
+    .sort({ displayName: 1, _id: 1 }).lean();
+
+  function occurrence(day: string) {
+    const date = `${month}-${day}`;
+    if (parseCalendarDay(date)) return date;
+    return day === "29" && month.endsWith("-02") ? `${month}-28` : null;
+  }
+
+  const events: { id: string; kind: CelebrationKind; date: string; name: string; avatarUrl: string | null }[] = [];
+  for (const user of users) {
+    const name = user.displayName;
+    const avatarUrl = user.avatarKey ? `/api/files/${user.avatarKey}` : null;
+    if (user.announceBirthday !== false && monthDay.test(user.birthday)) {
+      const date = occurrence(user.birthday.slice(3));
+      if (date) events.push({ id: `birthday:${user._id}`, kind: "birthday", date, name, avatarUrl });
+    }
+    const start = parseCalendarDay(user.organizationStartDate);
+    if (user.announceWorkAnniversary !== false && start && start.getUTCFullYear() < year && startDate.test(user.organizationStartDate)) {
+      const date = occurrence(user.organizationStartDate.slice(8));
+      if (date) events.push({ id: `workAnniversary:${user._id}`, kind: "workAnniversary", date, name, avatarUrl });
+    }
+  }
+  return events.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function celebrationDay(now: Date, timeZone: string) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
     timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
@@ -63,11 +107,7 @@ export async function postDailyCelebrations(now = new Date(), timeZone = config.
     workAnniversary: { organizationStartDate: anniversaries, announceWorkAnniversary: { $ne: false } },
   };
   const candidates = await User.find({
-    username: { $nin: ["system", "azure", "azure-bot"] },
-    avatarUrlOverride: null,
-    isAdmin: { $ne: true },
-    deprecated: { $ne: true },
-    hidden: { $ne: true },
+    ...workspaceCelebrationUsers,
     $or: due.map(kind => occasionFilter[kind]),
   }, { username: 1, displayName: 1, birthday: 1, organizationStartDate: 1, announceBirthday: 1, announceWorkAnniversary: 1, lastSeenAt: 1 })
     .sort({ displayName: 1, _id: 1 }).lean();

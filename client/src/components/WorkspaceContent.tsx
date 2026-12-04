@@ -7,6 +7,7 @@ import AppErrorBoundary from "./AppErrorBoundary.js";
 // sanitization, and message interaction code. Load each surface when selected
 // so the navigation shell can become interactive without that graph.
 const ActivityFeed = lazy(() => import("./ActivityFeed.js"));
+const Calendar = lazy(() => import("./Calendar.js"));
 const ChannelBrowser = lazy(() => import("./ChannelBrowser.js"));
 const ChannelView = lazy(() => import("./ChannelView.js"));
 const GroupsPanel = lazy(() => import("./GroupsPanel.js"));
@@ -44,6 +45,8 @@ function ActiveWorkspaceView({ view, groups, search, browse, feeds, conversation
     content = <GroupsPanel {...groups} />;
   } else if (search.query) {
     content = <SearchResults query={search.query} onJump={search.onJump} onClose={search.onClose} />;
+  } else if (view === "calendar") {
+    content = <Calendar key={feeds.user.id} userId={feeds.user.id} users={feeds.users} nonWorkingDays={feeds.workspace?.calendarNonWorkingDays} />;
   } else if (view === "browse") {
     content = (
       <ChannelBrowser

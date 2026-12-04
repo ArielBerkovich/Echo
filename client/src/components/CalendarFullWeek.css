@@ -1,0 +1,180 @@
+.echo-full-week {
+  --fc-monarch-primary: var(--accent);
+  --fc-monarch-primary-foreground: var(--active-fg);
+  --fc-monarch-event: color-mix(in srgb, var(--accent) 27%, var(--surface));
+  --fc-monarch-event-contrast: var(--text);
+  --fc-monarch-background: var(--surface);
+  --fc-monarch-foreground: var(--text);
+  --fc-monarch-faint: var(--calendar-subtle);
+  --fc-monarch-muted: var(--surface-2);
+  --fc-monarch-strong: var(--calendar-selection);
+  --fc-monarch-stronger: var(--active-ring);
+  --fc-monarch-muted-foreground: var(--muted);
+  --fc-monarch-faint-foreground: var(--muted);
+  --fc-monarch-border: var(--border);
+  --fc-monarch-strong-border: var(--border);
+  --fc-monarch-highlight: var(--active-ring);
+  --fc-monarch-outline: var(--accent);
+  --fc-monarch-now: color-mix(in srgb, var(--accent) 65%, var(--muted));
+  font-size: 12px;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+
+/* FullCalendar v7 applies overflow inline on its time grid scrollers. */
+.echo-full-week .fc-e4 {
+  overflow-y: hidden !important;
+}
+
+.echo-full-week .echo-full-week-date {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+}
+
+.echo-full-week .echo-full-week-date[data-weekend] { background: var(--calendar-weekend); }
+.echo-full-week .echo-full-week-date[data-selected] { background: var(--calendar-selection); }
+
+.echo-full-week-event-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 1px 3px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.echo-full-week-event-copy bdi,
+.echo-full-week-event-copy small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.echo-full-week-event-copy bdi { font-weight: 650; }
+.echo-full-week-event-copy small { font-size: 10px; }
+.echo-full-week .echo-full-week-declined bdi { text-decoration: line-through; }
+
+.echo-full-week .echo-full-week-workspace { --echo-week-event: #827bc7; }
+.echo-full-week .echo-full-week-birthday { --echo-week-event: #bc658c; }
+.echo-full-week .echo-full-week-workAnniversary,
+.echo-full-week .echo-full-week-focus { --echo-week-event: #4a9a86; }
+.echo-full-week .echo-full-week-out-of-office { --echo-week-event: #c78259; }
+
+.echo-full-week :is(.echo-full-week-workspace, .echo-full-week-birthday, .echo-full-week-workAnniversary, .echo-full-week-focus, .echo-full-week-out-of-office) {
+  border: 1px solid color-mix(in srgb, var(--echo-week-event) 46%, var(--surface));
+  background-color: color-mix(in srgb, var(--echo-week-event) 25%, var(--surface));
+  color: var(--text);
+}
+
+.echo-full-week .echo-full-week-busy {
+  border: 1px solid var(--fc-event-color);
+  background-color: color-mix(in srgb, var(--fc-event-color) 26%, var(--surface));
+}
+.echo-full-week .echo-full-week-busy .echo-full-week-event-copy { color: var(--text); }
+
+@media (max-width: 650px) {
+  .echo-full-week .echo-full-week-hour-label {
+    padding-block: 0;
+    line-height: 12px;
+    font-size: 9px;
+  }
+  .echo-full-week .echo-full-week-date { flex-direction: column; gap: 0; font-size: 10px; }
+  .echo-full-week-event-copy { font-size: 9px; padding-inline: 1px; }
+  .echo-full-week-event-copy small { display: none; }
+}
+
+.echo-full-week {
+  container-type: size;
+  --fc-monarch-border: var(--calendar-edge);
+}
+
+.echo-full-week .echo-full-week-date strong {
+  display: grid;
+  place-items: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  border-radius: 50%;
+}
+
+.echo-full-week .echo-full-week-date[data-today] strong {
+  background: var(--active-bg);
+  color: var(--active-fg);
+}
+
+.echo-full-week .echo-full-week-hour-label {
+  padding-block: 0;
+  font-size: 10px;
+  line-height: 11px;
+}
+
+@container (max-height: 420px) {
+  .echo-full-week .echo-full-week-hour-secondary { visibility: hidden; }
+  .echo-full-week .echo-full-week-date { min-height: 30px; }
+}
+
+.echo-full-week .echo-full-week-busy {
+  background: repeating-linear-gradient(135deg,
+    color-mix(in srgb, var(--fc-event-color) 17%, var(--surface)) 0 5px,
+    color-mix(in srgb, var(--fc-event-color) 8%, var(--surface)) 5px 10px);
+}
+
+.echo-full-week .echo-full-week-owned {
+  border: 1px solid color-mix(in srgb, var(--fc-event-color, var(--accent)) 46%, var(--surface));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fc-event-color, var(--accent)) 31%, var(--surface));
+  color: var(--text);
+}
+
+.echo-full-week .echo-full-week-timed {
+  container: week-event / size;
+  overflow: hidden;
+}
+
+.echo-full-week .echo-full-week-timed-inner {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.echo-full-week-timed .echo-full-week-event-copy {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 1px 4px;
+  line-height: 12px;
+}
+
+@container week-event (max-height: 27px) or (max-width: 76px) {
+  .echo-full-week-event-copy small { display: none; }
+}
+
+.echo-full-week .echo-full-week-date { flex-wrap: wrap; align-content: center; }
+.echo-full-week-date small { flex-basis: 100%; text-align: center; color: var(--muted); font-size: 9px; }
+
+@media (min-width: 1600px) and (min-height: 800px) {
+  .echo-full-week { font-size: 18px; }
+  .echo-full-week .echo-full-week-date { min-height: 54px; font-size: 17px; }
+  .echo-full-week .echo-full-week-date strong { min-inline-size: 30px; min-block-size: 30px; }
+  .echo-full-week-date small { font-size: 13px; }
+  .echo-full-week .echo-full-week-hour-label { font-size: 15px; line-height: 17px; }
+  .echo-full-week-event-copy { font-size: 17px; line-height: 1.2; padding: 3px 5px; }
+  .echo-full-week-event-copy small { font-size: 14px; }
+  .echo-full-week-timed .echo-full-week-event-copy { line-height: 1.2; }
+}
+
+@media (min-width: 2200px) and (min-height: 1100px) {
+  .echo-full-week { font-size: 20px; }
+  .echo-full-week .echo-full-week-date { font-size: 19px; }
+  .echo-full-week-date small { font-size: 15px; }
+  .echo-full-week .echo-full-week-hour-label { font-size: 17px; line-height: 20px; }
+  .echo-full-week-event-copy { font-size: 19px; }
+  .echo-full-week-event-copy small { font-size: 16px; }
+}

@@ -80,6 +80,12 @@ export function showNotification(title, { body, tag, icon, onClick } = {}) {
     return true;
   }
 
+  // Keep notifications inside Echo when its browser tab is already visible
+  // and focused. Background tabs still use the native browser notification.
+  if (typeof document !== "undefined" && document.visibilityState === "visible" && document.hasFocus()) {
+    return false;
+  }
+
   try {
     const opts = { body, icon: ICON };
     if (tag) {

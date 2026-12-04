@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIcon, BookmarkIcon, CompassIcon, ContactRoundIcon, HomeIcon, MessageSquareTextIcon, SettingsIcon } from "lucide-react";
+import { ActivityIcon, BookmarkIcon, CalendarDaysIcon, CompassIcon, ContactRoundIcon, HomeIcon, MessageSquareTextIcon, SettingsIcon } from "lucide-react";
 import Avatar from "./Avatar.js";
 import Logo from "./Logo.js";
 import { LeaveIcon, MoreIcon } from "./Icons.js";
@@ -18,6 +18,7 @@ const ITEMS = [
   { key: "dms", label: "DMs", shortcutId: "go-dms", Icon: icon(MessageSquareTextIcon) },
   { key: "activity", label: "Activity", shortcutId: "go-activity", Icon: icon(ActivityIcon) },
   { key: "saved", label: "Saved", shortcutId: "go-saved", Icon: icon(BookmarkIcon) },
+  { key: "calendar", Icon: icon(CalendarDaysIcon) },
 ];
 
 function railNameFontSize(name) {
@@ -146,7 +147,7 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
     setDisplayNameDialogOpen(false);
   }
 
-  const labels = { home: t("home"), dms: t("dms"), activity: t("activity"), saved: t("savedMessages") };
+  const labels = { home: t("home"), dms: t("dms"), activity: t("activity"), saved: t("savedMessages"), calendar: t("calendar") };
   return (
     <nav className="rail" aria-label={t("primaryNavigation")} ref={railRef}>
       <div className={`rail-brand${brandReady ? " ready" : ""}`} aria-label={workspace?.name || "Echo"} data-testid="rail-brand">

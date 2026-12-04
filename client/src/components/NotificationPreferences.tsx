@@ -120,3 +120,34 @@ export default function ConversationNotificationButton({ channel, onToast }) {
     </div>}
   </div>;
 }
+
+export function CalendarReminderPreference() {
+  const { t, translateError } = useI18n();
+  const client = useQueryClient();
+  const query = useQuery({ queryKey: queryKeys.notificationSettings, queryFn: api.getNotificationSettings });
+  const [pending, setPending] = useState<boolean | null>(null);
+  const [error, setError] = useState("");
+
+  async function save(calendarReminders: boolean) {
+    setPending(calendarReminders);
+    setError("");
+    try {
+      const next = await api.updateNotificationSettings({ calendarReminders });
+      client.setQueryData(queryKeys.notificationSettings, next);
+    } catch (err) {
+      setError(translateError(err.message));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return <div className="calendar-reminder-preference">
+    <h4>{t("calendarReminders")}</h4>
+    <label>
+      <input type="checkbox" checked={pending ?? !!query.data?.calendarReminders} disabled={!query.data || pending !== null}
+        onChange={event => void save(event.target.checked)} />
+      <span>{t("calendarRemindersHint")}</span>
+    </label>
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
