@@ -223,19 +223,6 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
             <span className="rail-icon"><Icon size={22} strokeWidth={2} aria-hidden="true" /></span>
           </button>
         ))}
-        {hiddenActions.length > 0 ? (
-          <div className="rail-more-wrap" ref={moreRef}>
-            <button type="button" className={`rail-item rail-more-trigger ${moreOpen ? "active" : ""}`} data-testid="sidebar-more" onClick={() => setMoreOpen((open) => !open)} title={t("moreWorkspaceOptions")} aria-label={t("moreWorkspaceOptions")} aria-expanded={moreOpen} aria-haspopup="menu">
-              <span className="rail-icon"><MoreIcon /></span>
-            </button>
-            {moreOpen ? <>
-              <div className="menu-overlay" onMouseDown={() => setMoreOpen(false)} />
-              <div className="rail-more-menu" role="menu" aria-label={t("moreWorkspaceOptions")}>
-                {hiddenActions.map(({ key, label, Icon, onClick }) => <button key={key} type="button" role="menuitem" data-testid={key === "browse" ? "more-browse-channels" : "open-groups"} onClick={() => { setMoreOpen(false); onClick(); }} aria-pressed={key === "browse" ? view === "browse" : undefined}><Icon size={16} aria-hidden="true" /><span><strong>{label}</strong><small>{key === "browse" ? t("findPublicChannels") : t("organizePeople")}</small></span></button>)}
-              </div>
-            </> : null}
-          </div>
-        ) : null}
         <button
           type="button"
           className={`rail-item rail-primary-item rail-item-reminders ${view === "reminders" ? "active" : ""}`}
@@ -250,6 +237,19 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
             {reminderState?.dueCount > 0 && <span className="rail-badge" data-testid="rail-badge-reminders" aria-hidden="true">{reminderState.dueCount > 99 ? "99+" : reminderState.dueCount}</span>}
           </span>
         </button>
+        {hiddenActions.length > 0 ? (
+          <div className="rail-more-wrap" ref={moreRef}>
+            <button type="button" className={`rail-item rail-more-trigger ${moreOpen ? "active" : ""}`} data-testid="sidebar-more" onClick={() => setMoreOpen((open) => !open)} title={t("moreWorkspaceOptions")} aria-label={t("moreWorkspaceOptions")} aria-expanded={moreOpen} aria-haspopup="menu">
+              <span className="rail-icon"><MoreIcon /></span>
+            </button>
+            {moreOpen ? <>
+              <div className="menu-overlay" onMouseDown={() => setMoreOpen(false)} />
+              <div className="rail-more-menu" role="menu" aria-label={t("moreWorkspaceOptions")}>
+                {hiddenActions.map(({ key, label, Icon, onClick }) => <button key={key} type="button" role="menuitem" data-testid={key === "browse" ? "more-browse-channels" : "open-groups"} onClick={() => { setMoreOpen(false); onClick(); }} aria-pressed={key === "browse" ? view === "browse" : undefined}><Icon size={16} aria-hidden="true" /><span><strong>{label}</strong><small>{key === "browse" ? t("findPublicChannels") : t("organizePeople")}</small></span></button>)}
+              </div>
+            </> : null}
+          </div>
+        ) : null}
       </div>
       {overflowActions.length > 0 ? (
         <div
