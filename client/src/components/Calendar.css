@@ -38,11 +38,46 @@
 .echo-calendar p { color: var(--muted); }
 
 .echo-calendar-layout {
+  --calendar-navigation-width: minmax(190px, 204px);
+  --calendar-agenda-width: minmax(200px, 248px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(200px, 248px);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   flex: 1;
   min-height: 0;
+  gap: 12px;
 }
+
+@media (width > 900px) {
+  .echo-calendar-layout[data-agenda-open] {
+    grid-template-columns: minmax(0, 1fr) var(--calendar-agenda-width);
+  }
+}
+
+@media (901px <= width <= 1100px) {
+  .echo-calendar-layout:has(.echo-full-week) { overflow: hidden; }
+  .echo-calendar-layout[data-agenda-open]:has(.echo-full-week) { --calendar-agenda-width: minmax(190px, 234px); }
+}
+
+@media (min-width: 1101px) {
+  .echo-calendar-layout {
+    --calendar-agenda-width: minmax(200px, 234px);
+    grid-template: minmax(0, 1fr) / var(--calendar-navigation-width) minmax(0, 1fr);
+  }
+
+  .echo-calendar-layout[data-agenda-open] {
+    grid-template-columns: var(--calendar-navigation-width) minmax(0, 1fr) var(--calendar-agenda-width);
+  }
+}
+
+@media (max-width: 900px) {
+  .echo-calendar-layout { gap: 8px; }
+  .echo-calendar-layout[data-agenda-open] { grid-template-rows: auto minmax(0, 2fr) minmax(0, 1fr); }
+  .echo-calendar-layout[data-agenda-open]:has(.echo-full-week) {
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, min(22%, 145px));
+  }
+}
+
+.echo-calendar-layout[data-expanded] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 
 .echo-calendar-month,
 .echo-calendar-agenda {
@@ -195,12 +230,6 @@
 
 .echo-calendar-date li .echo-calendar-event { padding: 6px; }
 .echo-calendar-date li div span { display: block; color: var(--muted); font-size: 12px; }
-
-@media (max-width: 900px) {
-  .echo-calendar-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 @media (max-width: 560px) {
   .echo-calendar-title { border: 0; padding-inline-end: 0; }
@@ -1382,11 +1411,6 @@ form.echo-calendar-event-body .echo-calendar-event-panel { block-size: min(238px
 }
 
 .echo-calendar-navigation .echo-calendar-calendar-row { margin-block-end: 0; }
-.echo-calendar-layout {
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 12px;
-}
-
 .echo-calendar-weekdays,
 .echo-calendar-timeline-head { background: var(--calendar-subtle); }
 
@@ -1486,11 +1510,6 @@ form.echo-calendar-event-body .echo-calendar-event-panel { block-size: min(238px
 .echo-calendar-date li > div strong { font-size: 13px; }
 
 @media (min-width: 1101px) {
-  .echo-calendar-layout {
-    grid-template-columns: minmax(190px, 204px) minmax(0, 1fr) minmax(200px, 234px);
-    grid-template-rows: minmax(0, 1fr);
-  }
-
   .echo-calendar-navigation {
     grid-column: auto;
     display: flex;
@@ -1512,23 +1531,7 @@ form.echo-calendar-event-body .echo-calendar-event-panel { block-size: min(238px
   .echo-calendar-navigation .echo-calendar-selected-calendar > label { flex: 1; }
 }
 
-/* Keep the calendar, event list, and picker inside the available height on
-   mid-size desktop windows, where the full-width navigation otherwise creates
-   an implicit extra grid row. */
-@media (min-width: 901px) and (max-width: 1100px) {
-  .echo-calendar-layout:has(.echo-full-week) {
-    grid-template-columns: minmax(0, 1fr) minmax(190px, 234px);
-    grid-template-rows: auto minmax(0, 1fr);
-    overflow: hidden;
-  }
-
-  .echo-calendar-layout:has(.echo-full-week) .echo-calendar-navigation {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 900px) {
-  .echo-calendar-layout { grid-template-rows: auto minmax(0, 2fr) minmax(0, 1fr); gap: 8px; }
   .echo-calendar-weekday { padding-block: 4px; }
 }
 
@@ -1713,26 +1716,6 @@ form.echo-calendar-event-body .echo-calendar-event-panel { block-size: min(238px
 
 #echo-calendar-agenda[hidden] { display: none; }
 
-.echo-calendar-layout:not([data-agenda-open]) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 1101px) {
-  .echo-calendar-layout:not([data-agenda-open]) {
-    grid-template-columns: minmax(190px, 204px) minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 900px) {
-  .echo-calendar-layout:not([data-agenda-open]) {
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .echo-calendar-layout[data-agenda-open]:has(.echo-full-week) {
-    grid-template-rows: auto minmax(0, 1fr) minmax(0, min(22%, 145px));
-  }
-}
-
 .echo-calendar .echo-calendar-timeline-meeting:not(.echo-calendar-timeline-busy) {
   border-inline-start-color: var(--calendar-owner-color, var(--accent));
   background: color-mix(in srgb, var(--calendar-owner-color, var(--accent)) 24%, var(--surface));
@@ -1747,7 +1730,7 @@ form.echo-calendar-event-body .echo-calendar-event-panel { block-size: min(238px
 
 .echo-calendar[data-expanded] { padding: 8px; }
 .echo-calendar[data-expanded] .echo-calendar-header { margin-block-end: 8px; }
-.echo-calendar-layout[data-expanded] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+
 .echo-calendar-navigation[hidden] { display: none; }
 
 /* Keep short day-view appointments readable within their timed footprint. */
@@ -1802,10 +1785,7 @@ form.echo-calendar-event-body .echo-calendar-event-panel { block-size: min(238px
   .echo-calendar-header > .echo-calendar-controls:not(.echo-calendar-view-controls) button { min-width: 56px; min-height: 56px; font-size: 17px; }
   .echo-calendar-header > .echo-calendar-controls:not(.echo-calendar-view-controls) button:first-child { padding-inline: 20px; }
   .echo-calendar-header > .echo-calendar-controls:not(.echo-calendar-view-controls) button:not(:first-child) svg { width: 24px; height: 24px; }
-  .echo-calendar-layout { gap: 16px; }
-  .echo-calendar-layout:not([data-agenda-open]):not([data-expanded]) { grid-template-columns: var(--calendar-sidebar-width) minmax(0, 1fr); }
-  .echo-calendar-layout[data-agenda-open]:not([data-expanded]) { grid-template-columns: var(--calendar-sidebar-width) minmax(0, 1fr) var(--calendar-sidebar-width); }
-  .echo-calendar-layout[data-expanded] { grid-template-columns: minmax(0, 1fr); }
+  .echo-calendar-layout { --calendar-navigation-width: var(--calendar-sidebar-width); --calendar-agenda-width: var(--calendar-sidebar-width); gap: 16px; }
   .echo-calendar-navigation { padding: 16px; }
   .echo-calendar-navigation .echo-calendar-picker-field input { font-size: 18px; min-height: 50px; }
   .echo-calendar-picker-name { font-size: 17px; }
