@@ -21,10 +21,6 @@
     .findings { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
     .findings h3 { margin:0 0 5px; font-size:16px; }
     .findings p { margin:0; font-size:14px; }
-    .screens { display:grid; grid-template-columns:2fr 1fr; align-items:start; gap:14px; }
-    figure { margin:0; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--paper); }
-    figure img { display:block; width:100%; height:auto; }
-    figcaption { padding:10px 13px; color:var(--muted); font-size:13px; }
     .table-wrap { overflow:auto; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
     table { width:100%; border-collapse:collapse; }
     th,td { padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; text-align:left; }
@@ -34,14 +30,14 @@
     tr:last-child td { border-bottom:0; }
     code { padding:2px 5px; border-radius:5px; background:#eef2f8; }
     footer { margin-top:24px; color:var(--muted); font-size:13px; }
-    @media(max-width:700px) { .screens { grid-template-columns:1fr; } td:first-child { min-width:210px; } td:last-child { min-width:260px; } }
+    @media(max-width:700px) { td:first-child { min-width:210px; } td:last-child { min-width:260px; } }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
   </style>
 </head>
 <body>
 <main>
   <h1>Calendar &amp; Reminders QA</h1>
-  <p class="intro">Release readiness check for Echo’s calendar and message-reminder flows. I exercised the browser UI, real API, cross-tab delivery, failure recovery, and small-screen layouts; I also inspected the captured alert screenshots.</p>
+  <p class="intro">Release readiness check for Echo’s calendar and message-reminder flows. I exercised the browser UI, real API, cross-tab delivery, failure recovery, and small-screen layouts.</p>
 
   <section class="summary" aria-label="Test summary">
     <div class="metric"><strong class="pass">42 / 42</strong><span>Reminder E2E · Chromium</span></div>
@@ -69,16 +65,6 @@
       <article><h3>Message and event reminders lacked a shared visual hierarchy</h3><p>Unified their card widths, surfaces, icon tiles, and type labels; shortened long previews safely; moved message navigation into the content area; and aligned the compact action footers. Both queues now share numbered, expandable lists and singular/plural copy.</p></article>
     </div>
   </section>
-
-  <h2>Visual review</h2>
-  <div class="screens">
-    <figure><img src="assets/reminder-alert-desktop.png" alt="Echo reminder alert with a uniform border and no side stripe on desktop"><figcaption>Desktop · the thick accent rail is gone; the card keeps its icon tile, quiet close button, and clear actions.</figcaption></figure>
-    <figure><img src="assets/reminder-alert-mobile.png" alt="Echo reminder alert with a uniform border and stacked actions on a phone viewport"><figcaption>Mobile · the alert stays in the viewport and its actions stack cleanly.</figcaption></figure>
-    <figure><img src="assets/combined-reminders-desktop.png" alt="Echo message reminder and calendar reminder queues stacked at the upper right on desktop"><figcaption>Desktop · simultaneous message and event reminders are stacked with separate queues and actions.</figcaption></figure>
-    <figure><img src="assets/combined-reminders-mobile.png" alt="Echo message reminder and calendar reminder queues stacked on a phone viewport"><figcaption>Mobile · both queues fit without covering each other; each keeps its own dismiss and open actions.</figcaption></figure>
-    <figure><img src="assets/combined-reminders-expanded-desktop.png" alt="Message and event reminder queues expanded beneath matching alert cards on desktop"><figcaption>Desktop · both queue summaries expand into matching lists with numbered counts.</figcaption></figure>
-    <figure><img src="assets/combined-reminders-expanded-mobile.png" alt="Message and event reminder queues expanded beneath matching alert cards on mobile"><figcaption>Mobile · expanded message and event queues remain readable within the viewport.</figcaption></figure>
-  </div>
 
   <h2>Functional test cases</h2>
   <p>Every row below passed in the final run. Reminder cases ran in both Chromium and Firefox. Calendar cases ran in Chromium.</p>
