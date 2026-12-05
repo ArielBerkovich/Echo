@@ -15,9 +15,8 @@ test.use({
 test("shows thread message actions after a real phone tap", async ({ page }) => {
   const fixture = await seedWorkspaceFixture(page);
   await page.goto("/");
-  const browseButton = page.getByTestId("more-browse-channels");
+  const browseButton = page.getByTestId("rail-browse");
   const createButton = page.getByTestId("create-channel");
-  await page.getByTestId("sidebar-more").tap();
   await expect(browseButton).toBeVisible();
   await expect(createButton).toBeVisible();
   await browseButton.tap();

@@ -24,6 +24,7 @@ async function newPerson(page) {
 }
 
 async function openWorkspace(page, token, channelName) {
+  await requestAsToken(page, token, "/users/me/onboarded", { method: "POST" });
   await seedToken(page, token);
   await page.goto(`/channels/${encodeURIComponent(channelName)}`);
   await expect(page.getByTestId("composer-editor")).toBeVisible();

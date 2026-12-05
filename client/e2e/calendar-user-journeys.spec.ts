@@ -630,8 +630,10 @@ test("disabling calendar reminders clears visible alerts and reenabling restores
   await expect(preference).toBeChecked();
   await preference.uncheck();
   await expect(alert).toHaveCount(0);
+  await expect.poll(async () => (await requestAsToken(page, alice.token, "/users/notification-settings")).calendarReminders).toBe(false);
   await preference.check();
   await expect(alert).toContainText("Settings reminder");
+  await expect.poll(async () => (await requestAsToken(page, alice.token, "/users/notification-settings")).calendarReminders).toBe(true);
 });
 
 test("calendar reminders recover after sleep and skip events already started", async ({ page }) => {
