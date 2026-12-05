@@ -21,46 +21,36 @@ for (const layout of [
   { name: "short desktop", width: 1280, height: 400, overflow: true },
   { name: "mobile", width: 375, height: 812, overflow: true },
 ]) {
-  test(`Reminders is the last rail destination on ${layout.name}`, async ({ page }) => {
+  test(`Reminders moves into More when the rail overflows on ${layout.name}`, async ({ page }) => {
     await page.setViewportSize({ width: layout.width, height: layout.height });
     await page.goto("/saved");
     await expect(page.getByTestId("saved-header")).toBeVisible();
 
     const railButtons = page.locator(".rail-top > button, .rail-top > .rail-more-wrap > button");
-    const reminders = page.getByTestId("rail-reminders");
-    await expect(railButtons.last()).toHaveAttribute("data-testid", "rail-reminders");
-    await expect(reminders).toBeInViewport();
+    const reminders = page.getByTestId(layout.overflow ? "more-reminders" : "rail-reminders");
+    await expect(railButtons.last()).toHaveAttribute("data-testid", layout.overflow ? "sidebar-more" : "rail-reminders");
     if (layout.overflow) {
-      await expect(page.getByTestId("sidebar-more")).toBeVisible();
+      await expect(page.getByTestId("sidebar-more")).toBeInViewport();
+      if (layout.name === "mobile") await expect(page.getByTestId("rail-browse")).toBeVisible();
       await page.getByTestId("sidebar-more").click();
-      await expect(page.getByTestId("more-browse-channels")).toBeVisible();
+      await expect(reminders).toBeVisible();
       await expect(page.getByTestId("open-groups")).toBeVisible();
-      await page.keyboard.press("Escape");
     } else {
       await expect(page.getByTestId("rail-browse")).toBeVisible();
       await expect(page.getByTestId("rail-groups")).toBeVisible();
     }
 
-    await expect.poll(() => railButtons.evaluateAll((buttons, horizontal) => {
-      const centers = buttons.map(button => {
-        const box = button.getBoundingClientRect();
-        return horizontal ? box.x + box.width / 2 : box.y + box.height / 2;
-      });
-      return centers.slice(0, -1).every(center => center < centers[centers.length - 1]);
-    }, layout.width <= 760)).toBe(true);
-
-    // DOM order also determines keyboard order; CSS ordering alone is insufficient.
-    await railButtons.nth((await railButtons.count()) - 2).focus();
-    await page.keyboard.press("Tab");
-    await expect(reminders).toBeFocused();
-    await page.keyboard.press("Enter");
+    await reminders.click();
     await expect(page).toHaveURL(/\/reminders$/);
     await expect(page.getByTestId("reminders-header")).toBeVisible();
-    await expect(reminders).toHaveAttribute("aria-current", "page");
+    if (layout.overflow) {
+      await page.getByTestId("sidebar-more").click();
+      await expect(reminders).toHaveAttribute("aria-pressed", "true");
+    } else {
+      await expect(reminders).toHaveAttribute("aria-current", "page");
+    }
     await page.reload();
     await expect(page.getByTestId("reminders-header")).toBeVisible();
-    await expect(railButtons.last()).toHaveAttribute("data-testid", "rail-reminders");
-    await expect(reminders).toHaveAttribute("aria-current", "page");
   });
 }
 
@@ -205,7 +195,8 @@ test("mobile reminder view fits a small viewport", async ({ page }) => {
   await requestAsToken(page, fixture.alice.token, "/reminders", { method: "POST", body: { messageId: fixture.messages.searchHit.id, dueAt: new Date(Date.now() + 60_000).toISOString() } });
   await page.goto("/reminders");
   await expect(page.getByTestId("reminder-item")).toBeVisible();
-  await expect(page.getByTestId("rail-reminders")).toBeVisible();
+  await page.getByTestId("sidebar-more").click();
+  await expect(page.getByTestId("more-reminders")).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Reschedule", exact: true }).click();
   await expect(page.getByTestId("reminder-dialog")).toBeInViewport();

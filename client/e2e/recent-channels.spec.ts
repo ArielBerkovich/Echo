@@ -56,7 +56,8 @@ test("moves only rail actions that do not fit into More", async ({ page }) => {
   }
   expect(visibleDirectActions).toBeLessThan(2);
 
-  await more.click();
+  await more.focus();
+  await page.keyboard.press("Enter");
   const menuItems = page.locator(".rail-more-menu [role=menuitem]");
-  await expect(menuItems).toHaveCount(2 - visibleDirectActions);
+  await expect(menuItems).toHaveCount(3 - visibleDirectActions);
 });

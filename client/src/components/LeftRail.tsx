@@ -46,6 +46,7 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
   const overflowActions = [
     onBrowseChannels ? { key: "browse", label: t("browseChannels"), Icon: CompassIcon, onClick: onBrowseChannels } : null,
     onOpenGroups ? { key: "groups", label: t("groups"), Icon: ContactRoundIcon, onClick: onOpenGroups } : null,
+    { key: "reminders", label: t("reminders"), Icon: AlarmClockIcon, onClick: () => onSelect("reminders") },
   ].filter(Boolean);
   const visibleActions = overflowActions.slice(0, visibleOverflowCount ?? 0);
   const hiddenActions = visibleOverflowCount == null ? [] : overflowActions.slice(visibleOverflowCount);
@@ -57,7 +58,7 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
 
     const updateOverflow = () => {
       if (window.matchMedia("(max-width: 760px)").matches) {
-        setVisibleOverflowCount(0);
+        setVisibleOverflowCount(1);
         return;
       }
       const topRect = railTop.getBoundingClientRect();
@@ -149,7 +150,7 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
     setDisplayNameDialogOpen(false);
   }
 
-  const labels = { home: t("home"), dms: t("dms"), activity: t("activity"), saved: t("savedMessages"), calendar: t("calendar"), reminders: t("reminders") };
+  const labels = { home: t("home"), dms: t("dms"), activity: t("activity"), saved: t("savedMessages"), calendar: t("calendar") };
   return (
     <nav className="rail" aria-label={t("primaryNavigation")} ref={railRef}>
       <div className={`rail-brand${brandReady ? " ready" : ""}`} aria-label={workspace?.name || "Echo"} data-testid="rail-brand">
@@ -163,7 +164,7 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
       <div className="rail-top" ref={railTopRef}>
         {ITEMS.map(({ key, shortcutId, Icon }) => {
           const label = labels[key];
-          const count = key === "reminders" ? (reminderState?.dueCount || 0) : (badges[key] || 0);
+          const count = badges[key] || 0;
           const isLatestReaction = key === "activity" && latestActivity?.kind === "reaction" && latestActivity.unread && latestActivity.emoji;
           const reactionEmoji = isLatestReaction
             ? customEmojis.find((emoji) => `:${emoji.name}:`.toLowerCase() === latestActivity.emoji.toLowerCase())
@@ -220,32 +221,22 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
             aria-current={view === key ? "page" : undefined}
             onClick={onClick}
           >
-            <span className="rail-icon"><Icon size={22} strokeWidth={2} aria-hidden="true" /></span>
+            <span className="rail-icon"><Icon size={22} strokeWidth={2} aria-hidden="true" />
+              {key === "reminders" && reminderState?.dueCount > 0 && <span className="rail-badge" data-testid="rail-badge-reminders" aria-hidden="true">{reminderState.dueCount > 99 ? "99+" : reminderState.dueCount}</span>}
+            </span>
           </button>
         ))}
-        <button
-          type="button"
-          className={`rail-item rail-primary-item rail-item-reminders ${view === "reminders" ? "active" : ""}`}
-          data-testid="rail-reminders"
-          aria-label={labels.reminders}
-          title={labels.reminders}
-          aria-current={view === "reminders" ? "page" : undefined}
-          onClick={() => onSelect("reminders")}
-        >
-          <span className="rail-icon" data-testid="rail-icon">
-            <AlarmClockIcon size={22} strokeWidth={2} />
-            {reminderState?.dueCount > 0 && <span className="rail-badge" data-testid="rail-badge-reminders" aria-hidden="true">{reminderState.dueCount > 99 ? "99+" : reminderState.dueCount}</span>}
-          </span>
-        </button>
         {hiddenActions.length > 0 ? (
           <div className="rail-more-wrap" ref={moreRef}>
             <button type="button" className={`rail-item rail-more-trigger ${moreOpen ? "active" : ""}`} data-testid="sidebar-more" onClick={() => setMoreOpen((open) => !open)} title={t("moreWorkspaceOptions")} aria-label={t("moreWorkspaceOptions")} aria-expanded={moreOpen} aria-haspopup="menu">
-              <span className="rail-icon"><MoreIcon /></span>
+              <span className="rail-icon"><MoreIcon />
+                {reminderState?.dueCount > 0 && hiddenActions.some(action => action.key === "reminders") && <span className="rail-badge" data-testid="rail-badge-reminders" aria-hidden="true">{reminderState.dueCount > 99 ? "99+" : reminderState.dueCount}</span>}
+              </span>
             </button>
             {moreOpen ? <>
               <div className="menu-overlay" onMouseDown={() => setMoreOpen(false)} />
               <div className="rail-more-menu" role="menu" aria-label={t("moreWorkspaceOptions")}>
-                {hiddenActions.map(({ key, label, Icon, onClick }) => <button key={key} type="button" role="menuitem" data-testid={key === "browse" ? "more-browse-channels" : "open-groups"} onClick={() => { setMoreOpen(false); onClick(); }} aria-pressed={key === "browse" ? view === "browse" : undefined}><Icon size={16} aria-hidden="true" /><span><strong>{label}</strong><small>{key === "browse" ? t("findPublicChannels") : t("organizePeople")}</small></span></button>)}
+                {hiddenActions.map(({ key, label, Icon, onClick }) => <button key={key} type="button" role="menuitem" data-testid={key === "browse" ? "more-browse-channels" : key === "groups" ? "open-groups" : "more-reminders"} onClick={() => { setMoreOpen(false); onClick(); }} aria-pressed={view === key}><Icon size={16} aria-hidden="true" /><span><strong>{label}{key === "reminders" && reminderState?.dueCount > 0 ? ` (${reminderState.dueCount})` : ""}</strong>{key !== "reminders" && <small>{key === "browse" ? t("findPublicChannels") : t("organizePeople")}</small>}</span></button>)}
               </div>
             </> : null}
           </div>
