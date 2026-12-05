@@ -162,7 +162,7 @@ async function readMeetingInput(input, organizerId: string, previous = null, ses
 }
 
 async function writeNotice(meeting, recipients, kind, session) {
-  const ids = [...new Set(recipients.map(String))];
+  const ids = [...new Set(recipients)];
   if (!ids.length) return;
   await CalendarNotice.create([{
     recipients: ids, title: meeting.title, startsAt: meeting.startsAt, endsAt: meeting.endsAt, allDayStart: meeting.allDayStart,
@@ -338,15 +338,24 @@ calendarRouter.post("/meetings", async (req, res) => {
   res.status(201).json({ meeting: serialize(meeting) });
 });
 
+async function editMeeting(res, match, revision, edit) {
+  const result = await mongoose.connection.transaction(async session => {
+    const meeting = await CalendarMeeting.findOne(match).session(session).lean();
+    if (!meeting) return { status: 404, error: "Meeting not found" };
+    if (meeting.revision !== revision) return { status: 409, error: "This meeting changed. Reopen it and try again." };
+    return edit(meeting, session);
+  });
+  if (result.error) return res.status(result.status).json({ error: result.error });
+  notify(result.meeting, result.previousGuests, result.workspace ? "workspace" : "private");
+  return res.json({ meeting: serialize(result.meeting) });
+}
+
 calendarRouter.patch("/meetings/:id", async (req, res) => {
   const input = updateInput.safeParse(req.body);
   if (!input.success) return res.status(400).json({ error: "Invalid meeting details or guest list" });
   if (!userId.safeParse(req.params.id).success) return res.sendStatus(404);
   const match = { _id: req.params.id, organizer: req.user._id };
-  const result = await mongoose.connection.transaction(async session => {
-    const previous = await CalendarMeeting.findOne(match).session(session).lean();
-    if (!previous) return { status: 404, error: "Meeting not found" };
-    if (previous.revision !== input.data.revision) return { status: 409, error: "This meeting changed. Reopen it and try again." };
+  return editMeeting(res, match, input.data.revision, async (previous, session) => {
     const fields = await readMeetingInput(input, String(req.user._id), previous, session);
     if (!fields) return { status: 400, error: "Invalid meeting details or guest list" };
     const updateSeries = previous.seriesId && input.data.scope !== "occurrence";
@@ -354,14 +363,14 @@ calendarRouter.patch("/meetings/:id", async (req, res) => {
       organizer: req.user._id, ...seriesScopeFilter(previous, input.data.scope),
       $or: [{ seriesException: { $ne: true } }, { _id: previous._id }],
     }).session(session).lean() : [previous];
-    const changes = members.map(member => ({
-      member,
-      fields: member._id.equals(previous._id) ? fields : seriesFields(member, previous, fields),
-    }));
-    await CalendarMeeting.bulkWrite(changes.map(({ member, fields }) => ({
+    const exception = previous.seriesId && !updateSeries ? { seriesException: true } : {};
+    await CalendarMeeting.bulkWrite(members.map(member => ({
       updateOne: {
         filter: { _id: member._id },
-        update: { $set: { ...fields, ...(previous.seriesId && !updateSeries ? { seriesException: true } : {}) }, $inc: { revision: 1 } },
+        update: {
+          $set: { ...(member._id.equals(previous._id) ? fields : seriesFields(member, previous, fields)), ...exception },
+          $inc: { revision: 1 },
+        },
       },
     })), { session });
     const meeting = await CalendarMeeting.findOne(match).session(session).lean();
@@ -371,9 +380,6 @@ calendarRouter.patch("/meetings/:id", async (req, res) => {
     await writeFormerGuestNotices(members, previous, "removed", retained, session);
     return { meeting, previousGuests, workspace: members.some(event => event.visibility === "workspace") };
   });
-  if (result.error) return res.status(result.status).json({ error: result.error });
-  notify(result.meeting, result.previousGuests, result.workspace ? "workspace" : "private");
-  res.json({ meeting: serialize(result.meeting) });
 });
 
 calendarRouter.patch("/meetings/:id/time", async (req, res) => {
@@ -381,10 +387,7 @@ calendarRouter.patch("/meetings/:id/time", async (req, res) => {
   if (!input.success) return res.status(400).json({ error: "Invalid meeting time" });
   if (!userId.safeParse(req.params.id).success) return res.sendStatus(404);
   const filter = { _id: req.params.id, organizer: req.user._id, allDayStart: null };
-  const result = await mongoose.connection.transaction(async session => {
-    const current = await CalendarMeeting.findOne(filter).session(session).lean();
-    if (!current) return { status: 404, error: "Meeting not found" };
-    if (current.revision !== input.data.revision) return { status: 409, error: "This meeting changed. Reopen it and try again." };
+  return editMeeting(res, filter, input.data.revision, async (current, session) => {
     const { startsAt, endsAt, restoreException } = input.data;
     const meeting = await CalendarMeeting.findOneAndUpdate(filter, {
       $set: { startsAt, endsAt, ...(current.seriesId ? { seriesException: restoreException ?? true } : {}) },
@@ -393,9 +396,6 @@ calendarRouter.patch("/meetings/:id/time", async (req, res) => {
     await writeNotice(meeting, guestIds(meeting), "updated", session);
     return { meeting };
   });
-  if (result.error) return res.status(result.status).json({ error: result.error });
-  notify(result.meeting);
-  res.json({ meeting: serialize(result.meeting) });
 });
 
 calendarRouter.delete("/meetings/:id", async (req, res) => {
@@ -405,7 +405,8 @@ calendarRouter.delete("/meetings/:id", async (req, res) => {
     const meeting = await CalendarMeeting.findOne({ _id: req.params.id, organizer: req.user._id }).session(session).lean();
     if (!meeting) return null;
     const filter = { organizer: req.user._id, ...seriesScopeFilter(meeting, targetScope.data) };
-    const members = await CalendarMeeting.find(filter).session(session).lean();
+    const members = meeting.seriesId && targetScope.data !== "occurrence"
+      ? await CalendarMeeting.find(filter).session(session).lean() : [meeting];
     await CalendarMeeting.deleteMany(filter).session(session);
     await writeFormerGuestNotices(members, meeting, "canceled", [], session);
     return { meeting, previousGuests: members.flatMap(event => event.guests), workspace: members.some(event => event.visibility === "workspace") };
