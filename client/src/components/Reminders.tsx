@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, Check, X } from "lucide-react";
+import { AlarmClock, ArrowUpRight, Check, ChevronDown, X } from "lucide-react";
 import { api } from "../api.js";
 import { getSocket } from "../socket.js";
 import { useI18n } from "../lib/i18n.js";
@@ -28,6 +28,7 @@ export function RemindersProvider({ user, onJump, children }) {
   });
   const [dialog, setDialog] = useState(null);
   const [alerts, setAlerts] = useState([]);
+  const [showReminderQueue, setShowReminderQueue] = useState(false);
   const [notice, setNotice] = useState(null);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -124,7 +125,7 @@ export function RemindersProvider({ user, onJump, children }) {
         setAlerts(previous => [...previous.filter(alert => alert.id !== current.id), current]
           .sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.id.localeCompare(b.id)));
         if (document.visibilityState !== "visible" || !document.hasFocus()) {
-          showNotification(t("reminderDue"), {
+          showNotification(t("messageReminderTitle"), {
             body: current.message ? reminderPreview(current.message.body) || t("reminderAttachment") : t("reminderUnavailable"),
             tag: `reminder-${item.id}`,
             onClick: () => current.message && onJumpRef.current(current.message),
@@ -144,6 +145,27 @@ export function RemindersProvider({ user, onJump, children }) {
     const timer = setTimeout(() => setNotice(null), 10_000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  // Calendar and message reminders are separate queues. Keep both visible when
+  // they arrive together by reserving the measured message-alert height above
+  // the calendar reminder stack.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const syncOffset = () => {
+      const messageAlert = document.querySelector(".reminder-alert-stack");
+      root.style.setProperty("--echo-message-reminder-offset", messageAlert
+        ? `${messageAlert.getBoundingClientRect().height + 12}px`
+        : "0px");
+    };
+    syncOffset();
+    const messageAlert = document.querySelector(".reminder-alert-stack");
+    const observer = messageAlert ? new ResizeObserver(syncOffset) : null;
+    if (messageAlert) observer?.observe(messageAlert);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--echo-message-reminder-offset");
+    };
+  }, [alerts.length, alerts[0]?.id, showReminderQueue]);
 
   async function remove(item) {
     setBusy(true); setActionError("");
@@ -181,19 +203,55 @@ export function RemindersProvider({ user, onJump, children }) {
   return <RemindersContext.Provider value={context}><ReminderActionsContext.Provider value={reminderActions}>
     {children}
     {dialog && <ReminderDialog key={dialog.item?.id || dialog.message.id} snoozing={!!dialog.item} now={currentTime} clockReady={!!data?.now} loadError={loadError} onRetry={refetch} onSave={save} onClose={() => setDialog(null)} />}
-    {alert && <aside className="reminder-alert" aria-label={t("reminderDue")} data-testid="reminder-alert">
-      <span className="reminder-alert-icon"><AlarmClock size={24} aria-hidden="true" /></span>
-      <div className="reminder-alert-content">
-        <span className="reminder-alert-kicker">{t("reminderDue")}</span>
-        <p role="status">{alert.message ? <><span className="reminder-alert-context">{`${alert.message.channelType === "dm" ? "" : "#"}${alert.message.channelName}`}</span><span className="reminder-alert-preview" dir="auto">{reminderPreview(alert.message.body) || t("reminderAttachment")}</span></> : t("reminderUnavailable")}</p>
+    {alert && <aside className="reminder-alert-stack" aria-label={t("messageReminderTitle")} data-testid="reminder-alert">
+      <div className="reminder-alert">
+        <span className="reminder-alert-icon"><AlarmClock size={24} aria-hidden="true" /></span>
+        <div className="reminder-alert-content">
+          <span className="reminder-alert-kicker">{t("messageReminderTitle")}</span>
+          <p role="status">{alert.message ? <><span className="reminder-alert-context">{`${alert.message.channelType === "dm" ? "" : "#"}${alert.message.channelName}`}</span><span className="reminder-alert-preview" dir="auto">{reminderPreview(alert.message.body) || t("reminderAttachment")}</span></> : t("reminderUnavailable")}</p>
+          {alert.message && <button type="button" className="reminder-alert-open" onClick={() => { onJump(alert.message); setAlerts(previous => previous.slice(1)); }}>
+            {t("openReminderMessage")}<ArrowUpRight size={14} aria-hidden="true" />
+          </button>}
+        </div>
+        <button className="icon-button reminder-alert-dismiss" type="button" aria-label={t("dismissReminderAlert")} onClick={() => setAlerts(previous => previous.slice(1))}><X size={16} strokeWidth={2} aria-hidden="true" /></button>
+        <div className="reminder-actions">
+          <button type="button" className="btn-secondary" disabled={busy} onClick={() => context.snooze(alert)}>{t("snoozeReminder")}</button>
+          <button type="button" className="btn-primary" disabled={busy} onClick={() => remove(alert)}>{t("completeReminder")}</button>
+        </div>
       </div>
-      <button className="icon-button reminder-alert-dismiss" type="button" aria-label={t("dismissReminderAlert")} title={t("dismissReminderAlert")} onClick={() => setAlerts(previous => previous.slice(1))}><X size={16} strokeWidth={2} aria-hidden="true" /></button>
-      <div className="reminder-actions">
-        {alert.message && <button type="button" className="btn-secondary calendar-reminder-alert-open" onClick={() => { onJump(alert.message); setAlerts(previous => previous.slice(1)); }}>{t("openReminderMessage")}</button>}
-        <button type="button" className="btn-secondary" disabled={busy} onClick={() => context.snooze(alert)}>{t("snoozeReminder")}</button>
-        <button type="button" className="btn-primary" disabled={busy} onClick={() => remove(alert)}>{t("completeReminder")}</button>
-      </div>
-      {alerts.length > 1 && <small>{t("moreRemindersDue").replace("{count}", String(alerts.length - 1))}</small>}
+      {alerts.length > 1 && <div className="calendar-reminder-others reminder-alert-queue">
+        <button type="button" className="calendar-reminder-others-toggle" aria-expanded={showReminderQueue} aria-controls="message-reminder-queue"
+          aria-label={showReminderQueue ? t("calendarReminderHideOthers") : t(alerts.length === 2 ? "oneMoreReminderDue" : "moreRemindersDue").replace("{count}", String(alerts.length - 1))}
+          onClick={() => setShowReminderQueue(open => !open)}>
+          <span className="reminder-queue-label"><span className="reminder-queue-count">{alerts.length - 1}</span>{" "}{t(alerts.length === 2 ? "reminderQueueOneMore" : "reminderQueueMore")}</span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        <div id="message-reminder-queue" className="calendar-reminder-queue" hidden={!showReminderQueue}>
+          {alerts.slice(1).map((queued, index) => {
+            const preview = queued.message
+              ? reminderPreview(queued.message.body) || t("reminderAttachment")
+              : t("reminderUnavailable");
+            const channel = queued.message
+              ? `${queued.message.channelType === "dm" ? "" : "#"}${queued.message.channelName}`
+              : t("reminderUnavailableHint");
+            return <div className="calendar-reminder-queue-row" key={`${queued.id}:${queued.dueAt}`}>
+              <button type="button" className="calendar-reminder-queue-open" onClick={() => {
+                if (queued.message) {
+                  onJump(queued.message);
+                  setAlerts(current => current.filter(item => item.id !== queued.id));
+                } else {
+                  setAlerts(current => [queued, ...current.filter(item => item.id !== queued.id)]);
+                }
+              }}>
+                <strong dir="auto">{preview}</strong>
+                <span dir="auto">{channel} · {t(queued.message ? "openReminderMessage" : "showReminder")}</span>
+              </button>
+              <button type="button" className="calendar-reminder-queue-close" aria-label={`${t("dismissReminderAlert")}: ${preview}`}
+                onClick={() => setAlerts(current => current.filter(item => item.id !== queued.id))}><X size={15} aria-hidden="true" /></button>
+            </div>;
+          })}
+        </div>
+      </div>}
     </aside>}
     {notice && <div className="reminder-confirmation" role="status">{t("reminderSetFor").replace("{time}", formatDateTime(notice.reminder.dueAt))}<button type="button" className="btn-secondary" disabled={busy} onClick={undo}>{t("undo")}</button><button type="button" className="icon-button" aria-label={t("close")} onClick={() => setNotice(null)}><X size={16} /></button></div>}
     {actionError && <div className="reminder-confirmation" role="alert">{actionError}<button type="button" className="icon-button" aria-label={t("close")} onClick={() => setActionError("")}><X size={16} /></button></div>}

@@ -3,8 +3,9 @@ import { io } from "socket.io-client";
 import { apiRequestUrl, seedWorkspaceFixture, requestAsToken, uploadAsToken } from "./helpers.js";
 let fixture: Awaited<ReturnType<typeof seedWorkspaceFixture>>;
 let createdMessages: string[];
-async function socketAction(event: string, payload: object) {
-  const socket = io(new URL("/", apiRequestUrl("/")).origin, { auth: { token: fixture.alice.token }, transports: ["websocket"], reconnection: false });
+let messageOwners: Map<string, string>;
+async function socketAction(event: string, payload: object, token = fixture.alice.token) {
+  const socket = io(new URL("/", apiRequestUrl("/")).origin, { auth: { token }, transports: ["websocket"], reconnection: false });
   try {
     await new Promise<void>((resolve, reject) => { socket.once("connect", () => resolve()); socket.once("connect_error", reject); });
     const result = await socket.timeout(5000).emitWithAck(event, payload);
@@ -13,7 +14,7 @@ async function socketAction(event: string, payload: object) {
 }
 async function message(page: Page, body: string, channelId = fixture.generalChannel.id) {
   const { message } = await requestAsToken(page, fixture.alice.token, `/channels/${channelId}/messages`, { method: "POST", body: { body } });
-  createdMessages.push(message.id); return message;
+  createdMessages.push(message.id); messageOwners.set(message.id, fixture.alice.token); return message;
 }
 async function remind(page: Page, messageId: string, delay = 1200, token = fixture.alice.token) {
   return (await requestAsToken(page, token, "/reminders", { method: "POST", body: { messageId, dueAt: new Date(Date.now() + delay).toISOString() } })).reminder;
@@ -37,12 +38,12 @@ async function clean(page: Page) {
     for (const item of (await requestAsToken(page, token, "/reminders")).items) await requestAsToken(page, token, `/reminders/${item.id}`, { method: "DELETE" });
   }
 }
-test.beforeEach(async ({ page }) => { createdMessages = []; fixture = await seedWorkspaceFixture(page); await clean(page); });
+test.beforeEach(async ({ page }) => { createdMessages = []; messageOwners = new Map(); fixture = await seedWorkspaceFixture(page); await clean(page); });
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
   if (!fixture) return;
   await clean(page);
-  for (const id of createdMessages) await socketAction("message:delete", { messageId: id });
+  for (const id of createdMessages) await socketAction("message:delete", { messageId: id }, messageOwners.get(id));
 });
 for (const viewport of [{ width: 1280, height: 850 }, { width: 375, height: 667 }]) {
   test(`maximum-length Unicode messages have compact, clearly truncated previews at ${viewport.width}px`, async ({ page }) => {
@@ -51,8 +52,9 @@ for (const viewport of [{ width: 1280, height: 850 }, { width: 375, height: 667 
     const source = await message(page, prefix + "x".repeat(4000 - prefix.length));
     await due(page, await remind(page, source.id));
     const alert = page.getByTestId("reminder-alert");
-    expect(await alert.evaluate(node => getComputedStyle(node).borderInlineStartWidth)).toBe("1px");
-    await alert.screenshot({ path: `../docs/qa/assets/reminder-alert-${viewport.width === 1280 ? "desktop" : "mobile"}.png` });
+    const card = alert.locator(".reminder-alert");
+    expect(await card.evaluate(node => getComputedStyle(node).borderInlineStartWidth)).toBe("1px");
+    await card.screenshot({ path: `../docs/qa/assets/reminder-alert-${viewport.width === 1280 ? "desktop" : "mobile"}.png` });
     await expect(alert.locator('p[role="status"]')).toContainText("…");
     expect((await alert.locator('p[role="status"]').innerText()).isWellFormed()).toBe(true);
     await expect(alert.getByRole("button", { name: "Done", exact: true })).toBeInViewport();
@@ -101,6 +103,106 @@ test("losing private-channel access removes source content from a visible remind
     await expect(bob.getByTestId("reminder-alert").getByRole("button", { name: "Open message", exact: true })).toHaveCount(0);
   } finally { await bobContext.close(); }
 });
+
+test("an expanded queue keeps the selected reminder stable while opening and dismissing others", async ({ page }) => {
+  const sources = await Promise.all([
+    message(page, "Queue target: open this thread reply"),
+    message(page, "Queue other: dismiss this one"),
+    message(page, "Queue active: snooze this reminder"),
+  ]);
+  const reminders = await Promise.all(sources.map((source, index) => remind(page, source.id, index === 0 ? 3500 : 1200)));
+  await due(page, reminders[0]);
+  const alert = page.getByTestId("reminder-alert");
+  await expect(alert).toContainText("2 more reminders due");
+  await alert.getByRole("button", { name: /more reminders due/i }).click();
+  const queue = page.locator("#message-reminder-queue");
+  await expect(queue).toBeVisible();
+  const targetRow = queue.locator(".calendar-reminder-queue-row").filter({ hasText: "Queue target: open this thread reply" });
+  await targetRow.locator(".calendar-reminder-queue-open").click();
+  await expect(page.getByTestId(`message-${sources[0].id}`)).toBeInViewport();
+  expect((await requestAsToken(page, fixture.alice.token, "/reminders")).items).toHaveLength(3);
+  await page.getByTestId("rail-reminders").click();
+  await expect(page.getByTestId("reminders-header")).toBeVisible();
+
+  // The selected item advances to the next alert. Dismiss the queued item and
+  // verify Snooze acts on the currently displayed alert only.
+  const updatedAlert = page.getByTestId("reminder-alert");
+  await page.locator("#message-reminder-queue .calendar-reminder-queue-row").first().locator(".calendar-reminder-queue-close").click();
+  expect((await requestAsToken(page, fixture.alice.token, "/reminders")).items).toHaveLength(3);
+  await expect(updatedAlert).not.toContainText("more reminder due");
+  await updatedAlert.getByRole("button", { name: "Snooze", exact: true }).click();
+  await page.getByRole("button", { name: "In 30 minutes", exact: true }).click();
+  await expect.poll(async () => (await requestAsToken(page, fixture.alice.token, "/reminders")).items.filter(item => new Date(item.dueAt).getTime() > Date.now()).length).toBe(1);
+  expect((await requestAsToken(page, fixture.alice.token, "/reminders")).items).toHaveLength(3);
+});
+
+for (const action of ["snooze", "complete"] as const) {
+  test(`a committed ${action} survives a lost response, refresh, and retry`, async ({ page }) => {
+    const reminder = await remind(page, fixture.messages.searchHit.id, 1200);
+    await due(page, reminder);
+    let dropped = false;
+    const method = action === "snooze" ? "PATCH" : "DELETE";
+    await page.route(`**/api/reminders/${reminder.id}`, async route => {
+      if (route.request().method() !== method || dropped) return route.continue();
+      dropped = true;
+      await route.fetch(); // The server commits the action; only the reply is lost.
+      await route.abort("connectionreset");
+    });
+    if (action === "complete") {
+      await page.getByTestId("reminder-alert").getByRole("button", { name: "Done", exact: true }).click();
+    } else {
+      await page.getByTestId("reminder-alert").getByRole("button", { name: "Snooze", exact: true }).click();
+      await page.getByRole("button", { name: "In 30 minutes", exact: true }).click();
+    }
+    await expect.poll(() => dropped).toBe(true);
+    await page.reload();
+    if (action === "complete") {
+      await expect(page.getByText("No reminders yet", { exact: true })).toBeVisible();
+      await expect(page.getByTestId("reminder-alert")).toHaveCount(0);
+      await expect.poll(async () => (await requestAsToken(page, fixture.alice.token, "/reminders")).items.length).toBe(0);
+    } else {
+      await expect(page.getByRole("heading", { name: "Upcoming (1)", exact: true })).toBeVisible();
+      const active = (await requestAsToken(page, fixture.alice.token, "/reminders")).items;
+      expect(active).toHaveLength(1);
+      expect(new Date(active[0].dueAt).getTime()).toBeGreaterThan(Date.now() + 29 * 60_000);
+      await page.getByTestId("reminder-item").getByRole("button", { name: "Reschedule", exact: true }).click();
+      await page.getByRole("button", { name: "Tomorrow at 9:00", exact: true }).click();
+      await expect.poll(async () => (await requestAsToken(page, fixture.alice.token, "/reminders")).items.length).toBe(1);
+    }
+  });
+}
+
+test("a completed reminder in one tab cannot be restored by a stale snooze action in another", async ({ page, context }) => {
+  const reminder = await remind(page, fixture.messages.searchHit.id, 3600_000);
+  const secondContext = await context.browser().newContext({ baseURL: process.env.ECHO_E2E_BASE_URL || "http://127.0.0.1:5173" });
+  const second = await secondContext.newPage();
+  try {
+    await second.addInitScript(token => localStorage.setItem("echo.token", token), fixture.alice.token);
+    await page.goto("/reminders");
+    await second.goto("/reminders");
+    await second.getByTestId("reminder-item").getByRole("button", { name: "Reschedule", exact: true }).click();
+    await page.getByTestId("reminder-item").getByRole("button", { name: "Cancel reminder", exact: true }).click();
+    await expect(page.getByText("No reminders yet", { exact: true })).toBeVisible();
+
+    // Hold the second tab's snooze request until after completion has committed.
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let requestStarted!: () => void;
+    const started = new Promise<void>(resolve => { requestStarted = resolve; });
+    await second.route(`**/api/reminders/${reminder.id}`, async route => {
+      if (route.request().method() !== "PATCH") return route.continue();
+      requestStarted(); await gate; await route.continue();
+    });
+    await second.getByRole("button", { name: "Tomorrow at 9:00", exact: true }).click();
+    await started;
+    release();
+    await expect.poll(async () => (await requestAsToken(page, fixture.alice.token, "/reminders")).items.length).toBe(0);
+    await second.reload();
+    await expect(second.getByText("No reminders yet", { exact: true })).toBeVisible();
+    await expect(second.getByTestId("reminder-alert")).toHaveCount(0);
+  } finally { await secondContext.close(); }
+});
+
 for (const action of ["snooze", "complete"]) {
   test(`a delayed alert claim cannot resurrect a reminder after ${action}`, async ({ page }) => {
     const reminder = await remind(page, fixture.messages.searchHit.id);

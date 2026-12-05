@@ -46,7 +46,7 @@
   <section class="summary" aria-label="Test summary">
     <div class="metric"><strong class="pass">42 / 42</strong><span>Reminder E2E · Chromium</span></div>
     <div class="metric"><strong class="pass">42 / 42</strong><span>Reminder E2E · Firefox</span></div>
-    <div class="metric"><strong class="pass">16 / 16</strong><span>Calendar E2E · Chromium</span></div>
+    <div class="metric"><strong class="pass">32 / 32</strong><span>Calendar E2E · Chromium</span></div>
     <div class="metric"><strong class="pass">358 / 358</strong><span>Client + server unit tests</span></div>
     <div class="metric"><strong class="pass">Pass</strong><span>Client + server type/syntax checks</span></div>
   </section>
@@ -63,6 +63,10 @@
       <article><h3>Fallback content was inconsistent</h3><p>Aligned attachment/unavailable copy and labels with the dialog and accessible button names. Added English and Hebrew reminder strings.</p></article>
       <article><h3>Firefox test teardown raced a timezone request</h3><p>Unregistered the nested page’s route handlers before closing its context. The fall-back DST case then passed in isolation and in the clean suite.</p></article>
       <article><h3>Focused desktop could show duplicate calendar notifications</h3><p>Moved the visible-and-focused guard ahead of the Electron bridge selection. Explicit “always display” notifications and the Settings test-notification action still work.</p></article>
+      <article><h3>Two open tabs could send the same native event alert</h3><p>Added a per-user, per-event cross-tab claim in local storage before native delivery. In-app alerts still appear in each tab, while only one native alert is sent.</p></article>
+      <article><h3>Re-enabling calendar reminders could leave alerts missing</h3><p>Cleared the visible reminder claim when the preference is disabled. Re-enabling then restores eligible events immediately.</p></article>
+      <article><h3>Availability regression coverage used the wrong route and left a gap</h3><p>Corrected the test to call <code>/calendar/availability</code>, accept a guest event, cover the whole window with adjacent meetings, then exclude the edited event and verify the guest conflict remains.</p></article>
+      <article><h3>Message and event reminders lacked a shared visual hierarchy</h3><p>Unified their card widths, surfaces, icon tiles, and type labels; shortened long previews safely; moved message navigation into the content area; and aligned the compact action footers. Both queues now share numbered, expandable lists and singular/plural copy.</p></article>
     </div>
   </section>
 
@@ -70,6 +74,10 @@
   <div class="screens">
     <figure><img src="assets/reminder-alert-desktop.png" alt="Echo reminder alert with a uniform border and no side stripe on desktop"><figcaption>Desktop · the thick accent rail is gone; the card keeps its icon tile, quiet close button, and clear actions.</figcaption></figure>
     <figure><img src="assets/reminder-alert-mobile.png" alt="Echo reminder alert with a uniform border and stacked actions on a phone viewport"><figcaption>Mobile · the alert stays in the viewport and its actions stack cleanly.</figcaption></figure>
+    <figure><img src="assets/combined-reminders-desktop.png" alt="Echo message reminder and calendar reminder queues stacked at the upper right on desktop"><figcaption>Desktop · simultaneous message and event reminders are stacked with separate queues and actions.</figcaption></figure>
+    <figure><img src="assets/combined-reminders-mobile.png" alt="Echo message reminder and calendar reminder queues stacked on a phone viewport"><figcaption>Mobile · both queues fit without covering each other; each keeps its own dismiss and open actions.</figcaption></figure>
+    <figure><img src="assets/combined-reminders-expanded-desktop.png" alt="Message and event reminder queues expanded beneath matching alert cards on desktop"><figcaption>Desktop · both queue summaries expand into matching lists with numbered counts.</figcaption></figure>
+    <figure><img src="assets/combined-reminders-expanded-mobile.png" alt="Message and event reminder queues expanded beneath matching alert cards on mobile"><figcaption>Mobile · expanded message and event queues remain readable within the viewport.</figcaption></figure>
   </div>
 
   <h2>Functional test cases</h2>
@@ -136,11 +144,28 @@
       <tr><td>Accept two overlapping invitations</td><td class="pass">PASS</td><td>Both RSVPs remain accepted; the week view shows both events side by side so a double booking is visible.</td></tr>
       <tr><td>Maximum-size and multi-day events</td><td class="pass">PASS</td><td>160-character title, 4,000-character notes, 120-character room, 52-occurrence series, and a 25-hour event work on mobile; values beyond limits are rejected.</td></tr>
       <tr><td>Mobile reminder queue dismissal and navigation</td><td class="pass">PASS</td><td>A 160-character event title fits at 375px; dismissing the current alert promotes the next, queued alerts can be dismissed, and View opens the selected event.</td></tr>
+      <tr><td>Event starts while its reminder is visible</td><td class="pass">PASS</td><td>Countdown advances to one minute, and the in-app alert clears when the event starts and the next refresh runs.</td></tr>
+      <tr><td>Moved event leaves and re-enters the reminder window</td><td class="pass">PASS</td><td>The stale alert clears when moved beyond ten minutes; the updated time and room appear in a fresh alert once it returns to the window.</td></tr>
+      <tr><td>Reminder API after reschedule and event start</td><td class="pass">PASS</td><td>Moving later removes the event from the reminder feed, moving it into ten minutes adds its new start, and a past start is excluded.</td></tr>
+      <tr><td>Three simultaneous event reminders</td><td class="pass">PASS</td><td>Three events starting together display one prominent alert and a two-event queue with independent dismiss and open behavior.</td></tr>
+      <tr><td>Event and Echo message reminders together · desktop and mobile</td><td class="pass">PASS</td><td>Both alert types have equal widths at 1280px and 375px, use compact action footers, and expand matching numbered queues without overlap.</td></tr>
+      <tr><td>Single-item queue labels</td><td class="pass">PASS</td><td>One queued reminder uses singular copy, while larger queues retain plural wording in visible and accessible labels.</td></tr>
+      <tr><td>Same-time event title and room edits</td><td class="pass">PASS</td><td>Refetch replaces the alert’s details without requiring a time change.</td></tr>
+      <tr><td>Disable and re-enable calendar reminders</td><td class="pass">PASS</td><td>The preference immediately clears the alert; turning it back on restores eligible events.</td></tr>
+      <tr><td>Device sleeps through reminder window</td><td class="pass">PASS</td><td>Countdown resumes at the correct remaining time, and the stale alert disappears after the event begins.</td></tr>
+      <tr><td>Workspace visibility and all-day exclusion</td><td class="pass">PASS</td><td>Workspace viewers and all-day entries do not receive timed start reminders.</td></tr>
+      <tr><td>Removed invite and declined RSVP</td><td class="pass">PASS</td><td>Neither event remains eligible for reminders; invite removal is also reflected in the inbox.</td></tr>
+      <tr><td>Weekly recurrence across daylight saving</td><td class="pass">PASS</td><td>Local 09:00 wall time survives the spring clock change; canceling one occurrence preserves later occurrences.</td></tr>
+      <tr><td>Availability with no free slot and edit exclusion</td><td class="pass">PASS</td><td>Adjacent busy events cover the full window; excluding the edited event exposes only the remaining guest conflict.</td></tr>
+      <tr><td>Reminder feed fails then recovers</td><td class="pass">PASS</td><td>Transient 503 is retried and the eligible alert appears after the feed recovers.</td></tr>
+      <tr><td>Two tabs receive one native event alert</td><td class="pass">PASS</td><td>Both tabs show the in-app alert, but a shared claim prevents duplicate native delivery.</td></tr>
+      <tr><td>Recurring RSVP scoped to one occurrence</td><td class="pass">PASS</td><td>Declining one occurrence leaves the adjacent invitations pending.</td></tr>
+      <tr><td>Cancel one reminder from a simultaneous queue</td><td class="pass">PASS</td><td>Removing one event drops only its alert and promotes the next scheduled event.</td></tr>
     </tbody>
   </table>
   </div>
 
-  <footer>Verified against the local Vite UI at port 5713 and the Docker Compose backend. The reminder E2E suite uses its real API fixtures and runs sequentially to avoid state races.</footer>
+  <footer>Calendar E2E coverage: 32/32 passed in Chromium. Verified against the local Vite UI and Docker Compose backend; API-backed cases use seeded fixtures and run sequentially to avoid state races.</footer>
 </main>
 </body>
 </html>

@@ -143,10 +143,10 @@ test("same-time calendar reminders queue together and open the selected event", 
   await page.goto("/calendar");
 
   const alerts = page.locator(".calendar-reminder-alerts");
-  await expect(alerts).toContainText("1 more reminders");
+  await expect(alerts).toContainText("1 more reminder due");
   await expect(alerts).toContainText("starting in 5 minutes");
   await expect.poll(() => page.evaluate(() => (window as any).nativeNotifications.length)).toBe(0);
-  await alerts.getByRole("button", { name: "1 more reminders", exact: true }).click();
+    await alerts.getByRole("button", { name: "1 more reminder due", exact: true }).click();
   const queuedEvent = page.locator("#calendar-reminder-queue").getByRole("button").filter({ hasText: titles[1] });
   await expect(queuedEvent).toBeVisible();
   await queuedEvent.click();

@@ -92,7 +92,7 @@ for (const viewport of [{ width: 1280, height: 850 }, { width: 375, height: 812 
     const preview = alert.locator('p[role="status"]');
     const first = await preview.innerText();
     await alert.getByRole("button", { name: "Dismiss notification", exact: true }).click();
-    await expect(alert).toContainText("1 more reminders due");
+    await expect(alert).toContainText("1 more reminder due");
     await expect(preview).not.toHaveText(first);
     await expect(page.getByTestId("reminder-item")).toHaveCount(3);
 
@@ -337,7 +337,7 @@ test("only one tab alerts for a due reminder and completion syncs to the other t
     expect(counts.reduce((total, count) => total + count, 0)).toBe(1);
     const winner = counts[0] ? page : other;
     const notification = await winner.evaluate(() => (window as any).reminderNotifications[0]);
-    expect(notification.title).toBe("Reminder");
+    expect(notification.title).toBe("Message reminder");
     expect(notification.tag).toBe(`reminder-${reminder.id}`);
     expect(notification.body).toContain("Welcome search result");
     await winner.getByTestId("reminder-alert").getByRole("button", { name: "Done", exact: true }).click();

@@ -38,16 +38,23 @@ export default function CalendarReminderNotifications({ userId }: { userId: stri
   useEffect(() => {
     if (!enabled) {
       setAlerts([]);
+      writeJson(`echo.calendar.reminders.${userId}`, {});
       return;
     }
     if (!data) return;
     const storageKey = `echo.calendar.reminders.${userId}`;
+    const nativeStorageKey = `echo.calendar.native-reminders.${userId}`;
     const now = Date.now();
     const seen = new Map<string, number>(Object.entries(readJson(storageKey, {})));
+    const nativeSeen = new Map<string, number>(Object.entries(readJson(nativeStorageKey, {})));
     for (const [key, startsAt] of seen) {
       if (startsAt <= now) seen.delete(key);
     }
+    for (const [key, startsAt] of nativeSeen) {
+      if (startsAt <= now) nativeSeen.delete(key);
+    }
     const currentStarts = new Map(data.events.map(event => [event.id, event.startsAt]));
+    const currentEvents = new Map(data.events.map(event => [event.id, event]));
     const incoming = data.events.filter(event => {
       const startsAt = Date.parse(event.startsAt);
       const key = `${event.id}:${event.startsAt}`;
@@ -56,15 +63,24 @@ export default function CalendarReminderNotifications({ userId }: { userId: stri
       return true;
     });
     writeJson(storageKey, Object.fromEntries(seen));
-    setAlerts(current => [...current.filter(event => Date.parse(event.startsAt) > now && currentStarts.get(event.id) === event.startsAt), ...incoming]
+    const nativeIncoming = incoming.filter(event => {
+      const key = `${event.id}:${event.startsAt}`;
+      if (nativeSeen.has(key)) return false;
+      nativeSeen.set(key, Date.parse(event.startsAt));
+      return true;
+    });
+    writeJson(nativeStorageKey, Object.fromEntries(nativeSeen));
+    setAlerts(current => [...current
+      .filter(event => Date.parse(event.startsAt) > now && currentStarts.get(event.id) === event.startsAt)
+      .map(event => currentEvents.get(event.id) ?? event), ...incoming]
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)));
     const time = new Intl.DateTimeFormat(language, { timeStyle: "short" });
-    if (incoming.length) {
-      const event = [...incoming].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
-      const more = incoming.length - 1;
+    if (nativeIncoming.length) {
+      const event = [...nativeIncoming].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
+      const more = nativeIncoming.length - 1;
       showNotification(`${event.title} ${reminderMessage(event)}`, {
         body: [time.format(new Date(event.startsAt)), event.room,
-          more > 0 ? t("calendarReminderMore").replace("{count}", String(more)) : ""].filter(Boolean).join(" · "),
+          more > 0 ? t(more === 1 ? "oneMoreReminderDue" : "moreRemindersDue").replace("{count}", String(more)) : ""].filter(Boolean).join(" · "),
         tag: `calendar:${userId}:${event.id}:${event.startsAt}`,
         onClick: () => navigate("/calendar"),
       });
@@ -81,7 +97,7 @@ export default function CalendarReminderNotifications({ userId }: { userId: stri
       <span className="calendar-reminder-alert-icon"><BellIcon size={24} aria-hidden="true" /></span>
       <div className="calendar-reminder-alert-content" role="alert">
         <span className="calendar-reminder-alert-kicker">{t("calendarReminderTitle")}</span>
-        <strong dir="auto">{next.title}</strong>
+          <strong dir="auto" aria-label={next.title}>{next.title}</strong>
         <span className="calendar-reminder-alert-countdown">{reminderMessage(next)}</span>
         <span className="calendar-reminder-alert-time"><time dateTime={next.startsAt}>{time.format(new Date(next.startsAt))}</time>
           {next.room && <> · <bdi>{next.room}</bdi></>}</span>
@@ -89,12 +105,14 @@ export default function CalendarReminderNotifications({ userId }: { userId: stri
       <button type="button" className="calendar-reminder-alert-close" aria-label={t("close")} onClick={() => dismiss(next.id)}>
         <XIcon size={16} aria-hidden="true" />
       </button>
-      <button type="button" className="calendar-reminder-alert-open" onClick={() => openCalendar(next.id)}>{t("calendarViewCalendar")}</button>
+      <button type="button" className="btn-primary calendar-reminder-alert-open" onClick={() => openCalendar(next.id)}>{t("calendarViewCalendar")}</button>
     </div>
     {queued.length > 0 && <div className="calendar-reminder-others">
       <button type="button" className="calendar-reminder-others-toggle" aria-expanded={showAll} aria-controls="calendar-reminder-queue"
         onClick={() => setShowAll(open => !open)}>
-        {showAll ? t("calendarReminderHideOthers") : t("calendarReminderMore").replace("{count}", String(queued.length))}
+        {showAll ? t("calendarReminderHideOthers") : <span className="reminder-queue-label" aria-label={t(queued.length === 1 ? "oneMoreReminderDue" : "moreRemindersDue").replace("{count}", String(queued.length))}>
+          <span className="reminder-queue-count">{queued.length}</span>{" "}{t(queued.length === 1 ? "reminderQueueOneMore" : "reminderQueueMore")}
+        </span>}
         <ChevronDownIcon size={16} aria-hidden="true" />
       </button>
       <div id="calendar-reminder-queue" className="calendar-reminder-queue" hidden={!showAll}>

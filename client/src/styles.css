@@ -18847,24 +18847,26 @@ html[data-theme="calm"] .channel-list::-webkit-scrollbar-track {
 .calendar-reminder-alerts {
   position: fixed;
   z-index: 75;
-  inset-block-start: calc(76px + env(safe-area-inset-top));
+  inset-block-start: calc(76px + env(safe-area-inset-top) + var(--echo-message-reminder-offset, 0px));
   inset-inline-end: 16px;
   display: grid;
   gap: 8px;
-  width: min(400px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 88px - env(safe-area-inset-top) - var(--echo-message-reminder-offset, 0px));
+  overflow-y: auto;
 }
 .calendar-reminder-alert {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) 44px;
   align-items: start;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-inline-start: 4px solid var(--accent);
-  border-radius: 12px;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
+  border-radius: 14px;
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-lg);
+  animation: reminder-alert-enter .18s ease-out both;
 }
 .calendar-reminder-alert-icon {
   display: grid;
@@ -18872,38 +18874,47 @@ html[data-theme="calm"] .channel-list::-webkit-scrollbar-track {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  color: var(--accent);
-  background: var(--calendar-selection, var(--surface-2));
+  color: color-mix(in srgb, var(--accent) 62%, var(--text));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
-.calendar-reminder-alert-content { display: grid; gap: 3px; min-width: 0; }
+.calendar-reminder-alert-content { display: grid; gap: 4px; min-width: 0; padding-block-start: 2px; }
 .calendar-reminder-alert-kicker {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: .04em;
   text-transform: uppercase;
 }
-.calendar-reminder-alert-content strong { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.calendar-reminder-alert-content strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .calendar-reminder-alert-countdown { color: var(--accent); font-size: 14px; font-weight: 650; }
 .calendar-reminder-alert-time { color: var(--muted); font-size: 12px; }
-.calendar-reminder-alerts button { border: 0; background: transparent; color: inherit; cursor: pointer; }
-.calendar-reminder-alert-close { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border-radius: 8px; color: var(--muted) !important; }
+.calendar-reminder-alerts button:not(.btn-primary):not(.btn-secondary) { border: 0; background: transparent; color: inherit; cursor: pointer; }
+.calendar-reminder-alert-close { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border-radius: 8px; color: var(--muted); }
 .calendar-reminder-alert-close:hover { background: var(--surface-2); }
 .calendar-reminder-alert-open {
-  grid-column: 2;
-  justify-self: start;
-  min-height: 36px;
-  margin-block-start: 2px;
-  padding-inline: 10px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface)) !important;
-  color: var(--accent) !important;
+  grid-column: 2 / -1;
+  justify-self: end;
+  min-height: 40px;
+  margin-block-start: 4px;
+  padding-inline: 14px;
   font-size: 13px;
   font-weight: 700;
 }
-.calendar-reminder-alert-open:hover { background: color-mix(in srgb, var(--accent) 20%, var(--surface)) !important; }
 .calendar-reminder-alerts button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.reminder-alert-dismiss, .calendar-reminder-alert-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+}
+.reminder-alert-dismiss:hover, .calendar-reminder-alert-close:hover { background: var(--surface-2); color: var(--text); }
+.reminder-alert-dismiss:focus-visible, .calendar-reminder-alert-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .calendar-reminder-others {
   overflow: hidden;
@@ -18919,9 +18930,23 @@ html[data-theme="calm"] .channel-list::-webkit-scrollbar-track {
   width: 100%;
   min-height: 44px;
   padding: 8px 12px;
-  color: var(--muted) !important;
-  font-size: 12px;
-  font-weight: 650;
+  color: var(--text) !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+.reminder-queue-label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.reminder-queue-count {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1;
 }
 .calendar-reminder-others-toggle svg { transition: transform .15s ease; }
 .calendar-reminder-others-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -18935,27 +18960,31 @@ html[data-theme="calm"] .channel-list::-webkit-scrollbar-track {
 .calendar-reminder-queue-close { display: grid; place-items: center; min-height: 44px; border-radius: 8px; color: var(--muted) !important; }
 .calendar-reminder-queue-close:hover { background: var(--surface-2); }
 
-/* Message reminders are actionable alerts, so keep them in the viewport even
-   when the user is far down a long conversation. */
-.reminder-alert {
+/* Message reminders and their queue stay together above calendar alerts. */
+.reminder-alert-stack {
   position: fixed;
   z-index: 76;
   inset-block-start: calc(76px + env(safe-area-inset-top));
-  inset-inline-end: 20px;
+  inset-inline-end: 16px;
+  display: grid;
+  gap: 8px;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 100px - env(safe-area-inset-top));
+  overflow-y: auto;
+}
+.reminder-alert {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) 44px;
   align-items: start;
   gap: 12px;
-  width: min(440px, calc(100vw - 40px));
-  max-height: calc(100dvh - 100px - env(safe-area-inset-top));
-  overflow: auto;
-  padding: 18px;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
-  border-radius: 16px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
+  border-radius: 14px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 18px 55px rgb(0 0 0 / 24%);
-  animation: reminder-alert-enter .2s ease-out both;
+  box-shadow: var(--shadow-lg);
+  animation: reminder-alert-enter .18s ease-out both;
 }
 .reminder-alert-icon {
   display: grid;
@@ -18963,38 +18992,32 @@ html[data-theme="calm"] .channel-list::-webkit-scrollbar-track {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--accent);
 }
 .reminder-alert-content { display: grid; gap: 4px; min-width: 0; padding-block-start: 2px; }
-.reminder-alert-kicker { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.reminder-alert-kicker { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .reminder-alert-content > p { display: grid; gap: 4px; min-width: 0; margin: 0; }
-.reminder-alert-dismiss {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted);
-}
-.reminder-alert-dismiss:hover { background: var(--surface-2); color: var(--text); }
-.reminder-alert-dismiss:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.reminder-alert-dismiss { flex: none; }
 .reminder-alert-context { min-width: 0; max-width: 100%; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.reminder-alert-preview { overflow-wrap: anywhere; font-size: 15px; font-weight: 600; line-height: 1.4; }
-.reminder-alert > small { grid-column: 2 / -1; color: var(--muted); }
-.reminder-alert .reminder-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
-.reminder-alert .reminder-actions button { min-height: 42px; }
-@keyframes reminder-alert-enter { from { opacity: 0; transform: translateY(-8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.reminder-alert-preview { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.reminder-alert-open { display: inline-flex; align-items: center; gap: 5px; justify-self: start; min-height: 30px; margin-block-start: 2px; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 12px; font-weight: 700; cursor: pointer; }
+.reminder-alert-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.reminder-alert-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+.reminder-alert .reminder-actions { grid-column: 2 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-block-start: 4px; }
+.reminder-alert .reminder-actions button { min-height: 40px; }
+.reminder-alert-queue .calendar-reminder-others-toggle { justify-content: space-between; }
+.reminder-alert-queue .calendar-reminder-queue-open strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+@keyframes reminder-alert-enter { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 560px) {
-  .calendar-reminder-alerts { inset-inline: 12px; width: auto; }
-  .calendar-reminder-alert { gap: 8px; padding: 12px; }
-  .reminder-alert { inset-block-start: calc(76px + env(safe-area-inset-top)); inset-inline: 12px; width: auto; max-height: calc(100dvh - 100px - env(safe-area-inset-top)); padding: 14px; }
+  .calendar-reminder-alerts, .reminder-alert-stack { inset-inline: 12px; width: auto; }
+  .calendar-reminder-alert, .reminder-alert { gap: 10px; padding: 14px; }
+  .reminder-alert-stack { inset-block-start: calc(76px + env(safe-area-inset-top)); max-height: calc(100dvh - 100px - env(safe-area-inset-top)); }
+  .calendar-reminder-alert-open { min-width: 120px; }
   .reminder-alert .reminder-actions { display: grid; grid-template-columns: 1fr 1fr; }
-  .reminder-alert .reminder-actions button:first-child:nth-last-child(3) { grid-column: 1 / -1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reminder-alert { animation: none; }
+  .reminder-alert, .reminder-alert-stack, .calendar-reminder-alert { animation: none; }
 }
