@@ -566,7 +566,6 @@ for (const viewport of [{ width: 1280, height: 850 }, { width: 375, height: 812 
       expect(messageBounds!.x).toBeGreaterThanOrEqual(0);
       expect(messageBounds!.x + messageBounds!.width).toBeLessThanOrEqual(viewport.width);
       await page.waitForTimeout(250);
-      await page.screenshot({ path: `../docs/qa/assets/combined-reminders-${viewport.width === 1280 ? "desktop" : "mobile"}.png` });
 
       await messageAlert.getByRole("button", { name: "2 more reminders due", exact: true }).click();
       await expect(page.locator("#message-reminder-queue")).toBeVisible();
@@ -574,7 +573,6 @@ for (const viewport of [{ width: 1280, height: 850 }, { width: 375, height: 812 
       await eventAlert.getByRole("button", { name: "2 more reminders due", exact: true }).click();
       await expect(page.locator("#calendar-reminder-queue")).toBeVisible();
       await expect(page.locator("#calendar-reminder-queue .calendar-reminder-queue-row")).toHaveCount(2);
-      await page.screenshot({ path: `../docs/qa/assets/combined-reminders-expanded-${viewport.width === 1280 ? "desktop" : "mobile"}.png` });
       await messageAlert.getByRole("button", { name: "Hide other reminders", exact: true }).click();
       await eventAlert.getByRole("button", { name: "Hide other reminders", exact: true }).click();
 

@@ -1,16 +1,17 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CakeIcon, CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, Clock3Icon, GlobeIcon, ListIcon, MailIcon, Maximize2Icon, Minimize2Icon, PartyPopperIcon, PlusIcon, UsersIcon } from "lucide-react";
 import { api } from "../api.js";
 import { useI18n } from "../lib/i18n.js";
 import { readJson, writeJson } from "../lib/storage.js";
 import { getSocket } from "../socket.js";
-import { calendarDateKey, calendarDay, calendarFirstWorkingDay, calendarKindLabels, calendarListTint, calendarStatusLabels, formatCalendarEventDate, isCalendarMember, isCalendarSelectable, defaultNonWorkingDays, type BusyBlock, type CalendarBusyEntry, type CalendarInbox, type CalendarMeeting, type CalendarPerson, type CalendarTimeEntry } from "../lib/calendarMeetings.js";
+import { calendarDateKey, calendarDay, calendarFirstWorkingDay, calendarKindLabels, calendarListTint, calendarStatusLabels, formatCalendarEventDate, isCalendarMember, isCalendarSelectable, defaultNonWorkingDays, type CalendarInbox, type CalendarMeeting, type CalendarPerson } from "../lib/calendarMeetings.js";
 import AppErrorBoundary from "./AppErrorBoundary.js";
 import Avatar from "./Avatar.js";
 import CalendarPicker from "./CalendarPicker.js";
 import CalendarTimeline from "./CalendarTimeline.js";
+import useCalendarViewData, { type CalendarEvent } from "./useCalendarViewData.js";
 import "./Calendar.css";
 
 const CalendarFullWeek = lazy(() => import("./CalendarFullWeek.js"));
@@ -25,18 +26,6 @@ const calendarViews = [
 ] as const;
 
 type CalendarView = typeof calendarViews[number][0];
-
-type Celebration = {
-  id: string;
-  date: string;
-  name: string;
-  avatarUrl?: string | null;
-  kind: "birthday" | "workAnniversary";
-};
-
-type CalendarEvent = Celebration
-  | { id: string; name: string; kind: "meeting"; meeting: CalendarMeeting }
-  | { id: string; name: string; kind: "busy"; entry: CalendarBusyEntry };
 
 function eventIcon(kind: CalendarEvent["kind"]) {
   if (kind === "busy") return Clock3Icon;
@@ -105,21 +94,10 @@ export default function Calendar({ userId, users, nonWorkingDays = defaultNonWor
   const endKey = calendarDateKey(end);
   const todayKey = calendarDateKey(today);
   const monthKeys = [...new Set([key.slice(0, 7), calendarDateKey(calendarDay(end, -1)).slice(0, 7)])];
-  const celebrations = useQueries({
-    queries: monthKeys.map(monthKey => ({
-      queryKey: ["calendar", userId, monthKey],
-      queryFn: ({ signal }): Promise<{ events: Celebration[] }> => api.calendar(monthKey, signal),
-      gcTime: 0,
-    })),
-  });
-  const schedules = useQueries({
-    queries: [null, ...visiblePeople].map(person => ({
-      queryKey: ["calendar-meetings", userId, person, start.toISOString(), end.toISOString(), key, endKey],
-      queryFn: ({ signal }): Promise<{ meetings: CalendarMeeting[]; busy: BusyBlock[] }> =>
-        api.calendarMeetings(start.toISOString(), end.toISOString(), key, endKey, person, signal),
-      refetchInterval: person ? 30_000 : false,
-      gcTime: 0,
-    })),
+  const { celebrations, schedules, byDate, agenda, isPending, isError, meetings, timelineDays } = useCalendarViewData({
+    userId, monthKeys, start, end, key, endKey, visiblePeople, showMine, calendarColors, users,
+    selectedDay, dayCount: view === "month" ? 0 : view === "week" ? 7 : 1,
+    unknownGuest: t("calendarUnknownGuest"),
   });
 
   const inbox = useQuery<CalendarInbox>({
@@ -166,61 +144,6 @@ export default function Calendar({ userId, users, nonWorkingDays = defaultNonWor
   const time = new Intl.DateTimeFormat(language, { timeStyle: "short" });
   const lastDay = new Date(nextMonth.getFullYear(), nextMonth.getMonth(), 0).getDate();
   const weekCount = Math.ceil((offset + lastDay) / 7);
-  const byDate = new Map<string, CalendarEvent[]>();
-  const visibleCelebrations = new Set<string>();
-  for (const query of celebrations) {
-    for (const event of query.data?.events ?? []) {
-      const identity = `${event.id}:${event.date}`;
-      if (event.date < key || event.date >= endKey || visibleCelebrations.has(identity)) continue;
-      visibleCelebrations.add(identity);
-      const events = byDate.get(event.date);
-      if (events) events.push(event);
-      else byDate.set(event.date, [event]);
-    }
-  }
-  function addTimedEntry(entry: CalendarTimeEntry) {
-    const allDay = "allDayStart" in entry && entry.allDayStart && entry.allDayEnd;
-    const entryStart = new Date(allDay ? `${entry.allDayStart}T00:00:00` : entry.startsAt);
-    const entryEnd = new Date(allDay ? `${entry.allDayEnd}T00:00:00` : entry.endsAt);
-    const item: CalendarEvent = "busy" in entry
-      ? { id: entry.id, kind: "busy", name: entry.person, entry }
-      : { id: entry.id, kind: "meeting", name: entry.title, meeting: entry };
-    for (let day = calendarDay(new Date(Math.max(start.getTime(), entryStart.getTime())));
-      day < end && day < entryEnd; day = calendarDay(day, 1)) {
-      const date = calendarDateKey(day);
-      const events = byDate.get(date);
-      if (events) events.push(item);
-      else byDate.set(date, [item]);
-    }
-  }
-  const visibleMeetings = new Set<string>();
-  const names = new Map(users.map(user => [user.id, user.displayName]));
-  for (const [index, schedule] of schedules.entries()) {
-    const calendarId = visiblePeople[index - 1];
-    for (const meeting of schedule.data?.meetings ?? []) {
-      if (visibleMeetings.has(meeting.id) || (!index && !showMine && meeting.visibility !== "workspace")) continue;
-      visibleMeetings.add(meeting.id);
-      addTimedEntry({ ...meeting, calendarColor: meeting.visibility === "workspace" ? "#827bc7"
-        : calendarId ? calendarColors.get(calendarId) : undefined });
-    }
-    if (!calendarId) continue;
-    for (const block of schedule.data?.busy ?? []) {
-      addTimedEntry({ id: `busy:${calendarId}:${block.start}`, busy: true, color: calendarColors.get(calendarId) ?? calendarListTint(0), person: names.get(calendarId) ?? t("calendarUnknownGuest"), startsAt: block.start, endsAt: block.end });
-    }
-  }
-  for (const events of byDate.values()) {
-    events.sort((a, b) => {
-      const startTime = (event: CalendarEvent) => event.kind === "busy" ? event.entry.startsAt
-        : event.kind === "meeting" && !event.meeting.allDayStart ? event.meeting.startsAt : "";
-      return startTime(a).localeCompare(startTime(b));
-    });
-  }
-  const agenda = [...byDate].filter(([date]) => !selectedDay || date === selectedDay)
-    .sort(([a], [b]) => a.localeCompare(b));
-  const isPending = schedules[0].isPending || celebrations.some(query => query.isPending);
-  const isError = schedules[0].isError || celebrations.some(query => query.isError);
-  const meetings = schedules.flatMap(schedule => schedule.data?.meetings ?? []);
-
   useEffect(() => {
     const eventId = new URLSearchParams(location.search).get("event");
     if (!eventId || dialog || isPending) return;
@@ -310,17 +233,6 @@ export default function Calendar({ userId, users, nonWorkingDays = defaultNonWor
   }
 
   const activeDate = selectedDay ? dayFromKey(selectedDay) : anchor;
-  const timelineDays = view === "month" ? [] : Array.from({ length: view === "week" ? 7 : 1 }, (_, index) => {
-    const date = calendarDay(start, index);
-    const events = byDate.get(calendarDateKey(date)) ?? [];
-    return {
-      date,
-      celebrations: events.filter(event => event.kind === "birthday" || event.kind === "workAnniversary"),
-      allDayEvents: events.flatMap(event => event.kind === "meeting" && event.meeting.allDayStart ? [event.meeting] : []),
-      meetings: events.flatMap<CalendarTimeEntry>(event =>
-        event.kind === "meeting" && !event.meeting.allDayStart ? [event.meeting] : event.kind === "busy" ? [event.entry] : []),
-    };
-  });
 
   return (
     <section className="echo-calendar" data-expanded={expanded || undefined} aria-labelledby="calendar-heading">

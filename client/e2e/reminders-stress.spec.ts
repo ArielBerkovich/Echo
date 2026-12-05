@@ -53,7 +53,6 @@ for (const viewport of [{ width: 1280, height: 850 }, { width: 375, height: 667 
     const alert = page.getByTestId("reminder-alert");
     const card = alert.locator(".reminder-alert");
     expect(await card.evaluate(node => getComputedStyle(node).borderInlineStartWidth)).toBe("1px");
-    await card.screenshot({ path: `../docs/qa/assets/reminder-alert-${viewport.width === 1280 ? "desktop" : "mobile"}.png` });
     await expect(alert.locator('p[role="status"]')).toContainText("…");
     expect((await alert.locator('p[role="status"]').innerText()).isWellFormed()).toBe(true);
     await expect(alert.getByRole("button", { name: "Done", exact: true })).toBeInViewport();
