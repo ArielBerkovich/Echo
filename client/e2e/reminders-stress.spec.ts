@@ -3,9 +3,8 @@ import { io } from "socket.io-client";
 import { apiRequestUrl, seedWorkspaceFixture, requestAsToken, uploadAsToken } from "./helpers.js";
 let fixture: Awaited<ReturnType<typeof seedWorkspaceFixture>>;
 let createdMessages: string[];
-let messageOwners: Map<string, string>;
-async function socketAction(event: string, payload: object, token = fixture.alice.token) {
-  const socket = io(new URL("/", apiRequestUrl("/")).origin, { auth: { token }, transports: ["websocket"], reconnection: false });
+async function socketAction(event: string, payload: object) {
+  const socket = io(new URL("/", apiRequestUrl("/")).origin, { auth: { token: fixture.alice.token }, transports: ["websocket"], reconnection: false });
   try {
     await new Promise<void>((resolve, reject) => { socket.once("connect", () => resolve()); socket.once("connect_error", reject); });
     const result = await socket.timeout(5000).emitWithAck(event, payload);
@@ -14,7 +13,7 @@ async function socketAction(event: string, payload: object, token = fixture.alic
 }
 async function message(page: Page, body: string, channelId = fixture.generalChannel.id) {
   const { message } = await requestAsToken(page, fixture.alice.token, `/channels/${channelId}/messages`, { method: "POST", body: { body } });
-  createdMessages.push(message.id); messageOwners.set(message.id, fixture.alice.token); return message;
+  createdMessages.push(message.id); return message;
 }
 async function remind(page: Page, messageId: string, delay = 1200, token = fixture.alice.token) {
   return (await requestAsToken(page, token, "/reminders", { method: "POST", body: { messageId, dueAt: new Date(Date.now() + delay).toISOString() } })).reminder;
@@ -38,12 +37,12 @@ async function clean(page: Page) {
     for (const item of (await requestAsToken(page, token, "/reminders")).items) await requestAsToken(page, token, `/reminders/${item.id}`, { method: "DELETE" });
   }
 }
-test.beforeEach(async ({ page }) => { createdMessages = []; messageOwners = new Map(); fixture = await seedWorkspaceFixture(page); await clean(page); });
+test.beforeEach(async ({ page }) => { createdMessages = []; fixture = await seedWorkspaceFixture(page); await clean(page); });
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
   if (!fixture) return;
   await clean(page);
-  for (const id of createdMessages) await socketAction("message:delete", { messageId: id }, messageOwners.get(id));
+  for (const id of createdMessages) await socketAction("message:delete", { messageId: id });
 });
 for (const viewport of [{ width: 1280, height: 850 }, { width: 375, height: 667 }]) {
   test(`maximum-length Unicode messages have compact, clearly truncated previews at ${viewport.width}px`, async ({ page }) => {

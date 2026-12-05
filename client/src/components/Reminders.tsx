@@ -227,7 +227,7 @@ export function RemindersProvider({ user, onJump, children }) {
           <ChevronDown size={16} aria-hidden="true" />
         </button>
         <div id="message-reminder-queue" className="calendar-reminder-queue" hidden={!showReminderQueue}>
-          {alerts.slice(1).map((queued, index) => {
+          {alerts.slice(1).map(queued => {
             const preview = queued.message
               ? reminderPreview(queued.message.body) || t("reminderAttachment")
               : t("reminderUnavailable");

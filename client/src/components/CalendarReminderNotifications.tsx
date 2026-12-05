@@ -97,7 +97,7 @@ export default function CalendarReminderNotifications({ userId }: { userId: stri
       <span className="calendar-reminder-alert-icon"><BellIcon size={24} aria-hidden="true" /></span>
       <div className="calendar-reminder-alert-content" role="alert">
         <span className="calendar-reminder-alert-kicker">{t("calendarReminderTitle")}</span>
-          <strong dir="auto" aria-label={next.title}>{next.title}</strong>
+        <strong dir="auto" aria-label={next.title}>{next.title}</strong>
         <span className="calendar-reminder-alert-countdown">{reminderMessage(next)}</span>
         <span className="calendar-reminder-alert-time"><time dateTime={next.startsAt}>{time.format(new Date(next.startsAt))}</time>
           {next.room && <> · <bdi>{next.room}</bdi></>}</span>
