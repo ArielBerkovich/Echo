@@ -64,8 +64,14 @@ export function notificationsActive() {
 
 // Show one notification; clicking it focuses the app and runs onClick (e.g. to
 // jump to the conversation). `tag` collapses repeats from the same conversation.
-export function showNotification(title, { body, tag, icon, onClick } = {}) {
+export function showNotification(title, { body, tag, icon, onClick, always = false } = {}) {
   if (!notificationsActive()) return false;
+
+  // Native desktop bridges bypass the browser Notification implementation,
+  // so apply the focused-window check before selecting either delivery path.
+  if (!always && typeof document !== "undefined" && document.visibilityState === "visible" && document.hasFocus()) {
+    return false;
+  }
 
   const desktop = desktopNotifications();
   if (desktop) {
@@ -80,6 +86,8 @@ export function showNotification(title, { body, tag, icon, onClick } = {}) {
     return true;
   }
 
+  // Keep notifications inside Echo when its browser tab is already visible
+  // and focused. Background tabs still use the native browser notification.
   try {
     const opts = { body, icon: ICON };
     if (tag) {
@@ -105,6 +113,7 @@ export function showTestNotification() {
   if (!notificationsActive()) return false;
   showNotification("Echo notifications work 🎉", {
     body: "You'll be alerted about DMs, @mentions, and Starred messages.",
+    always: true,
   });
   return true;
 }

@@ -1,3 +1,5 @@
+import CalendarReminderNotifications from "./components/CalendarReminderNotifications.js";
+import { RemindersProvider } from "./components/Reminders.js";
 import HonorsNotifications from "./components/HonorsNotifications.js";
 import { HonorsRecipientsContext, honorsRecipientsKey } from "./components/HonorsNameMarker.js";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -721,7 +723,7 @@ export default function App() {
     if (saved?.view === "browse") {
       nextView = "browse";
       active = chs.find((channel) => channel.id === saved.convId) || active;
-    } else if (saved?.view === "groups" || saved?.view === "activity" || saved?.view === "saved" || saved?.view === "settings") {
+    } else if (saved?.view === "calendar" || saved?.view === "groups" || saved?.view === "activity" || saved?.view === "saved" || saved?.view === "reminders" || saved?.view === "settings") {
       nextView = saved.view; // full-page views, no conversation needed
     } else if (!isMobileViewport() && saved?.convType === "dm" && saved.convId) {
       const dm = conversations.find((d) => d.id === saved.convId);
@@ -873,7 +875,7 @@ export default function App() {
             ? conversations.find((conversation) => conversation.id === saved.convId)
             : chs.find((channel) => channel.id === saved?.convId);
           navigate(workspacePath({
-            view: ["home", "dms", "browse", "groups", "activity", "saved", "settings"].includes(saved?.view) ? saved.view : "home",
+            view: ["home", "dms", "browse", "groups", "calendar", "activity", "saved", "reminders", "settings"].includes(saved?.view) ? saved.view : "home",
             convId: typeof saved?.convId === "string" ? saved.convId : null,
             convType: saved?.convType === "dm" ? "dm" : savedConversation?.type || null,
             convName: saved?.convType === "dm"
@@ -1650,7 +1652,9 @@ export default function App() {
 
   return (
     <HonorsRecipientsContext.Provider value={honorsRecipientIds}>
+    <RemindersProvider key={`reminders:${user.id}`} user={user} onJump={handleJump}>
     <div className="app-shell">
+      <CalendarReminderNotifications key={`calendar-reminders:${user.id}`} userId={user.id} />
       <HonorsNotifications key={user.id} userId={user.id} />
       {!user.isAdmin && !profileDatesComplete && (
         <ProfileCompletionModal user={user} workspaceName={workspace?.name} onCompleted={(updated) => setUser((previous) => ({ ...previous, ...updated }))} />
@@ -1690,7 +1694,7 @@ export default function App() {
         className={`app ${navOpen ? "nav-open" : ""}`}
         data-testid="app-root"
         data-nav-open={navOpen ? "true" : "false"}
-        data-mobile-nav={isMobileViewport() && !activeChannel && !searchQuery && view !== "browse" && view !== "groups" ? "true" : "false"}
+        data-mobile-nav={isMobileViewport() && !activeChannel && !searchQuery && view !== "browse" && view !== "groups" && view !== "calendar" ? "true" : "false"}
       >
         <div className="workspace-frame">
           <AppErrorBoundary fallback="The navigation panel could not be loaded." resetKey={user?.id}>
@@ -1804,6 +1808,7 @@ export default function App() {
             onCounts: setCatalogCounts,
           }}
           feeds={{
+            workspace,
             user,
             users,
             emojis,
@@ -1939,6 +1944,7 @@ export default function App() {
       />
       {showSessionExpiredDialog ? <SessionExpiredDialog onSignOut={handleLogout} /> : null}
     </div>
+    </RemindersProvider>
     </HonorsRecipientsContext.Provider>
   );
 }

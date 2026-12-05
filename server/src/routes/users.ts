@@ -36,6 +36,7 @@ usersRouter.get("/notification-settings", async (req, res) => {
   ]);
   res.json({
     defaults: req.user.notificationDefaults || "mentions",
+    calendarReminders: !!req.user.calendarReminders,
     display: req.user.notificationDisplay || "minimized",
     conversations,
     labels,
@@ -45,7 +46,11 @@ usersRouter.get("/notification-settings", async (req, res) => {
 });
 
 usersRouter.put("/notification-settings", async (req, res) => {
-  const { defaults, display, conversationId, rule } = req.body || {};
+  const { defaults, display, conversationId, rule, calendarReminders } = req.body || {};
+  if (calendarReminders !== undefined) {
+    if (typeof calendarReminders !== "boolean") return res.status(400).json({ error: "invalid calendar reminder preference" });
+    req.user.calendarReminders = calendarReminders;
+  }
   if (defaults !== undefined) {
     if (!["mentions", "all"].includes(defaults)) return res.status(400).json({ error: "invalid notification default" });
     req.user.notificationDefaults = defaults;
@@ -77,6 +82,7 @@ usersRouter.put("/notification-settings", async (req, res) => {
   ]);
   res.json({
     defaults: req.user.notificationDefaults || "mentions",
+    calendarReminders: !!req.user.calendarReminders,
     display: req.user.notificationDisplay || "minimized",
     conversations,
     labels,

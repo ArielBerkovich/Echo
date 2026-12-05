@@ -79,6 +79,8 @@ export default function WorkspaceNavigation({
     view !== "saved" &&
     view !== "settings" &&
     view !== "browse" &&
+    view !== "calendar" &&
+    view !== "reminders" &&
     view !== "groups"
   );
 

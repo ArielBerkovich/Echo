@@ -244,6 +244,22 @@ async function createEmoji(name, file) {
 }
 
 export const api = {
+  getReminders: (signal?: AbortSignal) => request("/reminders", { signal }),
+  setReminder: (messageId: string, dueAt: string) => request("/reminders", { method: "POST", body: { messageId, dueAt } }),
+  snoozeReminder: (id: string, dueAt: string) => request(`/reminders/${encodeURIComponent(id)}`, { method: "PATCH", body: { dueAt } }),
+  claimReminder: (id: string, dueAt: string, claimId: string) => request(`/reminders/${encodeURIComponent(id)}/notify`, { method: "POST", body: { dueAt, claimId } }),
+  removeReminder: (id: string, dueAt?: string) => request(`/reminders/${encodeURIComponent(id)}`, { method: "DELETE", ...(dueAt ? { body: { dueAt } } : {}) }),
+  calendarMeetings: (start: string, end: string, firstDay: string, endDay: string, person: string | null, signal?: AbortSignal) =>
+    request(`/calendar/meetings?${new URLSearchParams({ start, end, firstDay, endDay, ...(person ? { person } : {}) })}`, { signal }),
+  createCalendarMeeting: (body) => request("/calendar/meetings", { method: "POST", body }),
+  rescheduleCalendarMeeting: (id: string, body) => request(`/calendar/meetings/${id}/time`, { method: "PATCH", body }),
+  updateCalendarMeeting: (id: string, body) => request(`/calendar/meetings/${id}`, { method: "PATCH", body }),
+  calendarReminders: (signal?: AbortSignal) => request("/calendar/reminders", { signal }),
+  calendarInbox: (signal?: AbortSignal) => request("/calendar/inbox", { signal }),
+  cancelCalendarMeeting: (id: string, scope: string) => request(`/calendar/meetings/${id}?scope=${scope}`, { method: "DELETE" }),
+  calendarRsvp: (id: string, status: string, scope: string) => request(`/calendar/meetings/${id}/rsvp`, { method: "PUT", body: { status, scope } }),
+  calendarAvailability: (body) => request("/calendar/availability", { method: "POST", body }),
+  calendar: (month: string, signal?: AbortSignal) => request(`/calendar?month=${encodeURIComponent(month)}`, { signal }),
   getHonorsRecipients: () => request("/honors/recipients"),
   getHonorsNotifications: () => request("/honors/notifications"),
   dismissHonorsNotification: (id) => request(`/honors/notifications/${encodeURIComponent(id)}`, { method: "PATCH" }),

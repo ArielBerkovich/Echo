@@ -1,3 +1,4 @@
+import { defaultNonWorkingDays } from "../lib/calendarMeetings.js";
 import AIIntegration from "./AIIntegration.js";
 import AzureWorkItemsIntegration from "./AzureWorkItemsIntegration.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -28,7 +29,7 @@ import {
   showTestNotification,
 } from "../lib/notify.js";
 import MessageSoundControls from "./MessageSoundControls.js";
-import { NotificationDefaults } from "./NotificationPreferences.js";
+import { CalendarReminderPreference, NotificationDefaults } from "./NotificationPreferences.js";
 import { CloseButton } from "./Button.js";
 import { useI18n } from "../lib/i18n.js";
 
@@ -205,6 +206,7 @@ export default function SettingsModal({
   const [organizationStartDate, setOrganizationStartDate] = useState(user.organizationStartDate ?? "");
   const [organizationAnniversaryError, setOrganizationAnniversaryError] = useState("");
   const [organizationAnniversarySaved, setOrganizationAnniversarySaved] = useState(false);
+  const [nonWorkingDays, setNonWorkingDays] = useState<number[]>(workspace.calendarNonWorkingDays ?? defaultNonWorkingDays);
   const [workspaceName, setWorkspaceName] = useState(workspace.name ?? "Echo");
   const [workspaceLogoUrl, setWorkspaceLogoUrl] = useState(workspace.logoUrl || null);
   const [workspaceLogoFile, setWorkspaceLogoFile] = useState(null);
@@ -468,7 +470,7 @@ export default function SettingsModal({
         const result = await api.uploadFiles([workspaceLogoFile]);
         logoKey = result.attachments[0].key;
       }
-      const result = await api.updateWorkspace({ name: nextName, ...(logoKey ? { logoKey } : {}) });
+      const result = await api.updateWorkspace({ name: nextName, calendarNonWorkingDays: nonWorkingDays, ...(logoKey ? { logoKey } : {}) });
       onWorkspaceUpdated?.(result.workspace);
       setWorkspaceLogoFile(null);
       flashSaved();
@@ -833,6 +835,18 @@ export default function SettingsModal({
                     }} />
                 </label>
                 {organizationAnniversaryError && <div className="error" id="organization-anniversary-error" role="alert">{organizationAnniversaryError}</div>}
+                <fieldset className="echo-calendar-working-days" disabled={busy}>
+                  <legend>{t("calendarNonWorkingDays")}</legend>
+                  {Array.from({ length: 7 }, (_, day) => (
+                    <label key={day}>
+                      <input type="checkbox" checked={nonWorkingDays.includes(day)} onChange={event => {
+                        const checked = event.target.checked;
+                        setNonWorkingDays(current => checked ? [...current, day] : current.filter(value => value !== day));
+                      }} />
+                      {new Intl.DateTimeFormat(language, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + day)))}
+                    </label>
+                  ))}
+                </fieldset>
                 <div className="workspace-branding-actions">
                   <button type="submit" className="btn-primary"
                     disabled={busy || !organizationStartDate || organizationStartDate === user.organizationStartDate}>{t("save")}</button>
@@ -854,6 +868,7 @@ export default function SettingsModal({
               <h3>{t("notificationDefaults")}</h3>
               <p className="settings-hint">{t("notificationDefaultsHint")}</p>
               <NotificationDefaults />
+              <CalendarReminderPreference />
             </section>
             <section className="settings-section">
               <h3>{t("language")}</h3>

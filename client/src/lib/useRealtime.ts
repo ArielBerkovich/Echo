@@ -410,6 +410,7 @@ export function useRealtime({
             notificationShown = showNotification(starred ? `⭐ ${sender} · ${t("starredMessage")}` : `${t("messageFrom")} ${sender}`, {
               body: preview,
               tag: msg.channelId,
+              always: alwaysDisplay,
               onClick: () => {
                 jumpToMessageRef.current?.({
                   channelId: msg.channelId,
@@ -424,6 +425,7 @@ export function useRealtime({
             notificationShown = showNotification(`${t("mentionFrom")} ${sender}`, {
               body: `${ch?.name ? `#${ch.name} · ` : ""}${preview}`,
               tag: msg.channelId,
+              always: alwaysDisplay,
               onClick: () => {
                 jumpToMessageRef.current?.({
                   channelId: msg.channelId,

@@ -6,7 +6,7 @@ import { Message } from "../models/Message.js";
 import { User } from "../models/User.js";
 import { WorkspaceSettings } from "../models/WorkspaceSettings.js";
 import { setIO } from "../realtime.js";
-import { celebrationBody, celebrationDay, postDailyCelebrations } from "./celebrationService.js";
+import { celebrationBody, celebrationDay, listCalendarCelebrations, postDailyCelebrations } from "./celebrationService.js";
 
 test("posts one grouped message per kind and year, honors the 90-day boundary, and skips repeats", async (t) => {
   const ids = Object.fromEntries(["recent", "boundary", "stale", "online", "optout", "echo", "general"]
@@ -169,4 +169,26 @@ test("allows an entire large roster in one announcement and preserves the normal
     author, channel, body,
     forwardedFrom: { celebration: true, authorName: "Echo" },
   }).validateSync(), undefined);
+});
+
+test("calendar honors each celebration opt-out and keeps raw profile dates private", async (t) => {
+  t.mock.method(User, "find", (filter, projection) => {
+    assert.equal(projection.birthYear, undefined);
+    assert.deepEqual(filter.hidden, { $ne: true });
+    assert.deepEqual(filter.$or.map(({ announceBirthday, announceWorkAnniversary }) =>
+      announceBirthday ?? announceWorkAnniversary), [{ $ne: false }, { $ne: false }]);
+    return {
+      sort: () => ({ lean: async () => [
+        { _id: "1", displayName: "Alex", birthday: "02-29", organizationStartDate: "2024-02-29", announceBirthday: false },
+        { _id: "2", displayName: "Bo", avatarKey: "avatars/bo.png", birthday: "02-04", organizationStartDate: "2020-02-04", announceWorkAnniversary: false },
+        { _id: "3", displayName: "Charlie", organizationStartDate: "2026-02-02" },
+      ] }),
+    };
+  });
+
+  assert.deepEqual(await listCalendarCelebrations("2026-02"), [
+    { id: "birthday:2", kind: "birthday", date: "2026-02-04", name: "Bo", avatarUrl: "/api/files/avatars/bo.png" },
+    { id: "workAnniversary:1", kind: "workAnniversary", date: "2026-02-28", name: "Alex", avatarUrl: null },
+  ]);
+  assert.equal((await listCalendarCelebrations("2028-02")).at(-1)?.date, "2028-02-29");
 });

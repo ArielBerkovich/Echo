@@ -4,6 +4,7 @@ const workspaceSettingsSchema = new mongoose.Schema(
   {
     _id: { type: String, default: "workspace" },
     name: { type: String, default: "Echo", trim: true, maxlength: 80 },
+    calendarNonWorkingDays: { type: [Number], default: () => [5, 6] },
     logoKey: { type: String, default: null },
     // Preserve honorsCeo for existing workspaces; routes migrate it to this list on save.
     honorsCeo: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
@@ -46,6 +47,7 @@ workspaceSettingsSchema.methods.toPublicJSON = function () {
   const azureProjectUrl = this.azureWorkItems?.projectUrl || legacyProjectUrl;
   return {
     name: this.name || "",
+    calendarNonWorkingDays: this.calendarNonWorkingDays ?? [5, 6],
     logoUrl: this.logoKey ? `/api/files/${this.logoKey}` : null,
     azureWorkItems: {
       enabled: !!this.azureWorkItems?.enabled && !!this.azureWorkItems?.tokenCiphertext && !!azureProjectUrl,

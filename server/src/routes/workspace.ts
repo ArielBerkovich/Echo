@@ -16,7 +16,7 @@ workspaceRouter.get("/", requireAuth, async (_req, res) => {
 });
 
 workspaceRouter.patch("/", requireAuth, requireAdmin, async (req, res) => {
-  const { name, logoKey } = req.body || {};
+  const { name, logoKey, calendarNonWorkingDays } = req.body || {};
   const settings = await getSettings();
 
   if (name !== undefined) {
@@ -26,6 +26,13 @@ workspaceRouter.patch("/", requireAuth, requireAdmin, async (req, res) => {
       return res.status(400).json({ error: "organization name must be at most 80 characters" });
     }
     settings.name = nextName;
+  }
+  if (calendarNonWorkingDays !== undefined) {
+    if (!Array.isArray(calendarNonWorkingDays) || calendarNonWorkingDays.length > 7 ||
+      calendarNonWorkingDays.some(day => !Number.isInteger(day) || day < 0 || day > 6)) {
+      return res.status(400).json({ error: "invalid non-working days" });
+    }
+    settings.calendarNonWorkingDays = [...new Set(calendarNonWorkingDays)].sort((a, b) => a - b);
   }
   if (logoKey !== undefined) {
     if (logoKey !== null && typeof logoKey !== "string") return res.status(400).json({ error: "invalid logo reference" });
