@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CakeIcon, CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, Clock3Icon, GlobeIcon, ListIcon, MailIcon, Maximize2Icon, Minimize2Icon, PartyPopperIcon, PlusIcon, UsersIcon } from "lucide-react";
@@ -107,19 +107,22 @@ export default function Calendar({ userId, users, nonWorkingDays = defaultNonWor
   });
   const invitationCount = inbox.data?.pending?.length ?? 0;
 
+  const refreshCalendar = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["calendar-meetings", userId] }),
+      queryClient.invalidateQueries({ queryKey: ["calendar-inbox", userId] }),
+    ]);
+  }, [queryClient, userId]);
+
   useEffect(() => {
     const socket = getSocket();
-    const refresh = () => {
-      void queryClient.invalidateQueries({ queryKey: ["calendar-meetings", userId] });
-      void queryClient.invalidateQueries({ queryKey: ["calendar-inbox", userId] });
-    };
-    socket.on("calendar:changed", refresh);
-    socket.on("connect", refresh);
+    socket.on("calendar:changed", refreshCalendar);
+    socket.on("connect", refreshCalendar);
     return () => {
-      socket.off("calendar:changed", refresh);
-      socket.off("connect", refresh);
+      socket.off("calendar:changed", refreshCalendar);
+      socket.off("connect", refreshCalendar);
     };
-  }, [queryClient, userId]);
+  }, [refreshCalendar]);
 
   useEffect(() => {
     writeJson(preferencesKey, { view, people, visiblePeople, showMine, colorSlots: Object.fromEntries(colorSlots) });
@@ -215,8 +218,7 @@ export default function Calendar({ userId, users, nonWorkingDays = defaultNonWor
       return false;
     } finally {
       rescheduling.current = false;
-      void queryClient.invalidateQueries({ queryKey: ["calendar-meetings", userId] });
-      void queryClient.invalidateQueries({ queryKey: ["calendar-inbox", userId] });
+      void refreshCalendar();
     }
   }
 
@@ -455,19 +457,11 @@ export default function Calendar({ userId, users, nonWorkingDays = defaultNonWor
         onClose={() => {
           if (dialog.fromInbox) setInboxOpen(true);
           setDialog(null);
-        }} onSuccess={message => setFeedback({ message })} onChanged={() => {
-          void queryClient.invalidateQueries({ queryKey: ["calendar-meetings", userId] });
-          void queryClient.invalidateQueries({ queryKey: ["calendar-inbox", userId] });
-        }} /></Suspense>}
+        }} onSuccess={message => setFeedback({ message })} onChanged={refreshCalendar} /></Suspense>}
       {inboxOpen && <Suspense fallback={<span role="status">{t("loading")}</span>}>
         <CalendarInvitationInbox data={inbox.data} loading={inbox.isPending} error={inbox.isError}
           onRetry={() => { void inbox.refetch(); }} onClose={() => setInboxOpen(false)}
-          onOpen={meeting => { setInboxOpen(false); openMeeting(meeting, true); }} onRespond={async () => {
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: ["calendar-meetings", userId] }),
-              queryClient.invalidateQueries({ queryKey: ["calendar-inbox", userId] }),
-            ]);
-          }} />
+          onOpen={meeting => { setInboxOpen(false); openMeeting(meeting, true); }} onRespond={refreshCalendar} />
       </Suspense>}
       {datePickerOpen && <Suspense fallback={<span role="status">{t("loading")}</span>}>
         <CalendarDatePicker date={activeDate} firstDay={firstWeekday}
