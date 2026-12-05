@@ -301,7 +301,9 @@ test("a burst of overdue reminders keeps every item and advances the entire queu
   await expect(alert).toContainText("11 more reminders due");
   const seen = new Set();
   for (let remaining = 12; remaining > 0; remaining--) {
-    if (remaining > 1) await expect(alert).toContainText(`${remaining - 1} more reminders due`);
+    if (remaining > 1) await expect(alert).toContainText(
+      remaining === 2 ? "1 more reminder due" : `${remaining - 1} more reminders due`,
+    );
     const text = await alert.locator('p[role="status"]').innerText();
     expect(seen.has(text)).toBe(false); seen.add(text);
     await alert.getByRole("button", { name: "Dismiss notification", exact: true }).click();

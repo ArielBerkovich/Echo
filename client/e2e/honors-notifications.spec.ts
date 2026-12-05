@@ -285,6 +285,7 @@ test("remembers dismissal across recipient browser contexts", async ({ page, bro
 
 test("opens the correct medal from a desktop notification click", async ({ page, honors }) => {
   await page.addInitScript(() => {
+    document.hasFocus = () => false;
     const alerts = [];
     let click;
     window.echoDesktopNotifications = {
