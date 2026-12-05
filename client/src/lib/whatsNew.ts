@@ -14,6 +14,28 @@ export type WhatsNewRelease = {
 // Keep release notes in the renderer so they work for air-gapped deployments
 // and always match the desktop binary that shipped them.
 const RELEASES: Record<string, WhatsNewRelease> = {
+  "0.65.0": {
+    id: "0.65.0",
+    title: "What's new in 0.65.0",
+    summary: "Plan your week with Echo Calendar, manage reminders, and recognize teammates with a familiar people picker.",
+    items: [
+      {
+        title: "Echo Calendar",
+        description: "Create meetings, invite teammates, and manage availability from your workspace.",
+        category: "New",
+      },
+      {
+        title: "Reminders",
+        description: "Set reminders for yourself and get notified about upcoming meetings and messages.",
+        category: "New",
+      },
+      {
+        title: "Medal giver picker",
+        description: "Choose medal recipients with Echo's people picker.",
+        category: "Improved",
+      },
+    ],
+  },
   "0.64.0": {
     id: "0.64.0",
     title: "What's new in 0.64.0",
