@@ -34,6 +34,7 @@ export default function CalendarReminderNotifications({ userId }: { userId: stri
     return t(minutes === 1 ? "calendarReminderStartsInOne" : "calendarReminderStartsIn")
       .replace("{minutes}", String(minutes));
   };
+  const time = new Intl.DateTimeFormat(language, { timeStyle: "short" });
 
   useEffect(() => {
     if (!enabled) {
@@ -53,7 +54,6 @@ export default function CalendarReminderNotifications({ userId }: { userId: stri
     for (const [key, startsAt] of nativeSeen) {
       if (startsAt <= now) nativeSeen.delete(key);
     }
-    const currentStarts = new Map(data.events.map(event => [event.id, event.startsAt]));
     const currentEvents = new Map(data.events.map(event => [event.id, event]));
     const incoming = data.events.filter(event => {
       const startsAt = Date.parse(event.startsAt);
@@ -71,10 +71,9 @@ export default function CalendarReminderNotifications({ userId }: { userId: stri
     });
     writeJson(nativeStorageKey, Object.fromEntries(nativeSeen));
     setAlerts(current => [...current
-      .filter(event => Date.parse(event.startsAt) > now && currentStarts.get(event.id) === event.startsAt)
+      .filter(event => Date.parse(event.startsAt) > now && currentEvents.get(event.id)?.startsAt === event.startsAt)
       .map(event => currentEvents.get(event.id) ?? event), ...incoming]
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)));
-    const time = new Intl.DateTimeFormat(language, { timeStyle: "short" });
     if (nativeIncoming.length) {
       const event = [...nativeIncoming].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
       const more = nativeIncoming.length - 1;
@@ -89,7 +88,6 @@ export default function CalendarReminderNotifications({ userId }: { userId: stri
 
   if (!enabled || !alerts.length) return null;
   const [next, ...queued] = alerts;
-  const time = new Intl.DateTimeFormat(language, { timeStyle: "short" });
   const dismiss = (id: string) => setAlerts(current => current.filter(item => item.id !== id));
   const openCalendar = (id: string) => { navigate(`/calendar?event=${encodeURIComponent(id)}`); dismiss(id); };
   return <aside className="calendar-reminder-alerts" aria-label={t("calendarReminders")}>
