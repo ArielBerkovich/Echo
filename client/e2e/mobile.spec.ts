@@ -38,8 +38,7 @@ test("keeps the workspace full-screen and usable on a phone", async ({ page }) =
   await expect(page.getByTestId("workspace-search")).toBeVisible();
   await expect(page.getByTestId("sidebar")).toBeVisible();
 
-  await page.getByTestId("sidebar-more").click();
-  await page.getByTestId("more-browse-channels").click();
+  await page.getByTestId("rail-browse").click();
   await expect(page.getByTestId("channel-browser")).toBeVisible();
   await page.getByTestId("rail-home").click();
   await expect(page.getByTestId("sidebar")).toBeVisible();
