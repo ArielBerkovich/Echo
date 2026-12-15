@@ -1,4 +1,4 @@
-const WINDOWS_PATH = /^(?:[a-z]:\\(?:[^\\/:<>"|?*\x00-\x1f]+\\)*[^\\/:<>"|?*\x00-\x1f]*|\\\\[^\\/:<>"|?*\x00-\x1f]+\\[^\\/:<>"|?*\x00-\x1f]+(?:\\[^\\/:<>"|?*\x00-\x1f]+)*)$/i;
+const WINDOWS_PATH = /^(?:[a-z]:\\(?:[^\\/:<>"|?*\x00-\x1f]+\\)*[^\\/:<>"|?*\x00-\x1f]*|\\\\[^\\/:<>"|?*\x00-\x1f]+\\[^\\/:<>"|?*\x00-\x1f]+(?:\\[^\\/:<>"|?*\x00-\x1f]+)*(?:\\)?)$/i;
 export const WINDOWS_PATH_PROTOCOL = "echo-path";
 
 export function pastedWindowsPath(text: string) {

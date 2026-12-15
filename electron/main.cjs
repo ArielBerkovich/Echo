@@ -466,7 +466,7 @@ ipcMain.handle("echo:open-windows-path", async (event, value) => {
   if (process.platform !== "win32" || !contents || frame !== contents.mainFrame || !trusted) {
     return { ok: false, error: "Unsupported platform or window" };
   }
-  const windowsPath = /^(?:[a-z]:\\(?:[^\\/:<>"|?*\x00-\x1f]+\\)*[^\\/:<>"|?*\x00-\x1f]*|\\\\[^\\/:<>"|?*\x00-\x1f]+\\[^\\/:<>"|?*\x00-\x1f]+(?:\\[^\\/:<>"|?*\x00-\x1f]+)*)$/i;
+  const windowsPath = /^(?:[a-z]:\\(?:[^\\/:<>"|?*\x00-\x1f]+\\)*[^\\/:<>"|?*\x00-\x1f]*|\\\\[^\\/:<>"|?*\x00-\x1f]+\\[^\\/:<>"|?*\x00-\x1f]+(?:\\[^\\/:<>"|?*\x00-\x1f]+)*(?:\\)?)$/i;
   if (typeof value !== "string" || !windowsPath.test(value)) {
     return { ok: false, error: "Invalid Windows path" };
   }
