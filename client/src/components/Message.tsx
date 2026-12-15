@@ -102,6 +102,7 @@ function Message({
 }) {
   const { t, language } = useI18n();
   const reminderActions = useReminderActions();
+  const windowsPathLabel = window.echoDesktopConfig?.openWindowsPath ? t("openWindowsPath") : undefined;
   const direction = languageDirection(language);
   const isMine = m.author?.id === currentUserId;
   const forwardedOrigin = m.forwardedFrom
@@ -230,8 +231,8 @@ function Message({
       onClick={onBodyClick}
       onContextMenu={onBodyContextMenu}
     >
-      {cardMarkup?.before && <div dangerouslySetInnerHTML={{ __html: renderMarkdown(cardMarkup.before) }} />}
-      {!cardMarkup && m.body && <div dangerouslySetInnerHTML={{ __html: decorateGroupMentions(renderMarkdown(displayGroupMentions(m.body, m.mentionedGroups), { mentionedChannels: m.mentionedChannels, workItems: m.workItems }), m.mentionedGroups) }} />}
+      {cardMarkup?.before && <div dangerouslySetInnerHTML={{ __html: renderMarkdown(cardMarkup.before, { windowsPathLabel }) }} />}
+      {!cardMarkup && m.body && <div dangerouslySetInnerHTML={{ __html: decorateGroupMentions(renderMarkdown(displayGroupMentions(m.body, m.mentionedGroups), { mentionedChannels: m.mentionedChannels, workItems: m.workItems, windowsPathLabel }), m.mentionedGroups) }} />}
       {m.editedAt && <span className="edited-label"> ({t("edited")})</span>}
       {messageCard && <Card card={messageCard} usersById={usersById} />}
     </div>
@@ -330,6 +331,16 @@ function Message({
 
   // Open a profile when an @mention pill in the rendered body is clicked.
   function onBodyClick(e) {
+    const windowsPath = e.target.closest?.("a[data-windows-path]");
+    if (windowsPath && window.echoDesktopConfig?.openWindowsPath) {
+      e.preventDefault();
+      e.stopPropagation();
+      const showError = () => onToast?.({ message: t("openWindowsPathFailed"), tone: "error" });
+      void window.echoDesktopConfig.openWindowsPath(decodeURIComponent(windowsPath.dataset.windowsPath)).then((result) => {
+        if (!result.ok) showError();
+      }, showError);
+      return;
+    }
     const groupPill = e.target.closest?.(".mention--group[data-group-id]");
     if (groupPill) {
       e.preventDefault();
@@ -359,7 +370,7 @@ function Message({
 
   function onBodyContextMenu(e) {
     const link = e.target.closest?.("a[href]");
-    if (!link) return;
+    if (!link || link.hasAttribute("data-windows-path")) return;
     e.preventDefault();
     const menuWidth = 176;
     const menuHeight = 94;

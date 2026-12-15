@@ -32,6 +32,9 @@ contextBridge.exposeInMainWorld("echoDesktopConfig", {
   toggleFullscreen() {
     return ipcRenderer.invoke("echo:toggle-fullscreen");
   },
+  ...(process.platform === "win32" && {
+    openWindowsPath: (value) => ipcRenderer.invoke("echo:open-windows-path", value),
+  }),
   onFullscreenChange(handler) {
     const listener = (_event, fullScreen) => handler(Boolean(fullScreen));
     ipcRenderer.on("echo:fullscreen-changed", listener);

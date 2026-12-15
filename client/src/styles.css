@@ -19024,3 +19024,8 @@ html[data-theme="calm"] .channel-list::-webkit-scrollbar-track {
 @media (prefers-reduced-motion: reduce) {
   .reminder-alert, .reminder-alert-stack, .calendar-reminder-alert { animation: none; }
 }
+
+.markdown .windows-file-path {
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
