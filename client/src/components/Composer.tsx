@@ -1037,6 +1037,10 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     const url = linkDraft.url.trim();
     if (!url) return;
     const path = pastedWindowsPath(url) || windowsPathFromHref(url);
+    if (path && !window.echoDesktopConfig?.openWindowsPath) {
+      onToast?.({ message: t("windowsPathLinksWindowsOnly"), tone: "error" });
+      return;
+    }
     const href = path ? windowsPathHref(path) : /^(https?:\/\/|mailto:)/i.test(url) ? url : `https://${url}`;
     const label = (linkDraft.text.trim() || url).trim();
     editor?.chain()
