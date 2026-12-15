@@ -7649,6 +7649,29 @@ html[data-interface-direction="rtl"] .message .msg-menu {
   display: flex;
   flex-direction: column;
 }
+.settings-content-analytics { display: block; }
+.admin-analytics { width: 100%; max-width: 1080px; margin: 0 auto; color: var(--text); }
+.admin-analytics-header,.admin-analytics-health-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.admin-analytics-header h2,.admin-analytics-panel h3 { margin: 0; color: var(--text); }
+.admin-analytics-header p,.admin-analytics-panel p { margin: 5px 0 12px; color: var(--muted); font-size: 12px; }
+.admin-analytics-header label { display: grid; gap: 5px; color: var(--muted); font-size: 11px; }
+.admin-analytics-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.admin-analytics-card,.admin-analytics-panel { padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.admin-analytics-card span,.admin-analytics-health-grid span { display: block; color: var(--muted); font-size: 12px; }
+.admin-analytics-card strong { display: block; margin-top: 6px; font-size: 24px; font-variant-numeric: tabular-nums; }
+.admin-analytics-card small,.admin-analytics-list small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
+.admin-analytics-panel { margin-top: 14px; }
+.admin-analytics-chart { height: 140px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(2px,1fr); align-items: end; gap: 3px; padding-top: 8px; border-bottom: 1px solid var(--border); direction: ltr; }
+.admin-analytics-bar-slot { height: 100%; display: flex; align-items: flex-end; }
+.admin-analytics-bar { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; opacity: .8; }
+.admin-analytics-axis { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: 10px; }
+.admin-analytics-list { padding: 0; margin: 0; list-style: none; }
+.admin-analytics-list li { display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-top: 1px solid var(--border); font-size: 13px; }
+.admin-analytics-health-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 8px; }
+.admin-analytics-health-grid>div { padding: 9px; background: var(--surface-2); border-radius: 8px; }
+.admin-analytics-health-grid strong { display: block; margin-top: 5px; font-size: 13px; }
+.admin-analytics-footnote { margin-top: 10px; color: var(--muted); font-size: 11px; }
+.admin-analytics-error { color: var(--danger,#c23b3b); }
 .settings-profile-fields {
   width: 100%;
   display: flex;

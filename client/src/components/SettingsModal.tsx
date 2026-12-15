@@ -1,8 +1,9 @@
 import { defaultNonWorkingDays } from "../lib/calendarMeetings.js";
+import AdminAnalytics from "./AdminAnalytics.js";
 import AIIntegration from "./AIIntegration.js";
 import AzureWorkItemsIntegration from "./AzureWorkItemsIntegration.js";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AwardIcon, Building2Icon, CalendarDaysIcon, CheckIcon, ChevronDownIcon, Code2Icon, DownloadIcon, GitPullRequestIcon, KeyboardIcon, Maximize2Icon, Minimize2Icon, PaletteIcon, PlusIcon, PlugZapIcon, SlidersHorizontalIcon, UserRoundIcon, WebhookIcon, XIcon } from "lucide-react";
+import { ActivityIcon, AwardIcon, Building2Icon, CalendarDaysIcon, CheckIcon, ChevronDownIcon, Code2Icon, DownloadIcon, GitPullRequestIcon, KeyboardIcon, Maximize2Icon, Minimize2Icon, PaletteIcon, PlusIcon, PlugZapIcon, SlidersHorizontalIcon, UserRoundIcon, WebhookIcon, XIcon } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { api, getBackendUrl } from "../api.js";
@@ -38,6 +39,7 @@ const SETTINGS_TABS = [
   { id: "appearance", label: "Appearance", Icon: PaletteIcon },
   { id: "preferences", label: "Preferences", Icon: SlidersHorizontalIcon },
   { id: "workspace", label: "Workspace", Icon: Building2Icon, adminOnly: true },
+  { id: "analytics", label: "Analytics", Icon: ActivityIcon, adminOnly: true },
   { id: "honors", label: "Echo Honors", Icon: AwardIcon, adminOnly: true },
   { id: "integrations", label: "Integrations", Icon: GitPullRequestIcon, adminOnly: true },
   { id: "desktop", label: "Desktop", Icon: DownloadIcon },
@@ -333,6 +335,7 @@ export default function SettingsModal({
     appearance: t("appearance"),
     preferences: t("preferences"),
     workspace: t("workspace"),
+    analytics: t("analytics"),
     honors: "Echo Honors",
     integrations: t("integrations"),
     desktop: t("desktop"),
@@ -1017,6 +1020,8 @@ export default function SettingsModal({
             </div>
           </section>}
 
+
+          {activeTab === "analytics" && user.isAdmin && <AdminAnalytics />}
 
           {activeTab === "integrations" && user.isAdmin && <section className="integration-page">
             <div className="integration-page-heading">

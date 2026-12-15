@@ -11,9 +11,71 @@ import { sendMessage } from "../services/messageService.js";
 import { emitToChannel, emitAll } from "../realtime.js";
 import { listDirectoryUsers } from "../services/userDirectoryService.js";
 import { parsePage } from "../lib/page.js";
+import { activeConnections, httpRequests, processUptime, socketErrors } from "../metrics.js";
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
+
+adminRouter.get("/analytics", async (req, res) => {
+  const daysText = String(req.query.days ?? "30");
+  if (!["7", "30", "90"].includes(daysText)) return res.status(400).json({ error: "days must be 7, 30, or 90" });
+  const days = Number(daysText);
+  const now = new Date();
+  const start = new Date(now);
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - days + 1);
+  const previousEnd = new Date(start.getTime() - 1);
+  const previousStart = new Date(start);
+  previousStart.setUTCDate(previousStart.getUTCDate() - days);
+  const messageFilter = { kind: { $ne: "system" } };
+  const periodFilter = { ...messageFilter, createdAt: { $gte: start, $lte: now } };
+  const excludedUsers = await User.find({ $or: [{ isAdmin: true }, { username: "system" }] }).distinct("_id");
+  const [allTimeMessages, periodMessages, previousPeriodMessages, activeUsers, activeChannels, newUsers, newChannels, daily, topChannels, uptime, connections, httpMetric, socketMetric] = await Promise.all([
+    Message.countDocuments(messageFilter),
+    Message.countDocuments(periodFilter),
+    Message.countDocuments({ ...messageFilter, createdAt: { $gte: previousStart, $lte: previousEnd } }),
+    Message.distinct("author", { ...periodFilter, author: { $nin: excludedUsers } }),
+    Message.aggregate([
+      { $match: periodFilter }, { $group: { _id: "$channel" } },
+      { $lookup: { from: Channel.collection.name, localField: "_id", foreignField: "_id", as: "channel" } },
+      { $unwind: "$channel" }, { $match: { "channel.type": { $in: ["public", "private"] }, "channel.isArchived": { $ne: true } } }, { $count: "count" },
+    ]),
+    User.countDocuments({ username: { $ne: "system" }, isAdmin: { $ne: true }, createdAt: { $gte: start, $lte: now } }),
+    Channel.countDocuments({ type: { $in: ["public", "private"] }, isArchived: { $ne: true }, createdAt: { $gte: start, $lte: now } }),
+    Message.aggregate([
+      { $match: periodFilter },
+      { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } }, messages: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+    ]),
+    Message.aggregate([
+      { $match: periodFilter }, { $group: { _id: "$channel", messages: { $sum: 1 } } },
+      { $lookup: { from: Channel.collection.name, localField: "_id", foreignField: "_id", as: "channel" } },
+      { $unwind: "$channel" }, { $match: { "channel.type": { $in: ["public", "private"] }, "channel.isArchived": { $ne: true } } },
+      { $sort: { messages: -1, "channel.name": 1 } }, { $limit: 8 },
+      { $project: { _id: 0, id: { $toString: "$channel._id" }, name: "$channel.name", type: "$channel.type", messages: 1, members: { $size: "$channel.members" } } },
+    ]),
+    processUptime.get(), activeConnections.get(), httpRequests.get(), socketErrors.get(),
+  ]);
+  const counts = new Map(daily.map((row) => [row._id, row.messages]));
+  const series = Array.from({ length: days }, (_, index) => {
+    const date = new Date(start);
+    date.setUTCDate(start.getUTCDate() + index);
+    const key = date.toISOString().slice(0, 10);
+    return { date: key, messages: counts.get(key) || 0 };
+  });
+  res.json({
+    generatedAt: now.toISOString(), periodDays: days,
+    summary: { allTimeMessages, periodMessages, previousPeriodMessages, activeUsers: activeUsers.length, activeChannels: activeChannels[0]?.count || 0, newUsers, newChannels },
+    daily: series, topChannels,
+    health: {
+      database: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+      uptimeSeconds: Math.round(uptime.values?.[0]?.value || 0),
+      activeConnections: Math.round(connections.values?.[0]?.value || 0),
+      http5xxSinceStart: (httpMetric.values || []).reduce((sum, metric) => sum + (Number(metric.labels?.status_code) >= 500 ? metric.value : 0), 0),
+      socketErrorsSinceStart: (socketMetric.values || []).reduce((sum, metric) => sum + metric.value, 0),
+    },
+  });
+});
 
 // Admin management must find hidden accounts and users beyond the client's
 // initial directory page. Ordinary discovery searches still exclude hidden users.
