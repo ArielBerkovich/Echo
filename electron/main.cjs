@@ -453,6 +453,27 @@ ipcMain.handle("echo:toggle-fullscreen", () => {
   return { ok: true, fullScreen };
 });
 
+ipcMain.handle("echo:open-windows-path", async (event, value) => {
+  const contents = mainWindow?.webContents;
+  const frame = event.senderFrame;
+  const appUrl = new URL(frame?.url || "about:blank");
+  appUrl.hash = "";
+  appUrl.search = "";
+  const expectedUrl = process.env.ELECTRON_START_URL;
+  const trusted = expectedUrl && !app.isPackaged
+    ? isAppUrl(appUrl.href, expectedUrl)
+    : appUrl.href === require("node:url").pathToFileURL(path.join(clientDistPath(), "index.html")).href;
+  if (process.platform !== "win32" || !contents || frame !== contents.mainFrame || !trusted) {
+    return { ok: false, error: "Unsupported platform or window" };
+  }
+  const windowsPath = /^(?:[a-z]:\\(?:[^\\/:<>"|?*\x00-\x1f]+\\)*[^\\/:<>"|?*\x00-\x1f]*|\\\\[^\\/:<>"|?*\x00-\x1f]+\\[^\\/:<>"|?*\x00-\x1f]+(?:\\[^\\/:<>"|?*\x00-\x1f]+)*(?:\\)?)$/i;
+  if (typeof value !== "string" || !windowsPath.test(value)) {
+    return { ok: false, error: "Invalid Windows path" };
+  }
+  const error = await shell.openPath(value);
+  return error ? { ok: false, error } : { ok: true };
+});
+
 ipcMain.on("echo:show-notification", (event, { id, title, body, tag } = {}) => {
   // Keep this check in the privileged process so renderer focus races cannot
   // cause an alert while the desktop window is active.
