@@ -45,6 +45,7 @@ export function markdownTextToComposerHtml(text) {
   const sanitized = purifier.sanitize(html, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
+    ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix|echo-path):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
   });
 
   // Marked wraps even a plain one-line paste in <p>. Inside the contenteditable

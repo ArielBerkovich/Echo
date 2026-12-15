@@ -1,3 +1,4 @@
+import { pastedWindowsPath, windowsPathFromHref, windowsPathHref, WINDOWS_PATH_PROTOCOL } from "../lib/windowsPathLink.js";
 import { Suspense, forwardRef, lazy, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -334,6 +335,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   const [retroDraft, setRetroDraft] = useState(null);
   const surveyOptionsListRef = useRef(null);
   const emojiToggleRef = useRef(null);
+  const [pathSuggestion, setPathSuggestion] = useState(null);
   const [pastePrompt, setPastePrompt] = useState(null); // { text, byteLength, tooLong, tooLarge }
   const [pasteBlockedNotice, setPasteBlockedNotice] = useState(null);
   const [editorState, setEditorState] = useState({
@@ -438,6 +440,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
         trailingNode: false,
+        link: { protocols: [WINDOWS_PATH_PROTOCOL], openOnClick: false },
       }),
       CustomEmoji,
       GroupMention,
@@ -468,7 +471,10 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     onCreate: ({ editor: currentEditor }) => {
       if (composerMountedRef.current && !currentEditor.isDestroyed) syncEditorState(currentEditor);
     },
-    onUpdate: ({ editor: currentEditor }) => syncEditorState(currentEditor),
+    onUpdate: ({ editor: currentEditor }) => {
+      setPathSuggestion(null);
+      syncEditorState(currentEditor);
+    },
     onBlur: () => setMention(null),
     onSelectionUpdate: ({ editor: currentEditor }) => {
       syncParagraphDirections(currentEditor);
@@ -893,7 +899,33 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
       setPastePrompt({ text, byteLength, tooLong: text.length > MAX_MESSAGE_CHARACTERS, tooLarge: false });
       return;
     }
+    const path = pastedWindowsPath(text);
+    if (path && window.echoDesktopConfig?.openWindowsPath && editor && !editor.isActive("codeBlock") && !editor.isActive("markdownSection") && !editor.isActive("code")) {
+      const { from } = editor.state.selection;
+      if (editor.commands.insertContent({ type: "text", text, marks: [] })) {
+        const to = editor.state.selection.to;
+        if (editor.state.doc.textBetween(from, to) === text) {
+          setPathSuggestion({ path, from, to, doc: editor.state.doc });
+        }
+      }
+      return;
+    }
     insertPastedContent(text);
+  }
+
+  function insertWindowsPathLink() {
+    if (editor && pathSuggestion?.doc === editor.state.doc) {
+      const { from, to, path } = pathSuggestion;
+      editor.chain().focus()
+        .insertContentAt({ from, to }, [
+          { type: "text", text: path, marks: [{ type: "link", attrs: { href: windowsPathHref(path) } }] },
+          { type: "text", text: " " },
+        ])
+        .setTextSelection(from + path.length + 1)
+        .unsetLink()
+        .run();
+    }
+    setPathSuggestion(null);
   }
 
   function insertPastedContent(text) {
@@ -1004,14 +1036,20 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     if (!linkDraft) return;
     const url = linkDraft.url.trim();
     if (!url) return;
-    const href = /^(https?:\/\/|mailto:)/i.test(url) ? url : `https://${url}`;
+    const path = pastedWindowsPath(url) || windowsPathFromHref(url);
+    const href = path ? windowsPathHref(path) : /^(https?:\/\/|mailto:)/i.test(url) ? url : `https://${url}`;
     const label = (linkDraft.text.trim() || url).trim();
     editor?.chain()
       .focus()
       .insertContentAt(
         { from: linkDraft.from, to: linkDraft.to },
-        { type: "text", text: `${label} `, marks: [{ type: "link", attrs: { href } }] }
+        [
+          { type: "text", text: label, marks: [{ type: "link", attrs: { href } }] },
+          { type: "text", text: " " },
+        ]
       )
+      .setTextSelection(linkDraft.from + label.length + 1)
+      .unsetLink()
       .run();
     setLinkDraft(null);
   }
@@ -1408,6 +1446,16 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
             <ChevronRight size={15} strokeWidth={2.2} aria-hidden="true" />
           </span>
         </button>
+      )}
+
+      {pathSuggestion && editor && pathSuggestion.doc === editor.state.doc && (
+        <div className="composer-paste-prompt" aria-label={t("fileOrFolderPathDetected")} data-testid="composer-path-suggestion">
+          <span>{t("fileOrFolderPathDetected")}</span>
+          <div className="composer-paste-actions">
+            <button type="button" className="btn-primary" onClick={insertWindowsPathLink}>{t("makePathLink")}</button>
+            <button type="button" className="composer-paste-dismiss" onClick={() => setPathSuggestion(null)}>{t("keepPathText")}</button>
+          </div>
+        </div>
       )}
 
       {pastePrompt && (
