@@ -463,4 +463,5 @@ export const api = {
     request(`/admin/users/${userId}/reset-password`, { method: "POST" }),
   adminIssuePasswordHelp: (messageId) =>
     request(`/admin/password-help/${messageId}/issue`, { method: "POST" }),
+  adminAnalytics: (days = 30) => request(`/admin/analytics?days=${encodeURIComponent(days)}`),
 };
