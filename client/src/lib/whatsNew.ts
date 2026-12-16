@@ -14,6 +14,23 @@ export type WhatsNewRelease = {
 // Keep release notes in the renderer so they work for air-gapped deployments
 // and always match the desktop binary that shipped them.
 const RELEASES: Record<string, WhatsNewRelease> = {
+  "0.66.0": {
+    id: "0.66.0",
+    title: "What's new in 0.66.0",
+    summary: "Review workspace activity and open shared file and folder links in the Windows desktop app.",
+    items: [
+      {
+        title: "Workspace analytics",
+        description: "Admins can view message trends, active users and channels, and system health in Settings.",
+        category: "New",
+      },
+      {
+        title: "Windows file and folder links",
+        description: "Open shared Windows file and folder paths directly from messages in the Windows desktop app.",
+        category: "New",
+      },
+    ],
+  },
   "0.65.0": {
     id: "0.65.0",
     title: "What's new in 0.65.0",
