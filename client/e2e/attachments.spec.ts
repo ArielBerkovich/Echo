@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { channelRow, messageById, requestAsToken, seedWorkspaceFixture, uniqueSuffix, uploadAsToken } from "./helpers.js";
+import { channelRow, messageById, messageByText, requestAsToken, seedWorkspaceFixture, uniqueSuffix, uploadAsToken } from "./helpers.js";
 
 let fixture: Awaited<ReturnType<typeof seedWorkspaceFixture>>;
 
@@ -297,4 +297,113 @@ test("focuses and navigates the files panel search with the keyboard", async ({ 
   await expect(page).toHaveURL(new RegExp(`message=${embeddedMessage.message.id}`));
   await expect(messageById(page, embeddedMessage.message.id)).toBeVisible();
   expect(prefixMessage.message.id).not.toBe(embeddedMessage.message.id);
+});
+
+test.describe("unsent attachments", () => {
+  const image = {
+    name: "draft-image.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  };
+  const file = { name: "draft-notes.txt", mimeType: "text/plain", buffer: Buffer.from("draft notes", "utf8") };
+
+  test("stay with their conversation when switching channels", async ({ page }) => {
+    await page.goto(`/channels/${fixture.generalChannel.id}`);
+    const body = `Draft with files ${uniqueSuffix("draft")}`;
+    const editor = page.getByTestId("composer-editor");
+    const pending = page.locator(".pending-att");
+    await editor.fill(body);
+    await page.getByTestId("composer-attachments").setInputFiles([image, file]);
+    await expect(pending).toHaveCount(2);
+    await expect(page.getByTestId("composer-send")).toBeEnabled();
+
+    await channelRow(page, fixture.projectChannel.name).click();
+    await expect(page.getByTestId("channel-title")).toContainText(fixture.projectChannel.name);
+    await expect(pending).toHaveCount(0);
+
+    await channelRow(page, "general").click();
+    await expect(editor).toHaveText(body);
+    await expect(pending).toHaveCount(2);
+    await expect.poll(() => pending.locator(`img[alt="${image.name}"]`).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+    await expect(page.locator(".pending-file-name")).toHaveText(file.name);
+
+    await page.getByTestId("composer-send").click();
+    await expect(messageByText(page, body)).toHaveCount(1);
+    await expect(messageByText(page, body).locator(`img[alt="${image.name}"]`)).toBeVisible();
+    await expect(messageByText(page, body)).toContainText(file.name);
+    await expect(pending).toHaveCount(0);
+
+    await channelRow(page, fixture.projectChannel.name).click();
+    await channelRow(page, "general").click();
+    await expect(pending).toHaveCount(0);
+  });
+
+  test("finish uploading while another channel is open", async ({ page }) => {
+    let releaseUpload = () => {};
+    const uploadHeld = new Promise<void>((resolve) => { releaseUpload = resolve; });
+    await page.route("**/api/uploads", async (route) => {
+      await uploadHeld;
+      await route.continue();
+    });
+    await page.goto(`/channels/${fixture.generalChannel.id}`);
+    const pending = page.locator(".pending-att:not(.uploading)");
+    const uploading = page.locator(".pending-att.uploading");
+    await page.getByTestId("composer-attachments").setInputFiles(file);
+    await expect(uploading).toBeVisible();
+
+    await channelRow(page, fixture.projectChannel.name).click();
+    await expect(page.getByTestId("channel-title")).toContainText(fixture.projectChannel.name);
+    await expect(uploading).toHaveCount(0);
+
+    // Returning early still shows the upload and blocks an incomplete send.
+    await channelRow(page, "general").click();
+    await expect(uploading).toBeVisible();
+    await expect(page.getByTestId("composer-send")).toBeDisabled();
+
+    await channelRow(page, fixture.projectChannel.name).click();
+    await expect(uploading).toHaveCount(0);
+    const uploaded = page.waitForResponse("**/api/uploads");
+    releaseUpload();
+    await uploaded;
+
+    await channelRow(page, "general").click();
+    await expect(pending).toHaveCount(1);
+    await expect(page.getByTestId("composer-send")).toBeEnabled();
+    await page.getByTestId("composer-send").click();
+    await expect(page.locator(".message").filter({ hasText: file.name }).last()).toBeVisible();
+    await expect(pending).toHaveCount(0);
+  });
+
+  test("survive editing another message", async ({ page }) => {
+    await page.goto(`/channels/${fixture.generalChannel.id}`);
+    const sent = `Edit target ${uniqueSuffix("draft")}`;
+    const draft = "Draft waiting under an edit";
+    const editor = page.getByTestId("composer-editor");
+    const pending = page.locator(".pending-att");
+    await editor.fill(sent);
+    await editor.press("Enter");
+    const message = messageByText(page, sent);
+    await expect(message).toBeVisible();
+
+    await editor.fill(draft);
+    await page.getByTestId("composer-attachments").setInputFiles(file);
+    await expect(pending).toHaveCount(1);
+    await expect(page.getByTestId("composer-send")).toBeEnabled();
+
+    await message.hover();
+    await page.getByTestId(/-actions$/).getByTitle("More message actions").click();
+    await page.getByRole("menuitem", { name: "Edit message" }).click();
+    await expect(page.getByTestId("composer-editing")).toBeVisible();
+    await expect(pending).toHaveCount(0);
+    await editor.fill(`${sent} updated`);
+    await page.getByTestId("composer-send").click();
+
+    await expect(message).toContainText("updated");
+    await expect(message).not.toContainText(file.name);
+    await expect(editor).toHaveText(draft);
+    await expect(page.locator(".pending-file-name")).toHaveText(file.name);
+  });
 });

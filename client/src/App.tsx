@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { api, consumeRhssoCallback, getToken, restoreNativeToken, setToken, subscribeAuthExpired } from "./api.js";
 import { disconnectSocket } from "./socket.js";
+import { clearDraftAttachments } from "./lib/attachmentStore.js";
 import { useRealtime } from "./lib/useRealtime.js";
 import { useAnnualCelebration } from "./lib/useAnnualCelebration.js";
 import { useActivityReads } from "./lib/useActivityReads.js";
@@ -945,6 +946,7 @@ export default function App() {
     sessionStorage.setItem("echo.ssoBypass", "true");
     setToken(null);
     disconnectSocket();
+    clearDraftAttachments();
     queryClient.clear();
     restoredUserRef.current = null;
     setUser(null);

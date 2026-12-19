@@ -401,7 +401,12 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     clearAttachments,
     replacePending,
     editPending,
-  } = useAttachments({ captureScreenDrops, onError });
+  } = useAttachments({
+    captureScreenDrops,
+    onError,
+    // Message edits stage their own attachments, leaving the unsent draft alone.
+    draftKey: showAttachments && !editing ? draftStorageKey(channel.id, isThread) : null,
+  });
   const [imageToEdit, setImageToEdit] = useState(null);
 
   const isDm = channel.type === "dm";
@@ -548,7 +553,6 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
         ...current,
         canSend: hasSendableContent(editor),
       }));
-      replacePending([]);
       draftReadyRef.current = true;
       return;
     }
@@ -1205,7 +1209,8 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     setMention(null);
     setEmojiOpen(false);
     const key = draftStorageKey(channel.id, isThread);
-    if (key) writeString(key, null);
+    // Saving an edit must not discard the draft waiting underneath it.
+    if (key && !editing) writeString(key, null);
   }
 
   // Format a Date as a local "YYYY-MM-DDTHH:MM:SS" string for <input datetime-local>.
