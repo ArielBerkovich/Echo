@@ -563,6 +563,8 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     requestAnimationFrame(() => {
       if (!editor.isDestroyed) editor.commands.focus("end");
     });
+    // A cancelled edit must not leave the message's files staged for a reply.
+    return () => replacePending([]);
   }, [channel.id, editor, editing?.id, initialContent, isThread, replacePending]);
   const { canSend = false, ...active } = editorState;
 

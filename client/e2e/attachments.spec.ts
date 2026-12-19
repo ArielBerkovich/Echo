@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { channelRow, messageById, messageByText, requestAsToken, seedWorkspaceFixture, uniqueSuffix, uploadAsToken } from "./helpers.js";
+import { channelRow, messageById, messageByText, requestAsToken, seedWorkspaceFixture, threadPanel, uniqueSuffix, uploadAsToken } from "./helpers.js";
 
 let fixture: Awaited<ReturnType<typeof seedWorkspaceFixture>>;
 
@@ -297,6 +297,40 @@ test("focuses and navigates the files panel search with the keyboard", async ({ 
   await expect(page).toHaveURL(new RegExp(`message=${embeddedMessage.message.id}`));
   await expect(messageById(page, embeddedMessage.message.id)).toBeVisible();
   expect(prefixMessage.message.id).not.toBe(embeddedMessage.message.id);
+});
+
+test("cancelling a thread edit does not leave its attachments in the reply", async ({ page }) => {
+  const root = fixture.messages.threadRoot;
+  const { attachments } = await uploadAsToken(page, fixture.alice.token, {
+    name: "already-sent.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("already sent", "utf8"),
+  });
+  const { message: reply } = await requestAsToken(page, fixture.alice.token, "/messages/upsert", {
+    method: "POST",
+    body: {
+      channelId: fixture.projectChannel.id,
+      parentId: root.id,
+      body: `Reply with a file ${uniqueSuffix("thread")}`,
+      attachments,
+    },
+  });
+  await page.goto(`/channels/${fixture.projectChannel.id}`);
+  await page.getByTestId(`message-${root.id}-reply-count`).click();
+  const panel = threadPanel(page);
+  const pending = panel.locator(".pending-att");
+  await panel.getByTestId(`message-${reply.id}`).hover();
+  await page.getByTestId(`message-${reply.id}-actions`).getByTitle("More message actions").click();
+  await page.getByRole("menuitem", { name: "Edit message" }).click();
+  await expect(pending).toHaveCount(1);
+
+  await panel.getByTestId("composer-editing").getByRole("button", { name: "Cancel" }).click();
+
+  await expect(panel.getByTestId("composer-editing")).toHaveCount(0);
+  await expect(panel.getByTestId("composer-editor")).toHaveText("");
+  await expect(pending).toHaveCount(0);
+  await expect(panel.getByTestId("composer-send")).toBeDisabled();
+  await expect(panel.getByTestId(`message-${reply.id}`)).toContainText("already-sent.txt");
 });
 
 test.describe("unsent attachments", () => {
