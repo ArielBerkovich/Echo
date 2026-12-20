@@ -17,6 +17,12 @@ function request(page, method, path, options) {
   return page.request[method](apiRequestUrl(path), options);
 }
 
+export function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
 export function uniqueSuffix(prefix = "e2e") {
   return `${prefix}-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
 }

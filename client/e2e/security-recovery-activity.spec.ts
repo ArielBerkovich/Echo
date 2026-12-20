@@ -1,5 +1,6 @@
 import { expect, test, type WebSocketRoute } from "@playwright/test";
 import {
+  deferred,
   messageById,
   messageByText,
   openLocalAuth,
@@ -126,10 +127,9 @@ test("recovers failed uploads without losing the draft or duplicating the eventu
 test("preserves an offline send draft and its attachments, then sends it exactly once after reconnection", async ({ page }) => {
   let activeSocket: WebSocketRoute | undefined;
   let offline = false;
-  let releaseReconnect = () => {};
-  const reconnectHeld = new Promise<void>((resolve) => { releaseReconnect = resolve; });
+  const reconnect = deferred();
   await page.routeWebSocket("**/socket.io/**", async (socket) => {
-    if (offline) await reconnectHeld;
+    if (offline) await reconnect.promise;
     activeSocket = socket;
     socket.connectToServer();
   });
@@ -139,7 +139,9 @@ test("preserves an offline send draft and its attachments, then sends it exactly
   const editor = page.getByTestId("composer-editor");
   await editor.fill(body);
   await page.getByTestId("composer-attachments").setInputFiles({
-    name: "offline.png", mimeType: "image/png", buffer: ONE_BY_ONE_PNG,
+    name: "offline.png",
+    mimeType: "image/png",
+    buffer: ONE_BY_ONE_PNG,
   });
   await expect(page.getByTestId("composer-send")).toBeEnabled();
 
@@ -156,7 +158,7 @@ test("preserves an offline send draft and its attachments, then sends it exactly
     await expect(messageByText(page, body)).toHaveCount(0);
 
     offline = false;
-    releaseReconnect();
+    reconnect.resolve();
     await expect(page.getByTestId("connection-banner")).toHaveCount(0, { timeout: 20_000 });
     await page.getByTestId("composer-send").click();
     await expect(messageByText(page, body)).toHaveCount(1);
@@ -164,7 +166,7 @@ test("preserves an offline send draft and its attachments, then sends it exactly
     await expect(page.locator(".pending-att")).toHaveCount(0);
   } finally {
     offline = false;
-    releaseReconnect();
+    reconnect.resolve();
   }
 });
 
