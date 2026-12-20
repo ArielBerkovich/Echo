@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type WebSocketRoute } from "@playwright/test";
 import {
   messageById,
   messageByText,
@@ -123,26 +123,48 @@ test("recovers failed uploads without losing the draft or duplicating the eventu
   expect(uploadAttempts).toBe(2);
 });
 
-test("preserves an offline send draft and sends it exactly once after reconnection", async ({ page }) => {
+test("preserves an offline send draft and its attachments, then sends it exactly once after reconnection", async ({ page }) => {
+  let activeSocket: WebSocketRoute | undefined;
+  let offline = false;
+  let releaseReconnect = () => {};
+  const reconnectHeld = new Promise<void>((resolve) => { releaseReconnect = resolve; });
+  await page.routeWebSocket("**/socket.io/**", async (socket) => {
+    if (offline) await reconnectHeld;
+    activeSocket = socket;
+    socket.connectToServer();
+  });
   await page.goto("/");
+  await expect(page.getByTestId("channel-view")).toHaveAttribute("data-channel-joined", "true");
   const body = `Offline retry ${uniqueSuffix("mutation")}`;
   const editor = page.getByTestId("composer-editor");
   await editor.fill(body);
+  await page.getByTestId("composer-attachments").setInputFiles({
+    name: "offline.png", mimeType: "image/png", buffer: ONE_BY_ONE_PNG,
+  });
+  await expect(page.getByTestId("composer-send")).toBeEnabled();
 
-  await page.context().setOffline(true);
+  // Drop the realtime transport and hold reconnect attempts until the draft
+  // has been checked. Browser offline emulation can leave WebSockets open.
+  offline = true;
+  await activeSocket?.close({ code: 1001 });
   try {
     await expect(page.getByTestId("connection-banner")).toContainText("Reconnecting to Echo");
     await page.getByTestId("composer-send").click();
     await expect(page.locator(".channel-view .error")).toContainText("Your draft is still here");
     await expect(editor).toHaveText(body);
+    await expect(page.locator('.pending-att img[alt="offline.png"]')).toBeVisible();
     await expect(messageByText(page, body)).toHaveCount(0);
 
-    await page.context().setOffline(false);
+    offline = false;
+    releaseReconnect();
     await expect(page.getByTestId("connection-banner")).toHaveCount(0, { timeout: 20_000 });
     await page.getByTestId("composer-send").click();
     await expect(messageByText(page, body)).toHaveCount(1);
+    await expect(messageByText(page, body).locator('img[alt="offline.png"]')).toBeVisible();
+    await expect(page.locator(".pending-att")).toHaveCount(0);
   } finally {
-    await page.context().setOffline(false).catch(() => {});
+    offline = false;
+    releaseReconnect();
   }
 });
 

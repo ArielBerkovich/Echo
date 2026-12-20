@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../api.js";
-import { createAttachmentStore, draftAttachmentStore, revokePreview } from "./attachmentStore.js";
+import { createAttachmentStore, draftAttachmentStore } from "./attachmentStore.js";
 import { uploadSizeError } from "./uploads.js";
 
 export const MAX_MESSAGE_ATTACHMENTS = 10;
@@ -39,10 +39,12 @@ function createPendingAttachment(file) {
 
 // With a draftKey, attachments belong to that conversation's draft and outlive
 // this composer. Without one, they are discarded when the composer unmounts.
-export function useAttachments({ captureScreenDrops, onError, draftKey = null }) {
-  const [localStore] = useState(createAttachmentStore);
+export function useAttachments({ captureScreenDrops, onError, draftKey = null, editKey = null }) {
+  const localStore = useMemo(createAttachmentStore, [editKey]);
   const store = draftKey ? draftAttachmentStore(draftKey) : localStore;
   const pending = useSyncExternalStore(store.subscribe, store.get);
+  const draftError = useSyncExternalStore(store.subscribe, store.getError);
+  const submitting = useSyncExternalStore(store.subscribe, store.getSubmitting);
   const uploading = pending.some((attachment) => attachment.uploading);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const fileInputRef = useRef(null);
@@ -53,10 +55,17 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null })
     onErrorRef.current = onError;
   }, [onError]);
 
-  useEffect(() => () => localStore.get().forEach(revokePreview), [localStore]);
+  useEffect(() => {
+    if (!draftError) return;
+    onErrorRef.current?.(draftError);
+    store.setError(null);
+  }, [store, draftError]);
+
+  useEffect(() => localStore.clear, [localStore]);
 
   const stageFiles = useCallback(async (files) => {
     if (!files.length) return;
+    store.setError(null);
     onErrorRef.current?.(null);
     const available = MAX_MESSAGE_ATTACHMENTS - store.get().length;
     if (files.length > available) {
@@ -73,10 +82,13 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null })
         Promise.all(files.map(readImageSize)),
         api.uploadFiles(files),
       ]);
+      if (!Array.isArray(attachments) || attachments.length !== staged.length || attachments.some((attachment) => !attachment?.key)) {
+        throw new Error("Upload returned incomplete attachments");
+      }
       const uploaded = new Map(staged.map((attachment, index) => [
         attachment.tempId,
         {
-          ...(attachments[index] || {}),
+          ...attachments[index],
           width: dimensions[index]?.width,
           height: dimensions[index]?.height,
           previewUrl: attachment.previewUrl,
@@ -85,10 +97,8 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null })
       ]));
       store.update((previous) => previous.map((attachment) => uploaded.get(attachment.tempId) || attachment));
     } catch (error) {
-      staged.forEach(revokePreview);
       const failedIds = new Set(staged.map(({ tempId }) => tempId));
-      store.update((previous) => previous.filter(({ tempId }) => !failedIds.has(tempId)));
-      onErrorRef.current?.(error.message);
+      if (store.remove(({ tempId }) => failedIds.has(tempId))) store.setError(error.message);
     }
   }, [store]);
 
@@ -151,27 +161,14 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null })
   }, [stageFiles]);
 
   const removePending = useCallback((key) => {
-    store.update((previous) => {
-      revokePreview(previous.find((attachment) => attachment.key === key));
-      return previous.filter((attachment) => attachment.key !== key);
-    });
-  }, [store]);
-
-  const clearAttachments = useCallback(() => {
-    store.update((previous) => {
-      previous.forEach(revokePreview);
-      return [];
-    });
+    store.remove((attachment) => attachment.key === key);
   }, [store]);
 
   const replacePending = useCallback((attachments = []) => {
-    store.update((previous) => {
-      previous.forEach(revokePreview);
-      return attachments.map((attachment) => ({
-        ...attachment,
-        tempId: attachment.tempId || attachment.key,
-      }));
-    });
+    store.replace(attachments.map((attachment) => ({
+      ...attachment,
+      tempId: crypto.randomUUID(),
+    })));
   }, [store]);
 
   const editPending = useCallback(async (key, file) => {
@@ -182,27 +179,27 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null })
       return false;
     }
     const current = store.get().find((attachment) => attachment.key === key);
-    if (!current) return false;
+    if (!current || current.uploading) return false;
     onErrorRef.current?.(null);
-    const setEditing = (uploading) => store.update((previous) => previous.map((attachment) => (
-      attachment.key === key ? { ...attachment, uploading } : attachment
-    )));
-    setEditing(true);
+    const editing = { ...current, uploading: true };
+    store.update((previous) => previous.map((attachment) => attachment === current ? editing : attachment));
     try {
       const [dimensions, { attachments }] = await Promise.all([
         readImageSize(file),
         api.uploadFiles([file]),
       ]);
+      if (!Array.isArray(attachments) || attachments.length !== 1 || !attachments[0]?.key) throw new Error("Upload returned incomplete attachments");
+      if (!store.get().includes(editing)) return false;
       const previewUrl = URL.createObjectURL(file);
       store.update((previous) => previous.map((attachment) => {
-        if (attachment.key !== key) return attachment;
+        if (attachment !== editing) return attachment;
         const originalPreviewUrl = attachment.originalPreviewUrl || attachment.previewUrl;
         const originalUrl = attachment.originalUrl || attachment.url;
         if (attachment.previewUrl?.startsWith("blob:") && attachment.previewUrl !== originalPreviewUrl) {
           URL.revokeObjectURL(attachment.previewUrl);
         }
         return {
-          ...(attachments[0] || {}),
+          ...attachments[0],
           width: dimensions?.width,
           height: dimensions?.height,
           name: file.name,
@@ -217,8 +214,10 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null })
       }));
       return true;
     } catch (error) {
-      setEditing(false);
-      onErrorRef.current?.(error.message);
+      if (store.get().includes(editing)) {
+        store.update((previous) => previous.map((attachment) => attachment === editing ? current : attachment));
+        store.setError(error.message);
+      }
       return false;
     }
   }, [store]);
@@ -226,12 +225,17 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null })
   return {
     pending,
     uploading,
+    submitting,
     draggingFiles,
     fileInputRef,
     stageFiles,
     onPickFiles,
     removePending,
-    clearAttachments,
+    clearAttachments: store.clear,
+    beginSubmission: store.beginSubmission,
+    endSubmission: store.endSubmission,
+    finishSubmission: store.finishSubmission,
+    subscribeDraftReset: store.subscribeDraftReset,
     replacePending,
     editPending,
   };
