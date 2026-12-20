@@ -98,8 +98,8 @@ function tomorrow9am() {
   return d;
 }
 
-function draftStorageKey(channelId, isThread) {
-  return isThread ? null : `echo.composer-draft.v1.${channelId}`;
+function draftStorageKey(channelId, parentId) {
+  return parentId ? `echo.composer-draft.v1.${channelId}.thread.${parentId}` : `echo.composer-draft.v1.${channelId}`;
 }
 
 function composerContent(body) {
@@ -264,6 +264,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   // be used by an emoji node inserted into this editor.
   const customEmojiUrls = useAuthUrls(customEmojis.map((emoji) => emoji.url));
   const isThread = !!parentId; // a thread reply composer (hides channel-level scheduling)
+  const draftKey = showAttachments || !isThread ? draftStorageKey(channel.id, parentId) : null;
   const [mention, setMention] = useState(null); // { trigger, query, from, to } or null
   const composerRef = useRef(null);
   const composerMountedRef = useRef(false);
@@ -393,16 +394,33 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   const {
     pending,
     uploading,
+    submitting,
     draggingFiles,
     fileInputRef,
     stageFiles,
     onPickFiles,
     removePending,
     clearAttachments,
+    beginSubmission,
+    endSubmission,
+    finishSubmission,
+    subscribeDraftReset,
     replacePending,
     editPending,
-  } = useAttachments({ captureScreenDrops, onError });
+  } = useAttachments({
+    captureScreenDrops,
+    onError,
+    // Message edits stage their own attachments, leaving the unsent draft alone.
+    draftKey: showAttachments && !editing ? draftKey : null,
+    editKey: editing?.id,
+  });
+  const busy = uploading || submitting;
   const [imageToEdit, setImageToEdit] = useState(null);
+  const replacePendingRef = useRef(replacePending);
+  useLayoutEffect(() => {
+    replacePendingRef.current = replacePending;
+    return () => { replacePendingRef.current = null; };
+  }, [replacePending]);
 
   const isDm = channel.type === "dm";
   const isGroupDm = isDm && (
@@ -541,14 +559,12 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     if (!editing) {
-      const key = draftStorageKey(channel.id, isThread);
-      const draft = key ? readString(key, "") : "";
+      const draft = draftKey ? readString(draftKey, "") : "";
       editor.commands.setContent(initialContent !== null ? composerContent(initialContent) : draft ? composerContent(draft) : "<p></p>", false);
       setEditorState((current) => ({
         ...current,
         canSend: hasSendableContent(editor),
       }));
-      replacePending([]);
       draftReadyRef.current = true;
       return;
     }
@@ -559,7 +575,16 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     requestAnimationFrame(() => {
       if (!editor.isDestroyed) editor.commands.focus("end");
     });
-  }, [channel.id, editor, editing?.id, initialContent, isThread, replacePending]);
+  }, [draftKey, editor, editing?.id, initialContent, replacePending]);
+  useEffect(() => {
+    if (!editor || editing) return;
+    return subscribeDraftReset(() => {
+      if (editor.isDestroyed) return;
+      editor.commands.clearContent(true);
+      setMention(null);
+      setEmojiOpen(false);
+    });
+  }, [editor, editing?.id, subscribeDraftReset]);
   const { canSend = false, ...active } = editorState;
 
   // Tell others we're typing (throttled), and auto-clear after a short pause.
@@ -716,8 +741,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     syncMentionContext(currentEditor);
     const draft = htmlToMarkdown(currentEditor.getHTML());
     onDraftChange?.(draft);
-    const key = draftStorageKey(channel.id, isThread);
-    if (draftReadyRef.current && !editing && key) writeString(key, draft.trim() ? draft : null);
+    if (draftReadyRef.current && !editing && draftKey) writeString(draftKey, draft.trim() ? draft : null);
   }
 
   // Resolve the editor and each paragraph from message text instead of
@@ -1152,7 +1176,15 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     }
   }
 
-  // Actually emit the message and reset the composer.
+  function completeDraftSubmission(attachments, submittedDraft) {
+    finishSubmission(attachments, () => {
+      if (!draftKey || readString(draftKey) !== submittedDraft) return false;
+      writeString(draftKey, null);
+      return true;
+    });
+  }
+
+  // Keep the draft until the server acknowledges the message.
   function doSend(body, attachments, survey = null, retro = null) {
     onError?.(null);
     const socket = getSocket();
@@ -1160,11 +1192,17 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
       onError?.(t("reconnectingDraft"));
       return false;
     }
-    socket.emit("message:send", { channelId: targetChannelId, body, attachments, parentId, broadcastToChannel: !!alsoSendToChannel, survey, retro }, (res) => {
-      if (res?.error) onError?.(res.error);
-      else onSent?.();
+    if (!beginSubmission()) return false;
+    const submittedDraft = draftKey ? readString(draftKey) : null;
+    socket.timeout(30000).emit("message:send", { channelId: targetChannelId, body, attachments, parentId, broadcastToChannel: !!alsoSendToChannel, survey, retro }, (error, res) => {
+      if (error || res?.error) {
+        endSubmission(res?.error || t("genericError"));
+        return;
+      }
+      if (survey || retro) finishSubmission(attachments, () => false);
+      else completeDraftSubmission(attachments, submittedDraft);
+      if (composerMountedRef.current) onSent?.();
     });
-    resetComposer();
     return true;
   }
 
@@ -1199,15 +1237,6 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     });
   }
 
-  function resetComposer() {
-    editor?.commands.clearContent(true);
-    clearAttachments();
-    setMention(null);
-    setEmojiOpen(false);
-    const key = draftStorageKey(channel.id, isThread);
-    if (key) writeString(key, null);
-  }
-
   // Format a Date as a local "YYYY-MM-DDTHH:MM:SS" string for <input datetime-local>.
   function toLocalInput(d) {
     const pad = (n) => String(n).padStart(2, "0");
@@ -1217,7 +1246,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   // Schedule the composed message for a given Date (shared by the quick option
   // and the custom dialog).
   async function scheduleFor(when, inScheduleModal = false) {
-    if (pastePrompt) return;
+    if (pastePrompt || busy) return;
     const reportError = (message) => {
       if (inScheduleModal) setScheduleError(message);
       else onError?.(message);
@@ -1232,6 +1261,8 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
       return;
     }
     const body = hasContent ? deliveryMarkdown(editor) : "";
+    if (!beginSubmission()) return;
+    const submittedDraft = draftKey ? readString(draftKey) : null;
     try {
       if (inScheduleModal) setScheduleError(null);
       else onError?.(null);
@@ -1241,16 +1272,17 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
         scheduledFor: when.toISOString(),
       });
       setScheduleAt(null);
-      resetComposer();
+      completeDraftSubmission(pending, submittedDraft);
       refreshScheduled();
     } catch (err) {
-      reportError(err.message);
+      endSubmission(inScheduleModal ? null : err.message);
+      if (inScheduleModal) reportError(err.message);
     }
   }
 
   // Open the custom schedule dialog (default: one hour from now).
   function openSchedule() {
-    if (pastePrompt) return;
+    if (pastePrompt || busy) return;
     onError?.(null);
     setScheduleError(null);
     setSendMenuOpen(false);
@@ -1349,7 +1381,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     }
     const hasContent = hasSendableContent(editor);
     if (!hasContent && pending.length === 0) return; // nothing to send
-    if (uploading) return; // wait for in-flight uploads
+    if (busy) return; // wait for uploads and submissions
     const body = hasContent ? deliveryMarkdown(editor) : "";
     if (editing) {
       if (!body.trim() && pending.length === 0) return;
@@ -1359,11 +1391,15 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
         body: body.trim(),
         attachments: pending,
       }, (res) => {
+        if (replacePendingRef.current !== replacePending) return;
         if (res?.error) {
           onError?.(res.error);
           return;
         }
-        resetComposer();
+        editor?.commands.clearContent(true);
+        clearAttachments();
+        setMention(null);
+        setEmojiOpen(false);
         onEditSave?.();
       });
       return;
@@ -1558,7 +1594,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
             >
               {t("cancel")}
             </button>
-            <button type="button" className="btn-primary" onClick={confirmSchedule}>
+            <button type="button" className="btn-primary" onClick={confirmSchedule} disabled={busy}>
               {t("scheduleAction")}
             </button>
           </ModalActions>
@@ -1865,10 +1901,8 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
         <Suspense fallback={<div className="custom-image-editor-shell"><div className="image-editor-loading" role="status">{t("loading")}</div></div>}>
           <ImageEditorModal
             attachment={imageToEdit}
-            onClose={() => setImageToEdit(null)}
-            onSave={async (file) => {
-              if (await editPending(imageToEdit.key, file)) setImageToEdit(null);
-            }}
+            onClose={() => setImageToEdit((current) => current === imageToEdit ? null : current)}
+            onSave={(file) => editPending(imageToEdit.key, file)}
           />
         </Suspense>
       )}
@@ -2049,7 +2083,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
             className={`icon-btn send-btn ${canSend || pending.length ? "ready" : ""}`}
             data-testid={sendTestId || "composer-send"}
             onMouseDown={keepFocus}
-            disabled={sendDisabled || ((!canSend && pending.length === 0 && !pastePrompt) && !allowEmptySend) || uploading}
+            disabled={sendDisabled || ((!canSend && pending.length === 0 && !pastePrompt) && !allowEmptySend) || busy}
             aria-label={sendAriaLabel || (editing ? t("saveEdit") : t("sendMessage"))}
             title={pastePrompt ? t("pasteHandlingHint") : sendTitle || (editing ? t("saveEdit") : t("sendMessage"))}
           >
@@ -2064,7 +2098,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
               title={t("scheduleMessage")}
               onMouseDown={keepFocus}
               onClick={() => setSendMenuOpen((v) => !v)}
-              disabled={!!pastePrompt}
+              disabled={!!pastePrompt || busy}
             >
               <CalendarClock size={19} strokeWidth={1.7} />
             </button>
@@ -2077,7 +2111,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
                 <button
                   type="button"
                   onClick={scheduleTomorrow9}
-                  disabled={(!canSend && pending.length === 0) || !!pastePrompt}
+                  disabled={(!canSend && pending.length === 0) || !!pastePrompt || busy}
                 >
                   <span>{t("scheduleTomorrow")}</span>
                   <span className="send-menu-sub">
@@ -2087,7 +2121,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
                 <button
                   type="button"
                   onClick={openSchedule}
-                  disabled={(!canSend && pending.length === 0) || !!pastePrompt}
+                  disabled={(!canSend && pending.length === 0) || !!pastePrompt || busy}
                 >
                   <span>{t("customTime")}</span>
                 </button>
@@ -2107,7 +2141,7 @@ function PendingImage({ attachment, onEdit, editLabel }) {
   return (
     <>
       <img src={src || undefined} alt={attachment.name} />
-      <button type="button" className="pending-image-edit" onClick={onEdit} title={editLabel} aria-label={editLabel}>
+      <button type="button" className="pending-image-edit" disabled={attachment.uploading} onClick={onEdit} title={editLabel} aria-label={editLabel}>
         <Pencil size={13} strokeWidth={2.3} aria-hidden="true" />
       </button>
     </>

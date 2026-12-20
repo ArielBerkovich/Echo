@@ -1507,6 +1507,7 @@ const ChannelView = forwardRef(function ChannelView({
         <>
           <AppErrorBoundary resetKey={`${channel.id}:${thread.id}`} fallback="The thread panel could not be loaded. The channel is still available.">
           <ThreadPanel
+            key={thread.id}
             channel={channel}
             recoveryEpoch={recoveryEpoch}
             root={thread}

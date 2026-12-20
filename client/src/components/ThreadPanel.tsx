@@ -88,6 +88,7 @@ export default function ThreadPanel({
   const [editing, setEditing] = useState(null); // { id, draft } being edited
   const [confirmDelete, setConfirmDelete] = useState(null); // message pending delete confirmation
   const [error, setError] = useState(null);
+  const [loadError, setLoadError] = useState(null);
   const [highlightId, setHighlightId] = useState(null);
   const [newMessageCount, setNewMessageCount] = useState(0);
   const [alsoSendToChannel, setAlsoSendToChannel] = useState(false);
@@ -156,10 +157,10 @@ export default function ThreadPanel({
         if (cancelled) return;
         setReplies(replies);
         if (parent && !rootDeletedRef.current) setRootMsg((prev) => ({ ...prev, ...parent }));
-        setError(null);
+        setLoadError(null);
       })
       .catch((error) => {
-        if (!cancelled && !rootDeletedRef.current) setError(error.message);
+        if (!cancelled && !rootDeletedRef.current) setLoadError(error.message);
       });
 
     const socket = getSocket();
@@ -542,7 +543,7 @@ export default function ThreadPanel({
           );
         })()}
 
-      {error && <div className="error">{error}</div>}
+      {(error || loadError) && <div className="error">{error || loadError}</div>}
 
       {!rootDeleted && canPost ? <Composer
         ref={composerRef}
