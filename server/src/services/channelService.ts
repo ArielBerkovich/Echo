@@ -61,7 +61,7 @@ export function listVisibleChannels(userId: ChannelActor, includeArchived = fals
 
 export async function findVisibleChannel(channelKey: string, userId: ChannelActor) {
   const channel = await resolveChannel(channelKey);
-  if (!channel || channel.isArchived) return null;
+  if (!channel || (channel.isArchived && !channel.archivedAt)) return null;
   if (channel.type !== "public" && !channel.members.some((member) => sameId(member, userId))) return null;
   return channel;
 }
@@ -294,10 +294,10 @@ export async function leaveChannel(channelKey: string, userId: ChannelActor, man
   return { channel: payload, left: true, ...(transferredTo ? { managerTransferredTo: transferredTo } : {}) };
 }
 
-export async function archiveChannel(channelKey: string, userId: ChannelActor): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]> }>> {
+export async function deleteChannel(channelKey: string, userId: ChannelActor): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]> }>> {
   const channel = await resolveChannel(channelKey);
   if (!channel || channel.isArchived) return { error: "channel not found" };
-  if (channel.type === "dm") return { error: "cannot delete a direct message" };
+  if (channel.type === "dm" || channel.name === "general") return { error: "cannot delete this channel" };
   if (!sameId(channel.createdBy, userId)) return { error: "only the channel creator can delete it" };
   if (channel.members.some((memberId) => !sameId(memberId, userId))) {
     return { error: "remove all other members before deleting the channel" };
@@ -315,5 +315,28 @@ export async function archiveChannel(channelKey: string, userId: ChannelActor): 
   const payload = channel.toPublicJSON();
   emitAll("channel:catalog", { channel: payload });
   removeUserFromChannel(String(userId), channel._id.toString());
+  return { channel: payload };
+}
+
+export async function setChannelArchived(channelKey: string, userId: ChannelActor, archived: boolean) {
+  const channel = await resolveChannel(channelKey);
+  if (!channel || (channel.isArchived && !channel.archivedAt)) return { error: "channel not found" };
+  if (channel.type === "dm" || channel.name === "general" || channel.external?.type) {
+    return { error: "This channel cannot be archived" };
+  }
+  if (!channel.members.some((member) => sameId(member, userId))) {
+    return { error: "Only channel members can archive or restore this channel" };
+  }
+  const updated = await Channel.findOneAndUpdate(
+    { _id: channel._id, isArchived: channel.isArchived, members: userId },
+    { $set: { isArchived: archived, archivedAt: archived ? (channel.archivedAt || new Date()) : null } },
+    { new: true },
+  );
+  if (!updated) return { error: "Channel state changed; refresh and try again" };
+  const payload = updated.toPublicJSON();
+  for (const member of updated.members) {
+    emitToUser(member.toString(), "channel:update", { channel: payload });
+  }
+  if (updated.type === "public") emitAll("channel:catalog", { channel: payload });
   return { channel: payload };
 }

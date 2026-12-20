@@ -210,6 +210,99 @@ test("finds joined private channels in the main search", async ({ page }) => {
   }
 });
 
+test("archives and restores a channel while preserving its history", async ({ page }) => {
+  const channelName = `archive-flow-${fixture.suffix}`;
+  const { channel } = await requestAsToken(page, fixture.alice.token, "/channels", {
+    method: "POST",
+    body: { name: channelName, type: "private" },
+  });
+
+  try {
+    await requestAsToken(page, fixture.alice.token, `/channels/${channel.id}/messages`, {
+      method: "POST",
+      body: { body: "History survives archiving" },
+    });
+    await page.goto(`/channels/${channel.id}`);
+    await expect(page.getByText("History survives archiving", { exact: true })).toBeVisible();
+
+    await page.getByTestId("channel-title").click();
+    await page.getByRole("tab", { name: "Actions" }).click();
+    await page.getByTestId("channel-archive").click();
+    await page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Archive channel", exact: true }) })
+      .getByRole("button", { name: "Archive channel", exact: true }).click();
+
+    await expect(page.getByTestId("channel-archived-notice")).toBeVisible();
+    await expect(page.getByTestId("composer-editor")).toHaveCount(0);
+    await expect(page.getByTestId(`channel-row-${slug(channelName)}`)).toHaveCount(0);
+    await expect(page.getByText("History survives archiving", { exact: true })).toBeVisible();
+
+    await page.goto("/browse");
+    await page.getByRole("button", { name: "Archived", exact: true }).click();
+    await page.getByTestId("channel-browser-search").fill(channelName);
+    const row = page.getByTestId(`browse-channel-${slug(channelName)}`);
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: `Open #${channelName}` }).click();
+    await expect(page.getByTestId("channel-archived-notice")).toBeVisible();
+
+    await page.getByTestId("channel-title").click();
+    await page.getByRole("tab", { name: "Actions" }).click();
+    await page.getByTestId("channel-archive").click();
+    await page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Unarchive channel", exact: true }) })
+      .getByRole("button", { name: "Unarchive channel", exact: true }).click();
+    await expect(page.getByTestId("composer-editor")).toBeVisible();
+    await expect(page.getByTestId(`channel-row-${slug(channelName)}`)).toBeVisible();
+  } finally {
+    await requestAsToken(page, fixture.alice.token, `/channels/${channel.id}/archive`, {
+      method: "POST",
+      body: { archived: false },
+    });
+    await requestAsToken(page, fixture.alice.token, `/channels/${channel.id}`, { method: "DELETE" });
+  }
+});
+
+test("finds archived channels in main search and channel filters", async ({ page }) => {
+  const channelName = `archived-search-${fixture.suffix}`;
+  const { channel } = await requestAsToken(page, fixture.alice.token, "/channels", {
+    method: "POST",
+    body: { name: channelName, type: "private" },
+  });
+
+  try {
+    await requestAsToken(page, fixture.alice.token, `/channels/${channel.id}/messages`, {
+      method: "POST",
+      body: { body: "Preserved archive history" },
+    });
+    await requestAsToken(page, fixture.alice.token, `/channels/${channel.id}/archive`, {
+      method: "POST",
+      body: { archived: true },
+    });
+
+    await page.goto("/");
+    const search = page.getByTestId("search-input");
+    const result = page.getByTestId(`search-channel-${slug(channelName)}`);
+    await search.fill(channelName);
+    await expect(result).toContainText("Archived");
+    await result.click();
+    await expect(page.getByTestId("channel-archived-notice")).toBeVisible();
+    await expect(page.getByTestId("composer-editor")).toHaveCount(0);
+    await expect(page.getByTestId(`channel-row-${slug(channelName)}`)).toHaveCount(0);
+
+    await search.fill(`in:${channelName}`);
+    await expect(result).toContainText("Archived");
+    await result.click();
+    await expect(search).toHaveValue(`in:${channelName} `);
+    await search.fill(`in:${channelName} Preserved archive history`);
+    await search.press("Enter");
+    await expect(page.getByTestId("search-result")).toContainText("Preserved archive history");
+  } finally {
+    await requestAsToken(page, fixture.alice.token, `/channels/${channel.id}/archive`, {
+      method: "POST",
+      body: { archived: false },
+    });
+    await requestAsToken(page, fixture.alice.token, `/channels/${channel.id}`, { method: "DELETE" });
+  }
+});
+
 test("preserves composer drafts per channel", async ({ page }) => {
   await page.goto("/");
   const editor = page.getByTestId("composer-editor");

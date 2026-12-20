@@ -244,13 +244,15 @@ export function useRealtime({
     };
     const onChannelUpdate = ({ channel: updated } = {}) => {
       if (!updated?.id) return;
-      setChannels((prev) => mergeChannel(prev, updated));
+      setChannels((prev) => (updated.members || []).includes(user.id) ? mergeChannel(prev, updated) : prev.filter((c) => c.id !== updated.id));
+      void queryClient.invalidateQueries({ queryKey: ["channels", "catalog"] });
       setAllChannels?.((prev) => mergeChannel(prev, updated));
       setActiveChannel((prev) => (prev?.id === updated.id ? { ...prev, ...updated } : prev));
     };
     const onChannelCatalog = ({ channel: updated } = {}) => {
       if (!updated?.id) return;
       setAllChannels?.((prev) => mergeChannel(prev, updated));
+      void queryClient.invalidateQueries({ queryKey: ["channels", "catalog"] });
       if (updated.isArchived) {
         setChannels((prev) => prev.filter((channel) => channel.id !== updated.id));
       }

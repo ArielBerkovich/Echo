@@ -125,7 +125,7 @@ const ChannelView = forwardRef(function ChannelView({
   const runtimeConfigQuery = useQuery({ queryKey: ["runtime-config"], queryFn: api.getRuntimeConfig, staleTime: 30000, refetchInterval: 30000 });
   const hasUsableCache = cachedMessages !== null && !hasUnread;
   const isMember = channel.type === "dm" || (channel.members || []).includes(user.id);
-  const canPost = isMember && (channel.type === "dm" || !channel.readOnly || channel.createdBy === user.id || (channel.managers || []).includes(user.id));
+  const canPost = !channel.isArchived && isMember && (channel.type === "dm" || !channel.readOnly || channel.createdBy === user.id || (channel.managers || []).includes(user.id));
   const [messages, setMessages] = useState(() => hasUsableCache ? cachedMessages : []);
   const [error, setError] = useState(null);
   const [thread, setThread] = useState(null); // open thread root message, or null
@@ -1102,7 +1102,7 @@ const ChannelView = forwardRef(function ChannelView({
           onClose={() => setThreadLightbox(null)}
         />
       )}
-      {!isMember && (
+      {!isMember && !channel.isArchived && (
         <div className="join-bar">
           <span className="join-text">
             {t("previewingChannel")} <strong>#{channel.name}</strong>
@@ -1282,13 +1282,13 @@ const ChannelView = forwardRef(function ChannelView({
                   <div className="empty-state-glyph">{channel.type === "private" ? "🔒" : "#"}</div>
                   <h3>{channel.name}</h3>
                   <p>{t(channel.type === "private" ? "privateChannelBeginning" : "channelBeginning", { channel: `#${channel.name}` })} 👋</p>
-                  {isMember && <ChannelSetupActions channel={channel} onAddPeople={onAddPeople} onUpdated={onChannelUpdated} onOpenDetails={openDetailsPanel} />}
+                  {!channel.isArchived && isMember && <ChannelSetupActions channel={channel} onAddPeople={onAddPeople} onUpdated={onChannelUpdated} onOpenDetails={openDetailsPanel} />}
                 </>
               )}
             </div>
           ) : (
             <>
-              {messages.every((message) => message.kind === "system") && isMember && !isDm && (
+              {messages.every((message) => message.kind === "system") && isMember && !channel.isArchived && !isDm && (
                 <ChannelSetupActions channel={channel} onAddPeople={onAddPeople} onUpdated={onChannelUpdated} onOpenDetails={openDetailsPanel} inline />
               )}
               {messages.map((m, i) => {
@@ -1360,7 +1360,7 @@ const ChannelView = forwardRef(function ChannelView({
                       openReact(m.id, e);
                     }}
                     onToggleReaction={(emoji) => toggleReaction(m.id, emoji)}
-                    canInteract={isMember}
+                    canInteract={isMember && !channel.isArchived}
                     onOpenThread={() => {
                       setSummaryRoot(null);
                       setActionsFor(null);
@@ -1393,7 +1393,7 @@ const ChannelView = forwardRef(function ChannelView({
                     onTogglePin={() => togglePin(m)}
                     onIssuePasswordHelp={() => issuePasswordHelp(m.id)}
                     onToast={onToast}
-                    canPin={!isDm && isMember}
+                    canPin={!isDm && isMember && !channel.isArchived}
                     canQuote={isDm}
                   />
                 </Fragment>
@@ -1483,7 +1483,11 @@ const ChannelView = forwardRef(function ChannelView({
           }}
         />
       )}
-      {isMember && !canPost && (
+      {channel.isArchived && <div className="channel-readonly-notice" role="status" data-testid="channel-archived-notice">
+          <strong>{t("archivedChannel")}</strong>
+          <span>{t("archiveChannelHint")}</span>
+        </div>}
+        {isMember && !channel.isArchived && !canPost && (
         <div className="channel-readonly-notice" role="status" data-testid="channel-readonly-notice">
           <strong>{t("managersOnly")}</strong>
           <span>{t("channelReadOnlyHint")}</span>
@@ -1519,8 +1523,8 @@ const ChannelView = forwardRef(function ChannelView({
             onJumpToMessage={onJumpToMessage}
             onForward={(m) => setForwarding(m)}
             onTogglePin={togglePin}
-            canPin={!isDm && isMember}
-            canInteract={isMember}
+            canPin={!isDm && isMember && !channel.isArchived}
+            canInteract={isMember && !channel.isArchived}
             savedIds={savedIds}
             onToggleSave={onToggleSave}
             onOpenProfile={onOpenProfile}
@@ -1546,9 +1550,9 @@ const ChannelView = forwardRef(function ChannelView({
           channel={{ ...channel, currentUserId: user.id }}
           users={users}
           onOpenProfile={onOpenProfile}
-          onAddPeople={onAddPeople}
-          onRemoveMember={onRemoveMember}
-          onPromoteManager={onPromoteManager}
+          onAddPeople={channel.isArchived ? undefined : onAddPeople}
+          onRemoveMember={channel.isArchived ? undefined : onRemoveMember}
+          onPromoteManager={channel.isArchived ? undefined : onPromoteManager}
           onUpdated={onChannelUpdated}
           onClose={() => setShowMembers(false)}
         />
@@ -1558,7 +1562,7 @@ const ChannelView = forwardRef(function ChannelView({
           renderMarkdown={renderMarkdown}
           emojiMap={emojiMap}
           onUnpin={(m) => togglePin(m)}
-          canUnpin={!isDm && isMember}
+          canUnpin={!isDm && isMember && !channel.isArchived}
           onClose={() => setShowPinned(false)}
         />
       ) : showFiles ? (

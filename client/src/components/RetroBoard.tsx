@@ -96,17 +96,17 @@ function RetroItem({
   const { t } = useI18n();
   return (
     <article
-      draggable
-      onDragStart={(event) => onDragStart(event, item)}
+      draggable={!!onDragStart}
+      onDragStart={(event) => onDragStart?.(event, item)}
       onDragEnd={onDragEnd}
       className="retro-item"
     >
       <div className="retro-item-top">
-        <span className="retro-drag-handle" aria-hidden="true">
+        {onDragStart && <span className="retro-drag-handle" aria-hidden="true">
           <GripVertical size={15} />
-        </span>
+        </span>}
         <p>{item.text}</p>
-        {(item.authorId === currentUserId || creatorId === currentUserId) && (
+        {onEdit && (item.authorId === currentUserId || creatorId === currentUserId) && (
           <span className="retro-item-actions">
             <button
               type="button"
@@ -175,10 +175,12 @@ function RetroColumn({
       className={`retro-column ${column.tone}${isOver ? " is-drop-target" : ""}`}
       data-retro-column={column.id}
       onDragEnter={(event) => {
+        if (!onDrop) return;
         event.preventDefault();
         setIsOver(true);
       }}
       onDragOver={(event) => {
+        if (!onDrop) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = "move";
         setIsOver(true);
@@ -188,7 +190,7 @@ function RetroColumn({
       }}
       onDrop={(event) => {
         setIsOver(false);
-        onDrop(event, column.id);
+        onDrop?.(event, column.id);
       }}
     >
       <div className="retro-cards">
@@ -219,13 +221,13 @@ function RetroColumnHeader({ column, itemCount, onAdd }) {
         <span>{t(column.labelKey)}</span>
         <b>{itemCount}</b>
       </div>
-      <button
+      {onAdd && <button
         type="button"
         className="retro-column-submit"
         onClick={() => onAdd(column.id)}
       >
         <Plus size={14} /> {t("addIdea")}
-      </button>
+      </button>}
     </header>
   );
 }
@@ -236,6 +238,7 @@ export default function RetroBoard({
   usersById,
   currentUserId,
   creatorId,
+  canInteract = true,
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false),
@@ -256,6 +259,7 @@ export default function RetroBoard({
     [retro.items],
   );
   const update = (change, done) => {
+    if (!canInteract) return;
     setError("");
     getSocket().emit("retro:update", { messageId, change }, (result) => {
       if (result?.error) {
@@ -369,9 +373,7 @@ export default function RetroBoard({
                     key={column.id}
                     column={column}
                     itemCount={grouped[column.id].length}
-                    onAdd={(id) =>
-                      setIdeaDraft({ column: id, text: "", link: "" })
-                    }
+                    onAdd={canInteract ? (id) => setIdeaDraft({ column: id, text: "", link: "" }) : undefined}
                   />
                 ))}
               </div>
@@ -383,13 +385,13 @@ export default function RetroBoard({
                   usersById={usersById}
                   currentUserId={currentUserId}
                   creatorId={creatorId}
-                  onEdit={setIdeaDraft}
-                  onDelete={setDeleteItem}
-                  onDragStart={(event, item) => {
+                  onEdit={canInteract ? setIdeaDraft : undefined}
+                  onDelete={canInteract ? setDeleteItem : undefined}
+                  onDragStart={canInteract ? (event, item) => {
                     event.dataTransfer.effectAllowed = "move";
                     event.dataTransfer.setData("text/plain", item.id);
-                  }}
-                  onDrop={(event, columnId) => {
+                  } : undefined}
+                  onDrop={canInteract ? (event, columnId) => {
                     event.preventDefault();
                     const itemId = event.dataTransfer.getData("text/plain");
                     const item = retro.items.find(
@@ -397,14 +399,14 @@ export default function RetroBoard({
                     );
                     if (item && item.column !== columnId)
                       update({ action: "move", itemId, column: columnId });
-                  }}
+                  } : undefined}
                 />
               ))}
             </div>
           </div>
         </Modal>
       )}
-      {ideaDraft && (
+      {canInteract && ideaDraft && (
         <RetroIdeaModal
           draft={ideaDraft}
           messageId={messageId}
@@ -412,7 +414,7 @@ export default function RetroBoard({
           onSave={saveIdea}
         />
       )}
-      {deleteItem && (
+      {canInteract && deleteItem && (
         <ConfirmDialog
           title={t("deleteIdeaQuestion")}
           message={t("deleteIdeaMessage")}

@@ -374,6 +374,7 @@ export const api = {
     request(`/channels/${id}/members/${userId}`, { method: "DELETE" }),
   leaveChannel: (id, managerId) =>
     request(`/channels/${id}/leave`, { method: "POST", body: managerId ? { managerId } : {} }),
+  setChannelArchived: (id, archived) => request(`/channels/${id}/archive`, { method: "POST", body: { archived } }),
   deleteChannel: (id) => request(`/channels/${id}`, { method: "DELETE" }),
   checkChannelNameAvailability: (id, name) =>
     request(`/channels/${id}/name-availability?name=${encodeURIComponent(name)}`),

@@ -30,7 +30,7 @@ export async function listSavedMessages({ userId, limit, includeContext = false,
     .map((id) => {
       const message = byId.get(id.toString());
       const channel = message && channelMap.get(message.channel.toString());
-      if (!message || !channel || (excludeArchived && channel.isArchived) || !canAccess(channel, userId)) return null;
+      if (!message || !channel || (excludeArchived && channel.isArchived && !channel.archivedAt) || !canAccess(channel, userId)) return null;
       return { message, channel };
     })
     .filter(Boolean)

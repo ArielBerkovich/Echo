@@ -13,7 +13,8 @@ import { queryChannelHistory } from "./services/messageHistoryService.js";
 import { isValidChannelName } from "./lib/channelName.js";
 import {
   addChannelMember,
-  archiveChannel,
+  deleteChannel,
+  setChannelArchived,
   createChannel,
   findVisibleChannel,
   joinChannel,
@@ -208,6 +209,20 @@ function registerTools(server, user) {
   );
 
   server.registerTool(
+    "echo_set_channel_archived",
+    {
+      title: "Archive or restore an Echo channel",
+      description: "Archive a channel or restore it with its existing members and history.",
+      inputSchema: { channel: z.string().min(1).max(64), archived: z.boolean() },
+      annotations: { readOnlyHint: false, openWorldHint: false },
+    },
+    async ({ channel, archived }) => {
+      const result = await setChannelArchived(channel, userId, archived);
+      return result.error ? toolError(result.error) : textResult(compactChannelResult(result));
+    }
+  );
+
+  server.registerTool(
     "echo_delete_channel",
     {
       title: "Archive an Echo channel",
@@ -216,7 +231,7 @@ function registerTools(server, user) {
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
     async ({ channel: channelKey }) => {
-      const result = await archiveChannel(channelKey, userId);
+      const result = await deleteChannel(channelKey, userId);
       if (result.error) {
         if (result.error === "only the channel creator can delete it") return toolError("Only the channel creator can archive it");
         if (result.error === "remove all other members before deleting the channel") return toolError("Remove all other members before archiving the channel");

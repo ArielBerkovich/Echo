@@ -40,7 +40,7 @@ export async function searchMessages({ userId, channelId, excludeArchived = fals
         let: { channelId: "$channel" },
         pipeline: [
           { $match: { $expr: { $eq: ["$_id", "$$channelId"] } } },
-          { $match: { $or: [{ type: "public" }, { members: userId }], ...(excludeArchived ? { isArchived: false } : {}) } },
+          { $match: { $or: [{ type: "public" }, { members: userId }], ...(excludeArchived ? { $and: [{ $or: [{ isArchived: false }, { archivedAt: { $ne: null } }] }] } : {}) } },
           ...(channelId ? [{ $match: { _id: channelId } }] : []),
           { $project: { name: 1, type: 1 } },
         ],

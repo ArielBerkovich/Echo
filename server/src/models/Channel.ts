@@ -25,6 +25,8 @@ const channelSchema = new mongoose.Schema(
     // When enabled, only the channel creator and delegated managers can post.
     readOnly: { type: Boolean, default: false },
     isArchived: { type: Boolean, default: false },
+    // Explicit user archives retain membership; legacy deleted channels lack this date.
+    archivedAt: { type: Date, default: null },
     external: {
       type: { type: String, enum: ["allure"], default: null },
       projectId: { type: String, trim: true, maxlength: 200, default: null },
@@ -52,6 +54,7 @@ channelSchema.methods.toPublicJSON = function () {
     readOnly: !!this.readOnly,
     createdAt: this.createdAt,
     isArchived: this.isArchived,
+    archivedAt: this.archivedAt || null,
     external: this.external?.type ? {
       type: this.external.type,
       projectId: this.external.projectId,
@@ -71,7 +74,7 @@ export function isChannelManager(channel, userId) {
 }
 
 export function canPostToChannel(channel, userId) {
-  return !channel.readOnly || isChannelManager(channel, userId);
+  return !channel.isArchived && (!channel.readOnly || isChannelManager(channel, userId));
 }
 
 export function isChannelMember(channel, userId) {
@@ -82,7 +85,7 @@ export function isChannelMember(channel, userId) {
 // Public channels can be previewed by non-members, but participation always
 // requires membership. Keep this separate from public-channel visibility.
 export function canParticipateInChannel(channel, userId) {
-  return isChannelMember(channel, userId);
+  return !channel.isArchived && isChannelMember(channel, userId);
 }
 
 export const Channel = mongoose.model("Channel", channelSchema);

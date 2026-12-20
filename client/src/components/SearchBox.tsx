@@ -312,19 +312,26 @@ const SearchBox = forwardRef(function SearchBox(
     () => [
       ...new Map(
         [...searchableChannels, ...remoteChannels]
-          .filter((channel) => channel && channel.id && channel.name && !channel.isArchived)
+          .filter((channel) => channel && channel.id && channel.name)
           .map((channel) => [channel.id, channel])
       ).values(),
     ],
     [searchableChannels, remoteChannels]
   );
 
+  function matchingChannels(term, limit) {
+    const matches = channelCandidates.filter((channel) => channel.name.toLowerCase().includes(term));
+    const active = matches.filter((channel) => !channel.isArchived).slice(0, limit);
+    const archived = matches.filter((channel) => channel.isArchived).slice(0, limit);
+    return [...active, ...archived];
+  }
+
   // Suggestions for the active filter token (channels for in:, users for from:).
   const filterSuggestions = useMemo(() => {
     if (!filter) return [];
     const fq = filter.query.toLowerCase();
     if (filter.type === "in") {
-      return channelCandidates.filter((c) => c.name.toLowerCase().includes(fq)).slice(0, 8);
+      return matchingChannels(fq, 8);
     }
     if (filter.type === "has") {
       return HAS_OPTIONS.filter((o) => o.key.startsWith(fq));
@@ -335,7 +342,7 @@ const SearchBox = forwardRef(function SearchBox(
   // Quick-nav results (only when not building a filtered query).
   const channelHits =
     q && !hasFilterTokens && !quickSwitcherOpen
-      ? channelCandidates.filter((c) => c.name.toLowerCase().includes(channelQuery)).slice(0, 6)
+      ? matchingChannels(channelQuery, 6)
       : [];
   const peopleHits =
     (q || peoplePicker) && !hasFilterTokens && !quickSwitcherOpen
@@ -511,7 +518,9 @@ const SearchBox = forwardRef(function SearchBox(
           {c.type === "private" ? <LockKeyholeIcon size={12} strokeWidth={2} aria-hidden="true" /> : "#"}
         </span>
         <span className="search-name"><bdi dir="auto">{c.name}</bdi></span>
-        {joined ? (
+        {c.isArchived ? (
+          <span className="search-notin">{t("archivedChannels")}</span>
+        ) : joined ? (
           kind !== "filter" && <span className="search-kind">{t("channel")}</span>
         ) : (
           <span className="search-notin">{t("notInChannel")}</span>

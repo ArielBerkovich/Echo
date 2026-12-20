@@ -25,6 +25,12 @@ describe("Channel posting permissions", () => {
 
     channel.readOnly = false;
     assert.equal(canPostToChannel(channel, member), true);
+
+    channel.isArchived = true;
+    assert.equal(canPostToChannel(channel, creator), false);
+    assert.equal(canParticipateInChannel(channel, manager), false);
+    channel.isArchived = false;
+    assert.equal(canParticipateInChannel(channel, manager), true);
   });
 });
 

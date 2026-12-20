@@ -177,7 +177,7 @@ export function attachSocket(httpServer) {
         recordSocketError("typing");
         return null;
       });
-      if (!channel || !canAccess(channel, socket.user._id)) return;
+      if (!channel || channel.isArchived || !canAccess(channel, socket.user._id)) return;
       socket.to(roomFor(channelId)).emit("typing", {
         channelId,
         typing: !!typing,

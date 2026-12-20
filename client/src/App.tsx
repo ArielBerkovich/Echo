@@ -502,6 +502,7 @@ export default function App() {
   const isSearchGroupDm = isGroupDmChannel(searchChannel);
   const searchIsMember = !!searchChannel && (searchChannel.members || []).includes(user?.id);
   const searchCanAddPeople = searchChannel
+    && !searchChannel.isArchived
     && searchChannel.type !== "dm"
     && searchChannel.name?.toLowerCase() !== "general"
     && searchIsMember;
@@ -543,7 +544,9 @@ export default function App() {
     if (!found?.length) return;
     setAllChannels((previous) => {
       const merged = new Map(previous.map((channel) => [channel.id, channel]));
-      for (const channel of found) merged.set(channel.id, { ...merged.get(channel.id), ...channel });
+      for (const channel of found) {
+        if (!channel.isArchived && channel.type === "public") merged.set(channel.id, { ...merged.get(channel.id), ...channel });
+      }
       // This cache supports quick navigation and message channel tags; Browse
       // owns its paged results, so retaining its entire history is unnecessary.
       return [...merged.values()].slice(-500);
@@ -560,6 +563,17 @@ export default function App() {
     cacheCatalogChannels(result.channels || []);
     return result.channels || [];
   }, [cacheCatalogChannels]);
+
+  const findSearchChannels = useCallback(async (q) => {
+    const [active, archived] = await Promise.allSettled([
+      findPublicChannels(q),
+      api.browseChannels({ q, membership: "archived", limit: 8 }),
+    ]);
+    return [
+      ...(active.status === "fulfilled" ? active.value : []),
+      ...(archived.status === "fulfilled" ? archived.value.channels || [] : []),
+    ];
+  }, [findPublicChannels]);
 
   // Real-time layer: socket listeners + live Activity-badge counts.
   // (refreshChannels/refreshDms are hoisted declarations below.)
@@ -999,6 +1013,7 @@ export default function App() {
   }
 
   function upsertChannel(channel) {
+    queryClient.invalidateQueries({ queryKey: ["channels", "catalog"] });
     const active = activeChannelRef.current;
     const existingDm = channel.type === "dm" ? dms.find((conversation) => conversation.id === channel.id) : null;
     const memberIds = channel.type === "dm" && channel.members?.length
@@ -1031,7 +1046,7 @@ export default function App() {
       }), { replace: true });
     }
     setChannels((prev) => {
-      if (updatedChannel.type === "dm") return prev.filter((c) => c.id !== updatedChannel.id);
+      if (updatedChannel.type === "dm" || updatedChannel.isArchived) return prev.filter((c) => c.id !== updatedChannel.id);
       const exists = prev.some((c) => c.id === updatedChannel.id);
       const next = exists
         ? prev.map((c) => (c.id === updatedChannel.id ? updatedChannel : c))
@@ -1039,7 +1054,7 @@ export default function App() {
       return next.sort((a, b) => a.name.localeCompare(b.name));
     });
     setAllChannels((prev) => {
-      if (updatedChannel.type !== "public") {
+      if (updatedChannel.type !== "public" || updatedChannel.isArchived) {
         return prev.filter((c) => c.id !== updatedChannel.id);
       }
       const exists = prev.some((c) => c.id === updatedChannel.id);
@@ -1256,14 +1271,25 @@ export default function App() {
     });
   }
 
-  function handlePickChannel(picked) {
+  async function handlePickChannel(picked) {
+    // Recent entries only store the ID and name. Resolve the current channel
+    // when it is no longer in the active lists, including after archiving.
+    if (picked.type === "channel") {
+      picked = channels.find((c) => c.id === picked.id)
+        || allChannels.find((c) => c.id === picked.id)
+        || await api.getChannel(picked.id).then(({ channel }) => channel).catch(() => null);
+      if (!picked) {
+        setToast(t("channelUnavailable"));
+        return;
+      }
+    }
     leaveGroupsView();
     markNavDuringRestore();
     clearNavigationTarget();
     setSearchQuery(null);
     unhideChannel(picked.id); // re-show if it was hidden
     // Open it (preview if you're not a member — a Join button will appear).
-    const full = channels.find((c) => c.id === picked.id) || allChannels.find((c) => c.id === picked.id) || picked;
+    const full = picked.isArchived ? picked : channels.find((c) => c.id === picked.id) || allChannels.find((c) => c.id === picked.id) || picked;
     setActiveChannel(full);
     setView("home", full);
   }
@@ -1314,21 +1340,6 @@ export default function App() {
     setView("dms", activeDm);
   }
 
-  function resolveJumpChannel({ channelId, channelType, channelName }) {
-    const knownChannel =
-      channels.find((c) => c.id === channelId) || allChannels.find((c) => c.id === channelId);
-    if (knownChannel) return knownChannel;
-    if (channelType === "public") {
-      return {
-        id: channelId,
-        type: "public",
-        name: channelName || "",
-        members: [],
-      };
-    }
-    return null;
-  }
-
   // Jump from the Activity feed to the conversation. The item may be a channel
   // you're in, a DM, or a public channel you haven't joined — handle all three
   // (previously only member channels opened, so DM activity did nothing). If the
@@ -1348,13 +1359,12 @@ export default function App() {
         : item.messageId || item.id;
     const threadId = typeof item === "string" ? null : item.threadId;
     const channelType = typeof item === "string" ? null : item.channelType;
-    const channelName = typeof item === "string" ? null : item.channelName;
     clearNavigationTarget();
     setSearchQuery(null);
     if (messageId || threadId) clearScrollState(channelId);
 
     let opened = false;
-    const channel = resolveJumpChannel({ channelId, channelType, channelName });
+    const channel = channels.find((c) => c.id === channelId) || (channelType !== "dm" ? await api.getChannel(channelId).then(({ channel }) => channel.type !== "dm" ? channel : null).catch(() => null) : null);
     if (channel) {
       setActiveChannel(channel);
       setView("home", channel, { messageId, threadId });
@@ -1428,14 +1438,14 @@ export default function App() {
   // Open the original of a forwarded message. If the user can't access its
   // channel, let them know instead of silently failing.
   const handleJumpToMessage = useCallback(
-    (ref, options = {}) => {
+    async (ref, options = {}) => {
       if (!ref?.channelId || !ref?.messageId) return;
-      const { channelId, messageId, channelType, channelName, threadId } = ref;
+      const { channelId, messageId, channelType, threadId } = ref;
       setSearchQuery(null);
       if (options.focus !== "bottom") clearScrollState(channelId);
 
       if (options.focus === "bottom") {
-        const channel = resolveJumpChannel({ channelId, channelType, channelName });
+        const channel = channels.find((c) => c.id === channelId) || (channelType !== "dm" ? await api.getChannel(channelId).then(({ channel }) => channel).catch(() => null) : null);
         const dm = dms.find((d) => d.id === channelId);
         if (channel) {
           setActiveChannel(channel);
@@ -1468,7 +1478,7 @@ export default function App() {
       }
 
       // Public channels are browsable; private channels only if you're a member.
-      const channel = resolveJumpChannel({ channelId, channelType, channelName });
+      const channel = channels.find((c) => c.id === channelId) || await api.getChannel(channelId).then(({ channel }) => channel).catch(() => null);
       if (!channel) {
         return setToast(t("forwardedChannelAccessDenied"));
       }
@@ -1749,7 +1759,7 @@ export default function App() {
               recents,
               currentChannelActions,
               onPickChannel: handlePickChannel,
-              onFindChannels: findPublicChannels,
+              onFindChannels: findSearchChannels,
               onPickUser: handlePickUser,
               onPickDm: handlePickDm,
               onQuickAction: handleQuickAction,
@@ -1779,7 +1789,7 @@ export default function App() {
             myChannelIds,
             recents,
             onPickChannel: handlePickChannel,
-            onFindChannels: findPublicChannels,
+            onFindChannels: findSearchChannels,
             onPickUser: handlePickUser,
             onPickDm: handlePickDm,
             onAddPeople: () => setShowAddPeople(true),

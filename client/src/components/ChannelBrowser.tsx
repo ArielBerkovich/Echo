@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CompassIcon, HashIcon, PlusIcon, SearchIcon, UsersIcon, XIcon } from "lucide-react";
+import { CompassIcon, HashIcon, LockKeyholeIcon, PlusIcon, SearchIcon, UsersIcon, XIcon } from "lucide-react";
 import { api } from "../api.js";
 import { queryKeys } from "../lib/queryClient.js";
 import { Input, InputShell } from "./Input.js";
@@ -11,6 +11,7 @@ const FILTERS = [
   { id: "all", label: "All" },
   { id: "available", label: "Not joined" },
   { id: "joined", label: "Joined" },
+  { id: "archived", label: "Archived" },
 ];
 const EMPTY_COUNTS = { all: 0, available: 0, joined: 0 };
 const EMPTY_IDS = new Set();
@@ -87,7 +88,7 @@ export default function ChannelBrowser({
   useEffect(() => {
     if (!catalog) return;
     onCatalog?.(channels);
-    if (!searchTerm) onCounts?.(counts);
+    if (!searchTerm && filter !== "archived") onCounts?.(counts);
   }, [catalog]);
 
   useEffect(() => {
@@ -98,12 +99,12 @@ export default function ChannelBrowser({
     channelRowRefs.current[activeIndex]?.scrollIntoView({ block: "nearest" });
   }, [activeIndex, channels.length]);
 
-  const totalForFilter = counts[filter] || 0;
+  const totalForFilter = counts[filter === "archived" ? "all" : filter] || 0;
   const firstResult = channels.length > 0 ? (page.number - 1) * PAGE_SIZE + 1 : 0;
   const lastResult = firstResult ? firstResult + channels.length - 1 : 0;
   const resultSummary = totalForFilter > PAGE_SIZE
     ? t("channelResults").replace("{first}", String(firstResult)).replace("{last}", String(lastResult)).replace("{total}", String(totalForFilter))
-    : t("publicChannelCount").replace("{total}", String(totalForFilter));
+    : t(filter === "archived" ? "archivedChannelCount" : "publicChannelCount").replace("{total}", String(totalForFilter));
 
   function onSearchKeyDown(event) {
     if (event.key === "Enter") {
@@ -114,7 +115,7 @@ export default function ChannelBrowser({
       const selected = channels[activeRowIndex >= 0 ? activeRowIndex : activeIndex];
       if (!selected || joiningId) return;
       event.preventDefault();
-      if (selected.joined || joinedIds.has(selected.id)) onOpen(selected);
+      if (selected.isArchived || selected.joined || joinedIds.has(selected.id)) onOpen(selected);
       else void join(selected).then(() => onOpen(selected));
       return;
     }
@@ -126,6 +127,7 @@ export default function ChannelBrowser({
   }
 
   function getEmptyCopy() {
+    if (filter === "archived") return { title: t("noArchivedChannels"), detail: "" };
     if ((counts.all || 0) === 0 && !searchTerm) {
       return { title: t("noPublicChannelsYet"), detail: t("createPublicChannelHint") };
     }
@@ -182,10 +184,10 @@ export default function ChannelBrowser({
         <header className="channel-header channel-browser-header">
           <span className="channel-browser-title">
             <CompassIcon size={20} strokeWidth={1.8} aria-hidden="true" />
-            <span className="ch-name">{t("browsePublicChannels")}</span>
+            <span className="ch-name">{t(filter === "archived" ? "archivedChannels" : "browsePublicChannels")}</span>
           </span>
           <span className="ch-meta">
-            {counts.all} {t("publicChannels")}
+            {filter === "archived" ? t("archivedChannelCount").replace("{total}", String(counts.all)) : `${counts.all} ${t("publicChannels")}`}
           </span>
           <Button variant="primary" className="channel-browser-create" onClick={onCreate}>
             <PlusIcon size={16} strokeWidth={2} aria-hidden="true" />
@@ -243,8 +245,8 @@ export default function ChannelBrowser({
                     setActionError("");
                   }}
                 >
-                  <span>{item.id === "all" ? t("allFiles") : item.id === "available" ? t("notJoined") : t("joined")}</span>
-                  <span className="channel-browser-filter-count">{counts[item.id] || 0}</span>
+                  <span>{item.id === "all" ? t("allFiles") : item.id === "available" ? t("notJoined") : item.id === "archived" ? t("archivedChannels") : t("joined")}</span>
+                  {item.id !== "archived" && filter !== "archived" && <span className="channel-browser-filter-count">{counts[item.id] || 0}</span>}
                 </button>
               ))}
             </div>
@@ -259,7 +261,7 @@ export default function ChannelBrowser({
             className="channel-browser-list"
             data-testid="channel-browser-list"
             aria-busy={loading}
-            aria-label={t("publicChannels")}
+            aria-label={t(filter === "archived" ? "archivedChannels" : "publicChannels")}
             role={channels.length > 0 ? "list" : undefined}
           >
             {loading ? (
@@ -290,7 +292,7 @@ export default function ChannelBrowser({
                       onClick={() => onOpen(channel)}
                     >
                       <span className="channel-browser-hash" aria-hidden="true">
-                        <HashIcon size={18} strokeWidth={1.8} />
+                        {channel.type === "private" ? <LockKeyholeIcon size={18} strokeWidth={1.8} /> : <HashIcon size={18} strokeWidth={1.8} />}
                       </span>
                       <span className="channel-browser-copy">
                         <span className="channel-browser-name">{channel.name}</span>
@@ -305,14 +307,14 @@ export default function ChannelBrowser({
                         </span>
                       </span>
                     </button>
-                    {joined ? (
+                    {(joined || channel.isArchived) ? (
                       <button
                         type="button"
                         className="btn-secondary channel-browser-action"
-                        aria-label={`${hidden ? t("show") : t("open")} #${channel.name}`}
+                        aria-label={`${hidden && !channel.isArchived ? t("show") : t("open")} #${channel.name}`}
                         onClick={() => onOpen(channel)}
                       >
-                        {hidden ? t("show") : t("open")}
+                        {hidden && !channel.isArchived ? t("show") : t("open")}
                       </button>
                     ) : (
                       <button

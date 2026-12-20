@@ -5,10 +5,13 @@ import { formatDate } from "../lib/time.js";
 import Avatar from "./Avatar.js";
 import { Button, CloseButton } from "./Button.js";
 import { Input, InputShell } from "./Input.js";
+import ConfirmDialog from "./ConfirmDialog.js";
 import Modal from "./Modal.js";
 import AddGroupModal from "./AddGroupModal.js";
 import { useI18n } from "../lib/i18n.js";
 import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   FileTextIcon,
   HashIcon,
   LockKeyholeIcon,
@@ -28,6 +31,8 @@ const MEMBER_LIST_HEIGHT = 340;
 // add people, and manage existing members without leaving the conversation.
 export default function ChannelDetailsPanel({ channel, users = [], user, onUpdated, onOpenProfile, onAddPeople, onPromoteManager, onChangeVisibility, onLeave, onClose }) {
   const { t, translateError } = useI18n();
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [archivePending, setArchivePending] = useState(false);
   const [error, setError] = useState(null);
   const [errorField, setErrorField] = useState(null);
   const [memberQuery, setMemberQuery] = useState("");
@@ -52,10 +57,10 @@ export default function ChannelDetailsPanel({ channel, users = [], user, onUpdat
   const isMember = memberIds.has(user.id);
   const isCreator = channel.createdBy === user.id;
   const isManager = (channel.managers || []).includes(user.id);
-  const canManagePosting = channel.type !== "dm" && (isCreator || isManager);
-  const canManageMembers = isCreator || isManager;
+  const canManagePosting = !channel.isArchived && channel.type !== "dm" && (isCreator || isManager);
+  const canManageMembers = !channel.isArchived && (isCreator || isManager);
   const isGeneralChannel = channel.name?.toLowerCase() === "general";
-  const canAddPeople = isMember && channel.type !== "dm" && !isGeneralChannel;
+  const canAddPeople = !channel.isArchived && isMember && channel.type !== "dm" && !isGeneralChannel;
   const checkNameAvailability = useCallback(
     (name) => api.checkChannelNameAvailability(channel.id, name),
     [channel.id],
@@ -157,9 +162,26 @@ export default function ChannelDetailsPanel({ channel, users = [], user, onUpdat
     }
   }
 
+  async function changeArchiveState() {
+    setConfirmArchive(false);
+    setArchivePending(true);
+    setError(null);
+    setErrorField(null);
+    try {
+      const { channel: updated } = await api.setChannelArchived(channel.id, !channel.isArchived);
+      onUpdated?.(updated);
+      onClose();
+    } catch (err) {
+      setError(translateError(err.message));
+    } finally {
+      setArchivePending(false);
+    }
+  }
+
   const ChannelIcon = channel.type === "private" ? LockKeyholeIcon : HashIcon;
 
   return (
+    <>
     <Modal
       title={t("channelDetails")}
       className="details-panel channel-details-dialog"
@@ -221,7 +243,7 @@ export default function ChannelDetailsPanel({ channel, users = [], user, onUpdat
                 icon={<FileTextIcon size={15} strokeWidth={1.9} />}
                 value={channel.topic}
                 placeholder={t("addTopicHint")}
-                editable={isMember}
+                editable={isMember && !channel.isArchived}
                 onSave={(value) => save({ topic: value })}
               />
               <EditableField
@@ -229,7 +251,7 @@ export default function ChannelDetailsPanel({ channel, users = [], user, onUpdat
                 icon={<FileTextIcon size={15} strokeWidth={1.9} />}
                 value={channel.description}
                 placeholder={t("addDescriptionHint")}
-                editable={isMember}
+                editable={isMember && !channel.isArchived}
                 multiline
                 onSave={(value) => save({ description: value })}
               />
@@ -284,12 +306,12 @@ export default function ChannelDetailsPanel({ channel, users = [], user, onUpdat
               </section>
             )}
 
-          {(channel.createdBy === user.id && channel.type === "private" || isMember && channel.name?.toLowerCase() !== "general") && (
+          {isMember && !isGeneralChannel && (
             <section className="channel-details-section channel-details-actions-section">
               <div className="channel-details-section-title">{t("channelActions")}</div>
               <p className="channel-details-section-hint">{t("channelActionsHint")}</p>
               <div className="channel-details-actions-list">
-                {channel.createdBy === user.id && channel.type === "private" && (
+                {!channel.isArchived && channel.createdBy === user.id && channel.type === "private" && (
                   <button type="button" className="channel-details-action channel-details-action-visibility" data-testid="channel-visibility" onClick={onChangeVisibility}>
                     <Globe2Icon size={16} strokeWidth={1.9} />
                     <span>
@@ -298,7 +320,16 @@ export default function ChannelDetailsPanel({ channel, users = [], user, onUpdat
                     </span>
                   </button>
                 )}
-                {isMember && channel.name?.toLowerCase() !== "general" && (
+                {channel.type !== "dm" && !channel.external && (
+                  <button type="button" className="channel-details-action" data-testid="channel-archive" disabled={archivePending} onClick={() => setConfirmArchive(true)}>
+                    {channel.isArchived ? <ArchiveRestoreIcon size={16} /> : <ArchiveIcon size={16} />}
+                    <span>
+                      <strong>{t(channel.isArchived ? "restoreChannel" : "archiveChannel")}</strong>
+                      <small>{t(channel.isArchived ? "restoreChannelHint" : "archiveChannelHint")}</small>
+                    </span>
+                  </button>
+                )}
+                {!channel.isArchived && isMember && channel.name?.toLowerCase() !== "general" && (
                   <button type="button" className="channel-details-action channel-details-action-danger" data-testid="channel-leave" onClick={onLeave}>
                     <LogOutIcon size={16} strokeWidth={1.9} />
                     <span>
@@ -427,6 +458,14 @@ export default function ChannelDetailsPanel({ channel, users = [], user, onUpdat
         </div>
         {showAddGroup && <AddGroupModal channel={channel} onUpdated={onUpdated} onClose={() => setShowAddGroup(false)} />}
     </Modal>
+    {confirmArchive && <ConfirmDialog
+      title={t(channel.isArchived ? "restoreChannel" : "archiveChannel")}
+      message={t(channel.isArchived ? "restoreChannelHint" : "archiveChannelHint")}
+      confirmLabel={t(channel.isArchived ? "restoreChannel" : "archiveChannel")}
+      onConfirm={changeArchiveState}
+      onCancel={() => setConfirmArchive(false)}
+    />}
+    </>
   );
 }
 
