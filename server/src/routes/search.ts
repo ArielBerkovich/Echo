@@ -2,7 +2,7 @@ import { Router } from "express";
 import { User, canUseEchoPassword } from "../models/User.js";
 import { Channel } from "../models/Channel.js";
 import { requireAuth } from "../middleware/requireAuth.js";
-import { escapeSearchRegex, findSearchableChannels, searchMessages } from "../services/messageSearchService.js";
+import { escapeSearchRegex, searchMessages } from "../services/messageSearchService.js";
 import { parsePage } from "../lib/page.js";
 
 export const searchRouter = Router();

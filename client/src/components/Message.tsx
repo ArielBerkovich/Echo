@@ -559,7 +559,7 @@ function Message({
                 ) : null)}
               </div>
               <div className="forwarded-message-label">{t("forwardedMessage")}</div>
-              {m.retro ? <RetroBoard messageId={m.id} retro={m.retro} usersById={usersById} currentUserId={currentUserId} creatorId={m.author?.id} /> : messageBody}
+              {m.retro ? <RetroBoard canInteract={canInteract} messageId={m.id} retro={m.retro} usersById={usersById} currentUserId={currentUserId} creatorId={m.author?.id} /> : messageBody}
               {messageAttachments}
             </div>
           </>
@@ -604,7 +604,7 @@ function Message({
                 })()}
               </div>
             )}
-            {retroState && <RetroBoard messageId={m.id} retro={retroState} usersById={usersById} currentUserId={currentUserId} creatorId={m.author?.id} />}
+            {retroState && <RetroBoard canInteract={canInteract} messageId={m.id} retro={retroState} usersById={usersById} currentUserId={currentUserId} creatorId={m.author?.id} />}
             {messageAttachments}
           </>
         )}

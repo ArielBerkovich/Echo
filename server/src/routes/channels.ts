@@ -25,7 +25,8 @@ import { queryChannelHistory } from "../services/messageHistoryService.js";
 import { getThreadFollow, markRead, setThreadFollow } from "../services/userStateService.js";
 import {
   addChannelMember,
-  archiveChannel,
+  deleteChannel,
+  setChannelArchived,
   createChannel,
   joinChannel,
   leaveChannel,
@@ -79,7 +80,7 @@ channelsRouter.use(requireAuth);
 channelsRouter.get("/:channelId/threads/:threadId/follow", async (req, res) => {
   const { channelId, threadId } = req.params;
   if (!isValidObjectId(channelId) || !isValidObjectId(threadId)) return res.status(404).json({ error: "thread not found" });
-  const channel = await Channel.findById(channelId).select("members type");
+  const channel = await Channel.findById(channelId).select("members type isArchived");
   const root = await Message.findOne({ _id: threadId, channel: channelId, parentId: null }).select("_id");
   if (!channel || !root || !canParticipateInChannel(channel, req.user._id)) return res.status(404).json({ error: "thread not found" });
   const preference = await getThreadFollow({ userId: req.user._id, threadId: root._id });
@@ -94,7 +95,7 @@ channelsRouter.put("/:channelId/threads/:threadId/follow", async (req, res) => {
   if (!isValidObjectId(channelId) || !isValidObjectId(threadId)) {
     return res.status(404).json({ error: "thread not found" });
   }
-  const channel = await Channel.findById(channelId).select("members type");
+  const channel = await Channel.findById(channelId).select("members type isArchived");
   const root = await Message.findOne({ _id: threadId, channel: channelId, parentId: null }).select("_id");
   if (!channel || !root || !canParticipateInChannel(channel, req.user._id)) {
     return res.status(404).json({ error: "thread not found" });
@@ -128,7 +129,7 @@ function encodeCatalogCursor(channel) {
 
 async function listCatalogPage(req, res) {
   const limit = Math.min(Math.max(Number.parseInt(String(req.query.limit || "50"), 10) || 50, 1), 100);
-  const membership = ["joined", "available"].includes(String(req.query.membership))
+  const membership = ["joined", "available", "archived"].includes(String(req.query.membership))
     ? String(req.query.membership)
     : "all";
   const q = String(req.query.q || "").trim().slice(0, 100);
@@ -137,7 +138,10 @@ async function listCatalogPage(req, res) {
     return res.status(400).json({ error: "invalid channel catalog cursor" });
   }
 
-  const match = { isArchived: false, type: "public" };
+  const archived = membership === "archived";
+  const match = archived
+    ? { isArchived: true, archivedAt: { $ne: null }, $and: [{ $or: [{ type: "public" }, { type: "private", members: req.user._id }] }] }
+    : { isArchived: false, type: "public" };
   if (q) {
     const pattern = new RegExp(escapeRegex(q), "i");
     match.$or = [{ name: pattern }, { topic: pattern }, { description: pattern }];
@@ -162,6 +166,11 @@ async function listCatalogPage(req, res) {
         type: 1,
         topic: { $ifNull: ["$topic", ""] },
         description: { $ifNull: ["$description", ""] },
+        isArchived: 1,
+        archivedAt: 1,
+        members: 1,
+        createdBy: 1,
+        managers: 1,
         readOnly: { $eq: ["$readOnly", true] },
         createdAt: 1,
         memberCount: { $size: { $ifNull: ["$members", []] } },
@@ -206,7 +215,9 @@ async function listCatalogPage(req, res) {
       memberCount: channel.memberCount,
       joined: channel.joined,
       createdAt: channel.createdAt,
-      isArchived: false,
+      isArchived: !!channel.isArchived,
+      archivedAt: channel.archivedAt || null,
+      ...(archived ? { members: channel.members.map(String), createdBy: String(channel.createdBy), managers: (channel.managers || []).map(String) } : {}),
     })),
     counts: {
       all: counts.all || 0,
@@ -250,7 +261,7 @@ channelsRouter.get("/", async (req, res) => {
 // channel name (with or without a leading #).
 channelsRouter.get("/by-name/:name", async (req, res) => {
   const name = normalizeChannelName(req.params.name);
-  const channel = await Channel.findOne({ name, isArchived: false });
+  const channel = await Channel.findOne({ name, $or: [{ isArchived: false }, { archivedAt: { $ne: null } }] });
   if (!channel) return res.status(404).json({ error: "channel not found" });
   if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
     return res.status(403).json({ error: "access denied" });
@@ -359,6 +370,15 @@ channelsRouter.post("/:id/managers", async (req, res) => {
   res.json({ channel: result.channel });
 });
 
+// POST /api/channels/:id/archive — preserve the channel and its membership.
+channelsRouter.post("/:id/archive", async (req, res) => {
+  if (!isValidObjectId(req.params.id)) return res.status(404).json({ error: "channel not found" });
+  if (typeof req.body?.archived !== "boolean") return res.status(400).json({ error: "archived must be a boolean" });
+  const result = await setChannelArchived(req.params.id, req.user._id, req.body.archived);
+  if (result.error) return res.status(result.error === "channel not found" ? 404 : result.error.includes("members") ? 403 : 400).json({ error: result.error });
+  res.json(result);
+});
+
 // DELETE /api/channels/:id/members/:userId — the channel creator removes
 // another member from the channel.
 channelsRouter.delete("/:id/members/:userId", async (req, res) => {
@@ -387,12 +407,21 @@ channelsRouter.post("/:id/leave", async (req, res) => {
   res.json({ channel: result.channel });
 });
 
+// POST /api/channels/:id/archive — preserve the channel and its membership.
+channelsRouter.post("/:id/archive", async (req, res) => {
+  if (!isValidObjectId(req.params.id)) return res.status(404).json({ error: "channel not found" });
+  if (typeof req.body?.archived !== "boolean") return res.status(400).json({ error: "archived must be a boolean" });
+  const result = await setChannelArchived(req.params.id, req.user._id, req.body.archived);
+  if (result.error) return res.status(result.error === "channel not found" ? 404 : result.error.includes("members") ? 403 : 400).json({ error: result.error });
+  res.json(result);
+});
+
 // DELETE /api/channels/:id — archive an empty channel owned by the creator.
 channelsRouter.delete("/:id", async (req, res) => {
   if (!isValidObjectId(req.params.id)) {
     return res.status(404).json({ error: "channel not found" });
   }
-  const result = await archiveChannel(req.params.id, req.user._id);
+  const result = await deleteChannel(req.params.id, req.user._id);
   if (result.error) {
     const status = result.error === "channel not found" ? 404 : result.error.includes("creator") ? 403 : 400;
     return res.status(status).json({ error: result.error });
@@ -525,7 +554,7 @@ channelsRouter.get("/:id", async (req, res) => {
     return res.status(404).json({ error: "channel not found" });
   }
   const channel = await Channel.findById(req.params.id);
-  if (!channel || channel.isArchived) return res.status(404).json({ error: "channel not found" });
+  if (!channel || (channel.isArchived && !channel.archivedAt)) return res.status(404).json({ error: "channel not found" });
   if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
     return res.status(403).json({ error: "access denied" });
   }
@@ -546,7 +575,7 @@ channelsRouter.get("/:id/messages", async (req, res) => {
     return res.status(404).json({ error: "channel not found" });
   }
   const channel = await Channel.findById(req.params.id);
-  if (!channel || channel.isArchived) return res.status(404).json({ error: "channel not found" });
+  if (!channel || (channel.isArchived && !channel.archivedAt)) return res.status(404).json({ error: "channel not found" });
 
   // Enforce access: private channels and DMs are members-only.
   if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
@@ -589,7 +618,7 @@ channelsRouter.get("/:id/messages/:msgId/thread", async (req, res) => {
     return res.status(404).json({ error: "not found" });
   }
   const channel = await Channel.findById(req.params.id);
-  if (!channel || channel.isArchived) return res.status(404).json({ error: "channel not found" });
+  if (!channel || (channel.isArchived && !channel.archivedAt)) return res.status(404).json({ error: "channel not found" });
   if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
     return res.status(403).json({ error: "access denied" });
   }
@@ -612,7 +641,7 @@ channelsRouter.post("/:id/messages/:msgId/thread-summary", async (req, res) => {
   if (!isValidObjectId(req.params.id) || !isValidObjectId(req.params.msgId)) return res.status(404).json({ error: "thread not found" });
   try {
     const channel = await Channel.findById(req.params.id);
-    if (!channel || channel.isArchived || !canParticipateInChannel(channel, req.user._id)) return res.status(404).json({ error: "thread not found" });
+    if (!channel || (channel.isArchived && !channel.archivedAt) || !canParticipateInChannel(channel, req.user._id)) return res.status(404).json({ error: "thread not found" });
     const thread = await getThreadMessages({ channelId: channel._id, messageId: req.params.msgId, resolveParent: false, limit: 1001 });
     if (!thread || thread.root.parentId) return res.status(404).json({ error: "thread not found" });
     if (thread.replies.length > 1000) return res.status(413).json({ error: "This thread is too long to summarize." });
@@ -646,7 +675,7 @@ channelsRouter.get("/:id/files", async (req, res) => {
     return res.status(404).json({ error: "channel not found" });
   }
   const channel = await Channel.findById(req.params.id);
-  if (!channel || channel.isArchived) return res.status(404).json({ error: "channel not found" });
+  if (!channel || (channel.isArchived && !channel.archivedAt)) return res.status(404).json({ error: "channel not found" });
   if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
     return res.status(403).json({ error: "access denied" });
   }

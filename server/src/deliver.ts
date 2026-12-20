@@ -207,6 +207,9 @@ export async function deliverMessage({ channel, authorId, body, activityBody = b
   };
   const idem = String(idempotencyKey || "").trim().slice(0, 128);
   if (idem) doc.idempotencyKey = idem;
+  if (channel.isArchived || await Channel.exists({ _id: channel._id, isArchived: true })) {
+    throw Object.assign(new Error("This channel is archived"), { status: 403 });
+  }
   const message = await Message.create(doc);
   // Starting or replying in a thread opts the sender into future replies.
   await ThreadFollow.updateOne(

@@ -11,7 +11,7 @@ export async function canAccessAttachment(key: string, userId: string | { toStri
   if (references.length === 0) return true;
   const channelIds = [...new Set(references.map((message) => String(message.channel)))];
   const channels = await Channel.find(
-    { _id: { $in: channelIds }, isArchived: { $ne: true } },
+    { _id: { $in: channelIds }, $or: [{ isArchived: { $ne: true } }, { archivedAt: { $ne: null } }] },
     { type: 1, members: 1 }
   );
   return channels.some(
