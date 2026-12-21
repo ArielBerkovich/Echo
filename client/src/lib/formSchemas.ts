@@ -87,6 +87,7 @@ export const channelSchema = z.object({
     .pipe(z.string().min(1, "Channel name is required").max(64, "Channel name must be 64 characters or fewer").regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, "Channel names must start with a letter and use lowercase letters, numbers, and single dashes")),
   type: z.enum(["public", "private"]),
   readOnly: z.boolean().default(false),
+  appUrl: z.string().default(""),
 });
 
 export function emojiNameSchema(existing = []) {

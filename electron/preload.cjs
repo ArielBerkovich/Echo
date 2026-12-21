@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webFrame } = require("electron");
 const backendUrl = process.argv.find((arg) => arg.startsWith("--echo-backend-url="))?.slice("--echo-backend-url=".length) || "";
 const appVersion = process.argv.find((arg) => arg.startsWith("--echo-app-version="))?.slice("--echo-app-version=".length) || "";
 const wasUpdated = process.argv.includes("--echo-was-updated=true");
@@ -57,5 +57,23 @@ contextBridge.exposeInMainWorld("echoDesktopAuth", {
   },
   accountMigration(action, payload) {
     return ipcRenderer.invoke("echo:account-migration", action, payload);
+  },
+});
+
+contextBridge.exposeInMainWorld("echoDesktopApps", {
+  getZoomFactor: () => webFrame.getZoomFactor(),
+  open: (options) => ipcRenderer.invoke("echo:app-channel-open", options),
+  setBounds: (key, bounds) => ipcRenderer.send("echo:app-channel-bounds", key, bounds),
+  close: (key) => ipcRenderer.send("echo:app-channel-close", key),
+  command: (key, command) => ipcRenderer.send("echo:app-channel-command", key, command),
+  onState(handler) {
+    const listener = (_event, key, state) => handler(key, state);
+    ipcRenderer.on("echo:app-channel-state", listener);
+    return () => ipcRenderer.removeListener("echo:app-channel-state", listener);
+  },
+  onError(handler) {
+    const listener = (_event, key, message) => handler(key, message);
+    ipcRenderer.on("echo:app-channel-error", listener);
+    return () => ipcRenderer.removeListener("echo:app-channel-error", listener);
   },
 });

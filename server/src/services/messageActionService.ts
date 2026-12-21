@@ -74,6 +74,7 @@ export async function editMessage({ channel, message, userId, body, attachments 
     mentionedChannels: message.mentionedChannels.map((mention) => ({
       channelId: mention.channelId.toString(),
       name: mention.name,
+      ...(mention.desktopOnly ? { desktopOnly: true } : {}),
     })),
   };
   emitToChannel(channel._id.toString(), "message:update", payload);

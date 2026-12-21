@@ -49,10 +49,10 @@ export async function buildMessageActivityMetadata({ body, parentId, authorId })
 async function findMentionedChannels(body, authorId) {
   const names = [...new Set([...String(body || "").matchAll(CHANNEL_MENTION_RE)].map((match) => match[1].toLowerCase()))];
   if (!names.length || !authorId) return [];
-  const channels = await Channel.find({ name: { $in: names }, isArchived: false, type: { $in: ["public", "private"] } }, { _id: 1, name: 1, type: 1, members: 1 }).lean();
+  const channels = await Channel.find({ name: { $in: names }, isArchived: false, type: { $in: ["public", "private", "app"] } }, { _id: 1, name: 1, type: 1, appVisibility: 1, members: 1 }).lean();
   return channels
-    .filter((channel) => channel.type === "public" || channel.members.some((member) => String(member) === String(authorId)))
-    .map((channel) => ({ channelId: channel._id, name: channel.name }));
+    .filter((channel) => channel.type === "public" || (channel.type === "app" && channel.appVisibility === "public") || channel.members.some((member) => String(member) === String(authorId)))
+    .map((channel) => ({ channelId: channel._id, name: channel.name, ...(channel.type === "app" ? { desktopOnly: true } : {}) }));
 }
 
 async function findMentionedUsers(body) {

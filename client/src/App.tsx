@@ -17,6 +17,8 @@ import ProfileCompletionModal from "./components/ProfileCompletionModal.js";
 import WorkspaceNavigation from "./components/WorkspaceNavigation.js";
 import WorkspaceOverlays from "./components/WorkspaceOverlays.js";
 import WorkspaceContent from "./components/WorkspaceContent.js";
+import Modal, { ModalActions } from "./components/Modal.js";
+import { Button } from "./components/Button.js";
 import SessionExpiredDialog from "./components/SessionExpiredDialog.js";
 import AnimatedLoadingLabel from "./components/AnimatedLoadingLabel.jsx";
 import { readJson, readString, writeJson, writeString } from "./lib/storage.js";
@@ -100,6 +102,7 @@ export default function App() {
   const [activeChannel, setActiveChannel] = useState(null);
   const [recents, setRecents] = useState([]);
   const [showCreate, setShowCreate] = useState(false);
+  const [showDesktopChannelNotice, setShowDesktopChannelNotice] = useState(false);
   const [showNewMessage, setShowNewMessage] = useState(false);
   const [showAddPeople, setShowAddPeople] = useState(false);
   const [showAddEmoji, setShowAddEmoji] = useState(false);
@@ -506,7 +509,7 @@ export default function App() {
     && searchChannel.type !== "dm"
     && searchChannel.name?.toLowerCase() !== "general"
     && searchIsMember;
-  const currentChannelActions = view === "home"
+  const currentChannelActions = searchChannel?.type === "app" ? [] : view === "home"
     || (view === "dms" && searchChannel?.type === "dm")
     ? searchChannel?.type === "dm"
       ? [
@@ -537,7 +540,7 @@ export default function App() {
       ]
     : [];
   const myPublicChannelIdSet = useMemo(
-    () => new Set(channels.filter((channel) => channel.type === "public").map((channel) => channel.id)),
+    () => new Set(channels.filter((channel) => channel.type === "public" || channel.type === "app").map((channel) => channel.id)),
     [channels]
   );
   const cacheCatalogChannels = useCallback((found) => {
@@ -545,7 +548,7 @@ export default function App() {
     setAllChannels((previous) => {
       const merged = new Map(previous.map((channel) => [channel.id, channel]));
       for (const channel of found) {
-        if (!channel.isArchived && channel.type === "public") merged.set(channel.id, { ...merged.get(channel.id), ...channel });
+        if (!channel.isArchived && (channel.type === "public" || (channel.type === "app" && channel.appVisibility === "public"))) merged.set(channel.id, { ...merged.get(channel.id), ...channel });
       }
       // This cache supports quick navigation and message channel tags; Browse
       // owns its paged results, so retaining its entire history is unnecessary.
@@ -563,6 +566,11 @@ export default function App() {
     cacheCatalogChannels(result.channels || []);
     return result.channels || [];
   }, [cacheCatalogChannels]);
+
+  const findMentionChannels = useCallback(async (q) => {
+    const { channels } = await api.findMentionChannels(q);
+    return channels || [];
+  }, []);
 
   const findSearchChannels = useCallback(async (q) => {
     const [active, archived] = await Promise.allSettled([
@@ -840,7 +848,7 @@ export default function App() {
       if (!channel) {
         channel = await api.getChannelByName(route.convId).then(({ channel }) => channel).catch(() => null)
           || await api.getChannel(route.convId).then(({ channel }) => channel).catch(() => null);
-        if (channel?.type === "public") cacheCatalogChannels([channel]);
+        if (channel?.type === "public" || channel?.type === "app") cacheCatalogChannels([channel]);
       }
       if (channel && channel.type !== "dm") {
         setViewState("home");
@@ -872,7 +880,7 @@ export default function App() {
         if (inviteId && !invitedChannel) {
           invitedChannel = await api.getChannel(inviteId).then(({ channel }) => channel).catch(() => null);
           if (cancelled) return;
-          if (invitedChannel?.type === "public") cacheCatalogChannels([invitedChannel]);
+          if (invitedChannel?.type === "public" || invitedChannel?.type === "app") cacheCatalogChannels([invitedChannel]);
         }
         const route = currentRoute(location);
         const hasExplicitRoute = location.pathname !== "/" || !!route.searchQuery || !!route.overlay;
@@ -1005,8 +1013,8 @@ export default function App() {
     activeChannel?.participants,
   ]);
 
-  async function handleCreateChannel(name, type, readOnly = false) {
-    const { channel } = await api.createChannel(name, type, readOnly);
+  async function handleCreateChannel(name, type, readOnly = false, appUrl = "", isApp = false) {
+    const { channel } = await api.createChannel(name, type, readOnly, appUrl, isApp);
     upsertChannel(channel);
     setActiveChannel(channel);
     setView("home", channel);
@@ -1054,7 +1062,7 @@ export default function App() {
       return next.sort((a, b) => a.name.localeCompare(b.name));
     });
     setAllChannels((prev) => {
-      if (updatedChannel.type !== "public" || updatedChannel.isArchived) {
+      if (!(updatedChannel.type === "public" || (updatedChannel.type === "app" && updatedChannel.appVisibility === "public")) || updatedChannel.isArchived) {
         return prev.filter((c) => c.id !== updatedChannel.id);
       }
       const exists = prev.some((c) => c.id === updatedChannel.id);
@@ -1115,7 +1123,11 @@ export default function App() {
     const { channels } = await api.listChannels();
     setChannels(channels);
     if (activeChannel?.id === channel.id) {
-      setActiveChannel(updated);
+      if (channel.type === "app" && channel.appVisibility === "private" && channel.createdBy !== user.id) {
+        const fallback = channelFallbackAfterRemoval(channels);
+        setActiveChannel(fallback);
+        setView("home", fallback);
+      } else setActiveChannel(updated);
     }
   }
 
@@ -1272,6 +1284,7 @@ export default function App() {
   }
 
   async function handlePickChannel(picked) {
+    if (picked?.type === "app" && !window.echoDesktopApps) return;
     // Recent entries only store the ID and name. Resolve the current channel
     // when it is no longer in the active lists, including after archiving.
     if (picked.type === "channel") {
@@ -1294,11 +1307,23 @@ export default function App() {
     setView("home", full);
   }
 
+  function handleAppChannelMention(event) {
+    const tag = event.target.closest?.(".channel-tag[data-app-channel]");
+    if (!tag) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!window.echoDesktopApps) {
+      setShowDesktopChannelNotice(true);
+      return;
+    }
+    void handleOpenChannelTag(tag.dataset.channelId || tag.dataset.channelTag);
+  }
+
   async function handleOpenChannelTag(name) {
-    let picked = visibleChannels.find((channel) => channel.type === "public" && (channel.id === name || channel.name === name));
+    let picked = visibleChannels.find((channel) => (channel.type === "public" || (channel.type === "app" && channel.appVisibility === "public")) && (channel.id === name || channel.name === name));
     if (!picked) {
       picked = await (name.match?.(/^[a-f0-9]{24}$/i) ? api.getChannel(name) : api.getChannelByName(name)).then(({ channel }) => channel).catch(() => null);
-      if (picked?.type === "public") cacheCatalogChannels([picked]);
+      if (picked?.type === "public" || picked?.type === "app") cacheCatalogChannels([picked]);
     }
     if (picked) handlePickChannel(picked);
     else setToast(t("channelUnavailable"));
@@ -1665,7 +1690,9 @@ export default function App() {
   return (
     <HonorsRecipientsContext.Provider value={honorsRecipientIds}>
     <RemindersProvider key={`reminders:${user.id}`} user={user} onJump={handleJump}>
-    <div className="app-shell">
+    <div className="app-shell" onClickCapture={handleAppChannelMention} onKeyDownCapture={event => {
+      if (event.key === "Enter" || event.key === " ") handleAppChannelMention(event);
+    }}>
       <CalendarReminderNotifications key={`calendar-reminders:${user.id}`} userId={user.id} />
       <HonorsNotifications key={user.id} userId={user.id} />
       {!user.isAdmin && !profileDatesComplete && (
@@ -1732,7 +1759,7 @@ export default function App() {
           recents={recents}
           onSelectChannel={handleSidebarSelect}
           onSelectRecentChannel={handleSelectRecentChannel}
-          onPrefetchChannel={prefetchMessages}
+          onPrefetchChannel={(id) => { if (!channels.some(channel => channel.id === id && channel.type === "app")) prefetchMessages(id); }}
           onCreateChannel={() => setShowCreate(true)}
           onOpenGroups={() => handleOpenGroups()}
           onBrowseChannels={handleBrowseChannels}
@@ -1860,7 +1887,7 @@ export default function App() {
             user,
             users,
             channels: visibleChannels,
-            forwardChannels: channels,
+            forwardChannels: channels.filter(channel => channel.type !== "app"),
             dms,
             customEmojis: emojis,
             mode,
@@ -1872,7 +1899,7 @@ export default function App() {
             onOpenProfile: openProfile,
             onOpenGroup: handleOpenGroups,
             onOpenChannel: handleOpenChannelTag,
-            onFindChannels: findPublicChannels,
+            onFindChannels: findMentionChannels,
             onSearchInChannel: (channelName) => searchRef.current?.searchInChannel(channelName),
             onOpenForwardedDm: (target, channel) => handleOpenDm(target, false, "dms", channel),
             onToast: setToast,
@@ -1954,6 +1981,10 @@ export default function App() {
           toast: () => setToast(null),
         }}
       />
+      {showDesktopChannelNotice && <Modal title={t("appChannelDesktopOnlyTitle")} onClose={() => setShowDesktopChannelNotice(false)}>
+        <p className="settings-hint">{t("appChannelDesktopOnlyHint")}</p>
+        <ModalActions><Button variant="primary" onClick={() => setShowDesktopChannelNotice(false)}>{t("ok")}</Button></ModalActions>
+      </Modal>}
       {showSessionExpiredDialog ? <SessionExpiredDialog onSignOut={handleLogout} /> : null}
     </div>
     </RemindersProvider>

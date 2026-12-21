@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { ActivityEvent } from "../models/ActivityEvent.js";
 import { removeSavedMessagesForChannel } from "./savedMessageCleanup.js";
 import { Channel, isChannelManager } from "../models/Channel.js";
+import { Read } from "../models/Read.js";
 import { Message } from "../models/Message.js";
 import { User } from "../models/User.js";
 import { normalizeChannelName } from "../automation.js";
@@ -55,86 +56,100 @@ export async function resolveChannel(channelKey: string) {
 export function listVisibleChannels(userId: ChannelActor, includeArchived = false, { skip = 0, limit } = {}) {
   return Channel.find({
     ...(includeArchived ? {} : { isArchived: false }),
+    type: { $ne: "app" },
     $or: [{ type: "public" }, { members: userId }],
   }).sort({ name: 1 }).skip(skip).limit(limit || 0);
 }
 
 export async function findVisibleChannel(channelKey: string, userId: ChannelActor) {
   const channel = await resolveChannel(channelKey);
-  if (!channel || (channel.isArchived && !channel.archivedAt)) return null;
+  if (!channel || channel.type === "app" || (channel.isArchived && !channel.archivedAt)) return null;
   if (channel.type !== "public" && !channel.members.some((member) => sameId(member, userId))) return null;
   return channel;
 }
 
-export async function createChannel({ name, type = "public", topic, description, readOnly = false, userId }: {
+export async function createChannel({ name, type = "public", topic, description, readOnly = false, appUrl, appVisibility = "public", userId }: {
   name: string;
-  type?: "public" | "private";
+  type?: "public" | "private" | "app";
   topic?: string;
   description?: string;
   readOnly?: boolean;
+  appUrl?: string;
+  appVisibility?: "public" | "private";
   userId: ChannelActor;
 }): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]> }>> {
   const normalized = String(name || "").trim().toLowerCase();
   if (!isValidChannelName(normalized) || normalized === "general") return { error: "Invalid or reserved channel name" };
   if (await Channel.exists({ name: normalized })) return { error: "Channel name already exists" };
+  if (type === "app") {
+    let parsed: URL;
+    try { parsed = new URL(String(appUrl || "")); } catch { return { error: "A valid HTTPS app URL is required" }; }
+    if (typeof appUrl !== "string" || parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.href.length > 2048) return { error: "A valid HTTPS app URL is required" };
+    appUrl = parsed.href;
+  }
   try {
     const channel = await Channel.create({
       name: normalized,
-      type: type === "private" ? "private" : "public",
+      type: ["private", "app"].includes(type) ? type : "public",
+      appUrl: type === "app" ? String(appUrl).trim() : null,
+      appVisibility: type === "app" && appVisibility === "private" ? "private" : "public",
       topic: String(topic || "").trim().slice(0, 250),
       description: String(description || "").trim().slice(0, 2000),
       members: [userId],
       createdBy: userId,
       managers: [userId],
-      readOnly: !!readOnly,
+      readOnly: type === "app" ? false : !!readOnly,
     });
-    await logSystem(channel._id, userId, "created this channel");
+    if (channel.type !== "app") await logSystem(channel._id, userId, "created this channel");
     joinUserToChannel(String(userId), channel._id.toString());
-    if (channel.type === "public") emitAll("channel:catalog", { channel: channel.toPublicJSON() });
+    if (channel.type === "public" || (channel.type === "app" && channel.appVisibility === "public")) emitAll("channel:catalog", { channel: channel.toPublicJSON() });
     return { channel: channel.toPublicJSON() };
   } catch (error) {
+    if (error?.code === 11000 && (error?.keyPattern?.name || error?.keyValue?.name)) return { error: "Channel name already exists" };
     if (error?.name === "ValidationError") return { error: error.message };
     throw error;
   }
 }
 
-export async function joinChannel(channelKey: string, userId: ChannelActor): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]>; joined: boolean }>> {
+export async function joinChannel(channelKey: string, userId: ChannelActor, allowApps = false): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]>; joined: boolean }>> {
   const channel = await resolveChannel(channelKey);
+  if (channel?.type === "app" && !allowApps) return { error: "channel not found" };
   if (!channel || channel.isArchived) return { error: "Channel not found" };
   const already = channel.members.some((member) => sameId(member, userId));
-  if (channel.type !== "public" && !already) return { error: "Private channels are invite-only" };
+  if (!(channel.type === "public" || (channel.type === "app" && (channel.appVisibility !== "private" || sameId(channel.createdBy, userId)))) && !already) return { error: "Private channels are invite-only" };
 
   joinUserToChannel(String(userId), channel._id.toString());
   if (!already) {
     await Channel.updateOne({ _id: channel._id }, { $addToSet: { members: userId } });
-    await logSystem(channel._id, userId, "joined");
-    await markChannelReadAtJoin(channel._id, userId);
+    if (channel.type !== "app") await logSystem(channel._id, userId, "joined");
+    if (channel.type !== "app") await markChannelReadAtJoin(channel._id, userId);
   }
   const updated = await Channel.findById(channel._id);
   const payload = updated.toPublicJSON();
   if (!already) {
     emitToChannel(channel._id.toString(), "channel:update", { channel: payload });
-    if (channel.type === "public") emitAll("channel:catalog", { channel: payload });
+    if (channel.type === "public" || (channel.type === "app" && channel.appVisibility === "public")) emitAll("channel:catalog", { channel: payload });
   }
   return { channel: payload, joined: !already };
 }
 
-export async function addChannelMember(channelKey: string, actorId: ChannelActor, targetId: ChannelActor): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]>; added: boolean }>> {
+export async function addChannelMember(channelKey: string, actorId: ChannelActor, targetId: ChannelActor, allowApps = false): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]>; added: boolean }>> {
   const channel = await resolveChannel(channelKey);
+  if (channel?.type === "app" && !allowApps) return { error: "channel not found" };
   if (!channel || channel.isArchived) return { error: "Channel not found or cannot add members" };
   if (channel.name === "general") return { error: "everyone is automatically a member of #general" };
   const isGroupDm = channel.type === "dm" && channel.members.length > 2;
   if (channel.type === "dm" && !isGroupDm) return { error: "Channel not found or cannot add members" };
   if (isGroupDm && channel.members.length >= 10) return { error: "group DMs are limited to 10 people" };
   const actorIsMember = channel.members.some((member) => sameId(member, actorId));
-  if ((channel.type === "private" || isGroupDm) && !actorIsMember) return { error: "join the channel before adding others" };
+  if ((channel.type === "private" || (channel.type === "app" && channel.appVisibility === "private") || isGroupDm) && !actorIsMember) return { error: "join the channel before adding others" };
   const target = await User.findById(targetId);
   if (!target) return { error: "User not found" };
   const already = channel.members.some((member) => sameId(member, target._id));
   if (!already) {
     await Channel.updateOne({ _id: channel._id }, { $addToSet: { members: target._id } });
     joinUserToChannel(target._id.toString(), channel._id.toString());
-    emitToUser(target._id.toString(), "channel:added", { channelId: channel._id.toString() });
+    emitToUser(target._id.toString(), "channel:added", { channelId: channel._id.toString(), channelType: channel.type });
     if (!sameId(target._id, actorId)) {
       await ActivityEvent.updateOne(
         { recipient: target._id, actor: actorId, message: channel._id, emoji: "" },
@@ -143,8 +158,8 @@ export async function addChannelMember(channelKey: string, actorId: ChannelActor
       ).catch(() => {});
       emitToUser(target._id.toString(), "activity:bump");
     }
-    await logSystem(channel._id, target._id, "was added");
-    await markChannelReadAtJoin(channel._id, target._id);
+    if (channel.type !== "app") await logSystem(channel._id, target._id, "was added");
+    if (channel.type !== "app") await markChannelReadAtJoin(channel._id, target._id);
   }
   const updated = await Channel.findById(channel._id);
   const payload = updated.toPublicJSON();
@@ -153,8 +168,9 @@ export async function addChannelMember(channelKey: string, actorId: ChannelActor
   return { channel: payload, added: !already };
 }
 
-export async function promoteChannelManager(channelKey: string, actorId: ChannelActor, targetId: ChannelActor): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]>; promoted: boolean }>> {
+export async function promoteChannelManager(channelKey: string, actorId: ChannelActor, targetId: ChannelActor, allowApps = false): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]>; promoted: boolean }>> {
   const channel = await resolveChannel(channelKey);
+  if (channel?.type === "app" && !allowApps) return { error: "channel not found" };
   if (!channel || channel.isArchived || channel.type === "dm") return { error: "Channel not found or cannot manage" };
   if (channel.name === "general") return { error: "#general does not have delegated managers" };
   if (!isChannelManager(channel, actorId)) return { error: "Only the channel creator or a manager can promote managers" };
@@ -169,8 +185,9 @@ export async function promoteChannelManager(channelKey: string, actorId: Channel
   return { channel: payload, promoted: !already };
 }
 
-export async function removeChannelMember(channelKey: string, actorId: ChannelActor, targetId: ChannelActor): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]>; removed: boolean }>> {
+export async function removeChannelMember(channelKey: string, actorId: ChannelActor, targetId: ChannelActor, allowApps = false): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]>; removed: boolean }>> {
   const channel = await resolveChannel(channelKey);
+  if (channel?.type === "app" && !allowApps) return { error: "channel not found" };
   if (!channel || channel.isArchived || channel.type === "dm") return { error: "Channel not found or cannot remove members" };
   if (channel.name === "general") return { error: "everyone is a member of #general" };
   if (!isChannelManager(channel, actorId)) return { error: "Only the channel creator or a manager can remove members" };
@@ -182,8 +199,8 @@ export async function removeChannelMember(channelKey: string, actorId: ChannelAc
     await ActivityEvent.deleteMany({ recipient: targetId, channel: channel._id, type: { $ne: "channel_remove" } }).catch(() => {});
     removeUserFromChannel(String(targetId), channel._id.toString());
     await clearChannelStar(targetId, channel._id);
-    emitToUser(String(targetId), "channel:removed", { channelId: channel._id.toString() });
-    const systemMessage = await logSystem(channel._id, targetId, "was removed from the channel");
+    emitToUser(String(targetId), "channel:removed", { channelId: channel._id.toString(), channelType: channel.type });
+    const systemMessage = channel.type === "app" ? { _id: channel._id } : await logSystem(channel._id, targetId, "was removed from the channel");
     await ActivityEvent.updateOne(
       { recipient: targetId, actor: actorId, message: systemMessage._id, emoji: "" },
       { $set: { type: "channel_remove", channel: channel._id, createdAt: new Date() } },
@@ -191,6 +208,7 @@ export async function removeChannelMember(channelKey: string, actorId: ChannelAc
     ).catch(() => {});
     emitToUser(String(targetId), "activity:bump");
   }
+  if (channel.type === "app") emitToChannel(channel._id.toString(), "channel:update", { channel: updated.toPublicJSON() });
   return { channel: updated.toPublicJSON(), removed: wasMember };
 }
 
@@ -204,6 +222,7 @@ export async function updateChannel(channelKey: string, actorId: ChannelActor, c
   const channel = await resolveChannel(channelKey);
   if (!channel || channel.isArchived) return { error: "channel not found" };
   if (channel.type === "dm") return { error: "cannot change a direct message" };
+  if (channel.type === "app") return { error: "App channels require Echo Desktop" };
 
   const currentName = channel.name;
   let renamed = false;
@@ -253,15 +272,16 @@ export async function updateChannel(channelKey: string, actorId: ChannelActor, c
     if (error?.code === 11000 && (error?.keyPattern?.name || error?.keyValue?.name)) return { error: "channel name already exists" };
     throw error;
   }
-  if (renamed) await logSystem(channel._id, actorId, `renamed this channel to #${channel.name}`);
+  if (renamed && channel.type !== "app") await logSystem(channel._id, actorId, `renamed this channel to #${channel.name}`);
   const payload = channel.toPublicJSON();
   emitToChannel(channel._id.toString(), "channel:update", { channel: payload });
-  emitAll("channel:catalog", { channel: payload });
+  if (channel.type !== "app" || channel.appVisibility === "public") emitAll("channel:catalog", { channel: payload });
   return { channel: payload };
 }
 
-export async function leaveChannel(channelKey: string, userId: ChannelActor, managerId?: ChannelActor): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]>; left: boolean; managerTransferredTo?: string }>> {
+export async function leaveChannel(channelKey: string, userId: ChannelActor, managerId?: ChannelActor, allowApps = false): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]>; left: boolean; managerTransferredTo?: string }>> {
   const channel = await resolveChannel(channelKey);
+  if (channel?.type === "app" && !allowApps) return { error: "channel not found" };
   if (!channel || channel.isArchived) return { error: "Channel not found" };
   if (channel.type === "dm") return { error: "Cannot leave a direct message" };
   if (!channel.members.some((member) => sameId(member, userId))) return { error: "You are not a member of this channel" };
@@ -272,12 +292,16 @@ export async function leaveChannel(channelKey: string, userId: ChannelActor, man
   const hasRemainingManager = (channel.managers || []).some((manager) => remainingMembers.some((member) => sameId(member, manager)));
   let transferredTo: string | undefined;
   if (isCreator && remainingMembers.length > 0 && !hasRemainingManager) {
-    if (!managerId || !mongoose.isValidObjectId(String(managerId))) return { error: "Choose a manager before leaving" };
-    if (!remainingMembers.some((member) => sameId(member, managerId))) return { error: "Manager must be a member of the channel" };
-    channel.managers = [...new Set([...(channel.managers || []).map(String), String(managerId)])];
-    transferredTo = String(managerId);
+    if (channel.type === "app") {
+      transferredTo = String(remainingMembers[0]);
+    } else {
+      if (!managerId || !mongoose.isValidObjectId(String(managerId))) return { error: "Choose a manager before leaving" };
+      if (!remainingMembers.some((member) => sameId(member, managerId))) return { error: "Manager must be a member of the channel" };
+      transferredTo = String(managerId);
+    }
+    channel.managers = [...new Set([...(channel.managers || []).map(String), transferredTo])];
   }
-  if (isCreator && remainingMembers.length === 0) return { error: "Empty channels must be deleted instead" };
+  if (isCreator && remainingMembers.length === 0 && channel.type !== "app") return { error: "Empty channels must be deleted instead" };
 
   if (channel.type === "private") {
     await removeSavedMessagesForChannel(userId, channel._id);
@@ -294,17 +318,35 @@ export async function leaveChannel(channelKey: string, userId: ChannelActor, man
   return { channel: payload, left: true, ...(transferredTo ? { managerTransferredTo: transferredTo } : {}) };
 }
 
-export async function deleteChannel(channelKey: string, userId: ChannelActor): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]> }>> {
+export async function deleteChannel(channelKey: string, userId: ChannelActor, allowApps = false): Promise<ChannelOperationResult<{ channel: ReturnType<Channel["toPublicJSON"]> }>> {
   const channel = await resolveChannel(channelKey);
+  if (channel?.type === "app" && !allowApps) return { error: "channel not found" };
   if (!channel || channel.isArchived) return { error: "channel not found" };
   if (channel.type === "dm" || channel.name === "general") return { error: "cannot delete this channel" };
   if (!sameId(channel.createdBy, userId)) return { error: "only the channel creator can delete it" };
-  if (channel.members.some((memberId) => !sameId(memberId, userId))) {
+  if (channel.type !== "app" && channel.members.some((memberId) => !sameId(memberId, userId))) {
     return { error: "remove all other members before deleting the channel" };
   }
 
   if (channel.type === "private") {
     await removeSavedMessagesForChannel(userId, channel._id);
+  }
+  if (channel.type === "app") {
+    // Delete the channel first, so new joins cannot succeed during cleanup.
+    const deleted = await Channel.findOneAndDelete({ _id: channel._id, createdBy: userId });
+    if (!deleted) return { error: "channel not found" };
+    await Promise.all([
+      Message.deleteMany({ channel: channel._id }),
+      Read.deleteMany({ channel: channel._id }),
+      ActivityEvent.deleteMany({ channel: channel._id }),
+      User.updateMany({ starredChannels: channel._id }, { $pull: { starredChannels: channel._id } }),
+    ]);
+    if (channel.appVisibility === "public") emitAll("channel:catalog", { channel: { ...channel.toPublicJSON(), isArchived: true } });
+    for (const member of deleted.members) {
+      removeUserFromChannel(String(member), channel._id.toString());
+      emitToUser(String(member), "channel:removed", { channelId: channel._id.toString(), channelType: "app", deleted: true });
+    }
+    return { channel: channel.toPublicJSON() };
   }
   await ActivityEvent.deleteMany({ channel: channel._id }).catch(() => {});
   channel.isArchived = true;
@@ -321,7 +363,7 @@ export async function deleteChannel(channelKey: string, userId: ChannelActor): P
 export async function setChannelArchived(channelKey: string, userId: ChannelActor, archived: boolean) {
   const channel = await resolveChannel(channelKey);
   if (!channel || (channel.isArchived && !channel.archivedAt)) return { error: "channel not found" };
-  if (channel.type === "dm" || channel.name === "general" || channel.external?.type) {
+  if (channel.type === "dm" || channel.type === "app" || channel.name === "general" || channel.external?.type) {
     return { error: "This channel cannot be archived" };
   }
   if (!channel.members.some((member) => sameId(member, userId))) {

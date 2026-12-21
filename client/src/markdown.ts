@@ -165,6 +165,10 @@ export function createRenderer(knownUsernames, me, customEmojis = [], channels =
   const publicChannels = new Set(
     channels.filter((channel) => channel.type === "public").map((channel) => channel.name.toLowerCase())
   );
+  const appChannels = new Map(
+    channels.filter(channel => channel.type === "app" && channel.appVisibility === "public")
+      .map(channel => [channel.name.toLowerCase(), channel])
+  );
   let activeResolvedChannels = new Map();
   let activeWorkItems = new Map();
   let activeWindowsPathLabel: string | undefined;
@@ -250,13 +254,16 @@ export function createRenderer(knownUsernames, me, customEmojis = [], channels =
           if (!m) return undefined;
           const name = m[1].toLowerCase();
           if (/^\d+$/.test(name) && activeWorkItems.has(name)) return undefined;
-          if (!activeResolvedChannels.has(name) && !publicChannels.has(name)) return undefined;
+          if (!activeResolvedChannels.has(name) && !publicChannels.has(name) && !appChannels.has(name)) return undefined;
           return { type: "channelTag", raw: m[0], name };
         },
         renderer(token) {
           const mention = activeResolvedChannels.get(token.name);
-          const channelId = mention?.channelId ? ` data-channel-id="${escapeHtml(mention.channelId)}"` : "";
-          return `<span class="channel-tag" dir="ltr"${channelId} data-channel-tag="${escapeHtml(token.name)}">#${escapeHtml(token.name)}</span>`;
+          const app = appChannels.get(token.name);
+          const id = mention?.channelId || app?.id;
+          const channelId = id ? ` data-channel-id="${escapeHtml(id)}"` : "";
+          const appAttributes = mention?.desktopOnly || (!mention && app) ? ' data-app-channel="true" role="button" tabindex="0"' : "";
+          return `<span class="channel-tag" dir="ltr"${channelId} data-channel-tag="${escapeHtml(token.name)}"${appAttributes}>#${escapeHtml(token.name)}</span>`;
         },
       },
       {
@@ -354,7 +361,7 @@ export function createRenderer(knownUsernames, me, customEmojis = [], channels =
         "p", "br", "strong", "em", "del", "u", "code", "pre", "blockquote",
         "ul", "ol", "li", "a", "span", "bdi", "time", "h1", "h2", "h3", "hr", "img",
       ],
-    ALLOWED_ATTR: ["class", "dir", "datetime", "href", "title", "target", "rel", "src", "alt", "aria-label", "data-channel-tag", "data-channel-id", "data-mention", "data-windows-path"],
+    ALLOWED_ATTR: ["class", "dir", "datetime", "href", "title", "target", "rel", "src", "alt", "aria-label", "data-channel-tag", "data-channel-id", "data-app-channel", "role", "tabindex", "data-mention", "data-windows-path"],
       // Authenticated custom emoji are rendered through local blob URLs before
       // this HTML is inserted into the chat. Keep those URLs while retaining
       // a narrow allowlist for markdown links and image sources.

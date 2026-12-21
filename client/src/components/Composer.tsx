@@ -256,7 +256,12 @@ function hasSendableContent(currentEditor) {
 // Rich-text message composer: @mention autocomplete, a formatting toolbar,
 // emoji, and file attachments. Owns all of its own editor state — mount it with
 // a `key={channel.id}` so switching channels yields a fresh, empty composer.
-const Composer = forwardRef(function Composer({ channel, sendChannel = null, parentId = null, alsoSendToChannel = false, onAlsoSendToChannelChange, users = [], channels = [], onFindChannels, customEmojis = [], onAddCustomEmoji, onError, onToast, onChannelUpdated, onSent, onSend, initialContent = null, sendDisabled = false, allowEmptySend = false, sendAriaLabel, sendTitle, sendTestId, onDraftChange, onEditSave, onEditCancel, editing = null, placeholder: customPlaceholder, mode = "light", captureScreenDrops = false, showSchedule = true, showSend = true, showAttachments = true, submitOnEnter = false, disabled = false }, ref) {
+async function findMentionChannels(query) {
+  const { channels } = await api.findMentionChannels(query);
+  return channels || [];
+}
+
+const Composer = forwardRef(function Composer({ channel, sendChannel = null, parentId = null, alsoSendToChannel = false, onAlsoSendToChannelChange, users = [], channels = [], onFindChannels = findMentionChannels, customEmojis = [], onAddCustomEmoji, onError, onToast, onChannelUpdated, onSent, onSend, initialContent = null, sendDisabled = false, allowEmptySend = false, sendAriaLabel, sendTitle, sendTestId, onDraftChange, onEditSave, onEditCancel, editing = null, placeholder: customPlaceholder, mode = "light", captureScreenDrops = false, showSchedule = true, showSend = true, showAttachments = true, submitOnEnter = false, disabled = false }, ref) {
   const { language, t } = useI18n();
   const direction = languageDirection(language);
   // Keep custom-emoji blob URLs alive for the full composer lifetime. The
@@ -634,7 +639,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     if (mention.trigger === "#") {
       const available = [...new Map([...channels, ...catalogChannels].map((item) => [item.id, item])).values()];
       const channelSuggestions = available
-        .filter((item) => item.type === "public")
+        .filter((item) => item.type === "public" || (item.type === "app" && item.appVisibility === "public"))
         .filter((item) => item.name.toLowerCase().includes(q))
         .slice(0, 8)
         .map((item) => ({ ...item, channelTag: true }));
@@ -1847,7 +1852,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
                     className="mi-handle"
                     dir={u.channelTag || (!u.broadcast && !u.groupMention) ? "ltr" : "auto"}
                   >
-                    {u.workItemTag ? t("workItemSuggestionType") : u.channelTag ? t("mentionPublicChannel") : u.broadcast ? u.displayName : u.groupMention ? u.path : `@${u.username}`}
+                    {u.workItemTag ? t("workItemSuggestionType") : u.channelTag ? t(u.type === "app" ? "appChannelDesktopOnlyTitle" : "mentionPublicChannel") : u.broadcast ? u.displayName : u.groupMention ? u.path : `@${u.username}`}
                   </span>
                 </span>
               </button>

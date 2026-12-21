@@ -231,7 +231,7 @@ export function useRealtime({
     const onPresence = ({ online } = {}) => setOnlineIds(new Set(online || []));
     const mergeChannel = (prev, updated) => {
       const exists = prev.some((c) => c.id === updated.id);
-      const isVisible = updated.type === "public" || (
+      const isVisible = updated.type === "public" || (updated.type === "app" && !!window.echoDesktopApps && (updated.appVisibility === "public" || (updated.members || []).includes(user.id))) || (
         updated.type === "private" && (updated.members || []).some((memberId) => String(memberId) === String(user.id))
       );
       if (!isVisible || updated.isArchived) {
@@ -243,14 +243,14 @@ export function useRealtime({
       return next.sort((a, b) => a.name.localeCompare(b.name));
     };
     const onChannelUpdate = ({ channel: updated } = {}) => {
-      if (!updated?.id) return;
+      if (!updated?.id || (updated.type === "app" && !window.echoDesktopApps)) return;
       setChannels((prev) => (updated.members || []).includes(user.id) ? mergeChannel(prev, updated) : prev.filter((c) => c.id !== updated.id));
       void queryClient.invalidateQueries({ queryKey: ["channels", "catalog"] });
       setAllChannels?.((prev) => mergeChannel(prev, updated));
       setActiveChannel((prev) => (prev?.id === updated.id ? { ...prev, ...updated } : prev));
     };
     const onChannelCatalog = ({ channel: updated } = {}) => {
-      if (!updated?.id) return;
+      if (!updated?.id || (updated.type === "app" && !window.echoDesktopApps)) return;
       setAllChannels?.((prev) => mergeChannel(prev, updated));
       void queryClient.invalidateQueries({ queryKey: ["channels", "catalog"] });
       if (updated.isArchived) {
@@ -262,7 +262,13 @@ export function useRealtime({
     const onChannelAdded = () => refreshChannels();
     // Removed from a channel by its creator — drop it from the sidebar, while
     // keeping an open channel view as a read-only preview.
-    const onChannelRemoved = ({ channelId } = {}) => {
+    const onChannelRemoved = ({ channelId, channelType, deleted } = {}) => {
+      if (channelType === "app" && !window.echoDesktopApps) return;
+      if (deleted) {
+        setAllChannels?.(prev => prev.filter(channel => channel.id !== channelId));
+        setChannels(prev => prev.filter(channel => channel.id !== channelId));
+        void queryClient.invalidateQueries({ queryKey: ["channels", "catalog"] });
+      }
       if (channelId && setStarredChannelIds) {
         setStarredChannelIds((previous) => {
           if (!previous.has(channelId)) return previous;
@@ -273,7 +279,7 @@ export function useRealtime({
       }
       if (activeRef.current?.id === channelId) {
         setActiveChannel((previous) => previous && previous.id === channelId
-          ? { ...previous, members: (previous.members || []).filter((memberId) => String(memberId) !== String(user.id)) }
+          ? (deleted || (previous.type === "app" && previous.appVisibility === "private") ? null : { ...previous, members: (previous.members || []).filter((memberId) => String(memberId) !== String(user.id)) })
           : previous);
       }
       refreshChannels();

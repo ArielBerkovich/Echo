@@ -2515,10 +2515,12 @@ html[data-mode="dark"] .backend-connection-error {
 }
 .channel-advanced-panel {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
   padding: 0 0 14px;
 }
+.create-channel-modal .channel-advanced-panel > .field { width: min(100%, 560px); margin: 6px 0 0; }
 .channel-advanced-hint {
   margin: 0;
   color: var(--muted);
@@ -9177,6 +9179,9 @@ html[dir="rtl"] .channel-details-channel-name {
   background: var(--active-soft);
   color: var(--text);
 }
+.channel-readonly-toggle.is-disabled { opacity: .48; cursor: not-allowed; }
+.channel-readonly-toggle.is-disabled:hover,
+.channel-readonly-toggle.is-disabled:focus-within { background: transparent; }
 .channel-readonly-switch {
   display: inline-flex;
   align-items: center;
@@ -19028,4 +19033,118 @@ html[data-theme="calm"] .channel-list::-webkit-scrollbar-track {
 .markdown .windows-file-path {
   overflow-wrap: anywhere;
   unicode-bidi: isolate;
+}
+.app-channel-view { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; background: var(--surface, #fff); }
+.app-channel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 0 20px; border-bottom: 1px solid var(--border, #ddd); }
+.app-channel-actions { display: flex; gap: 8px; }
+.app-channel-actions button, .app-channel-view footer a { color: var(--text, #222); background: transparent; border: 1px solid var(--border, #ccc); border-radius: 6px; padding: 6px 10px; text-decoration: none; cursor: pointer; }
+.app-channel-frame-wrap { flex: 1; min-height: 0; }
+.app-channel-view footer { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 16px; color: var(--muted, #666); font-size: 12px; border-top: 1px solid var(--border, #ddd); }
+.app-channel-view footer a { padding: 4px 8px; }
+.app-channel-join { display: grid; flex: 1; place-items: center; color: var(--muted, #666); }
+.app-channel-error { margin: 8px 20px; color: #b42318; }
+.app-channel-blocked { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
+.app-channel-blocked h2, .app-channel-blocked p { margin: 0; }
+.app-channel-blocked p { max-width: 480px; color: var(--muted, #666); }
+.app-channel-blocked a { display: inline-flex; align-items: center; justify-content: center; padding: 9px 14px; border-radius: 7px; background: var(--accent); color: var(--surface, #fff); font-weight: 650; text-decoration: none; }
+.app-channel-header .ch-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.app-channel-header .ch-name bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-channel-header .ch-name svg { flex: none; }
+.app-channel-actions { flex-wrap: wrap; justify-content: flex-end; }
+.app-channel-navigation { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.app-channel-navigation button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; background: transparent; color: var(--text); border-radius: 6px; cursor: pointer; }
+.app-channel-navigation button:hover { background: var(--surface-2); }
+.app-channel-navigation button:disabled { opacity: .4; cursor: default; }
+.app-channel-origin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-channel-toolbar a { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+/* The dialog body scrolls independently when the URL field or validation
+   messages exceed the available height. Keep the heading and actions visible. */
+.modal.create-channel-modal {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.create-channel-modal > .modal-header { flex: 0 0 auto; }
+.create-channel-modal > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.create-channel-fields {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 3px 4px 5px;
+  margin: -3px -4px 0;
+}
+.create-channel-modal .channel-advanced-panel { align-items: stretch; gap: 12px; padding-bottom: 0; }
+.create-channel-modal .channel-advanced-row {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.create-channel-modal .channel-advanced-panel > .field { width: 100%; margin: 0; }
+.create-channel-modal .modal-actions {
+  flex: 0 0 auto;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.create-channel-modal .channel-readonly-toggle.is-disabled:hover { border-color: var(--border); color: var(--muted); }
+@media (max-height: 740px) {
+  .modal.create-channel-modal { padding: 18px 20px; }
+  .create-channel-modal .modal-header { margin-bottom: 12px; }
+  .create-channel-modal .field { margin-bottom: 12px; }
+  .create-channel-modal .visibility { gap: 7px; }
+  .create-channel-modal .visibility-option { padding: 9px 11px; }
+  .create-channel-modal .channel-advanced-panel { gap: 8px; }
+}
+@media (max-width: 480px) {
+  .create-channel-modal .channel-advanced-row { grid-template-columns: minmax(0, 1fr); gap: 4px; justify-items: start; }
+}
+
+.create-channel-modal .visibility-note { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 8px 0 0; }
+
+.create-channel-modal .visibility-option input {
+  width: 1px;
+  height: 1px;
+  inset-inline-start: 0;
+}
+@media (max-height: 600px) and (min-width: 600px) {
+  .create-channel-modal .visibility {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .create-channel-modal .visibility-option {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 8px;
+    padding: 9px 10px;
+  }
+  .create-channel-modal .vo-icon { width: 28px; height: 28px; }
+  .create-channel-modal .vo-check {
+    position: absolute;
+    inset-inline-end: 8px;
+    top: 9px;
+    width: 16px;
+    height: 16px;
+  }
+  .create-channel-modal .vo-title { font-size: 13px; padding-inline-end: 17px; }
+  .create-channel-modal .vo-desc { font-size: 11.5px; line-height: 1.35; }
+  .create-channel-modal .channel-advanced-hint { font-size: 11px; }
+}
+@media (max-height: 600px) and (min-width: 600px) {
+  .modal.create-channel-modal { padding-block: 14px; }
+  .create-channel-modal .modal-header { margin-bottom: 8px; }
+  .create-channel-modal .field { margin-bottom: 8px; }
+  .create-channel-modal .name-input input { padding-block: 8px; }
+  .create-channel-modal .channel-advanced-panel { gap: 6px; }
+  .create-channel-modal .modal-actions { margin-top: 8px; padding-top: 8px; }
+  .create-channel-modal .modal-actions > button { padding-block: 8px; }
 }
