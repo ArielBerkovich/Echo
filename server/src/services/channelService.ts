@@ -64,7 +64,7 @@ export function listVisibleChannels(userId: ChannelActor, includeArchived = fals
 export async function findVisibleChannel(channelKey: string, userId: ChannelActor) {
   const channel = await resolveChannel(channelKey);
   if (!channel || channel.type === "app" || (channel.isArchived && !channel.archivedAt)) return null;
-  if (!(channel.type === "public" || (channel.type === "app" && channel.appVisibility !== "private")) && !channel.members.some((member) => sameId(member, userId))) return null;
+  if (channel.type !== "public" && !channel.members.some((member) => sameId(member, userId))) return null;
   return channel;
 }
 

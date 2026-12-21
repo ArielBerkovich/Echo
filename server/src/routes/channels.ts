@@ -664,7 +664,7 @@ channelsRouter.get("/:id/messages/:msgId/thread", async (req, res) => {
   const channel = await Channel.findById(req.params.id);
   if (!channel || (channel.isArchived && !channel.archivedAt)) return res.status(404).json({ error: "channel not found" });
   if (channel.type === "app") return res.status(400).json({ error: "app channels do not have messages" });
-  if (!(channel.type === "public" || (channel.type === "app" && (channel.appVisibility !== "private" || channel.createdBy.equals(req.user._id)))) && !channel.members.some((m) => m.equals(req.user._id))) {
+  if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
     return res.status(403).json({ error: "access denied" });
   }
 
