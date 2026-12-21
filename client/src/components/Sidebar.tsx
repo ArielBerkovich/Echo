@@ -241,7 +241,7 @@ export default function Sidebar({
           onMouseEnter={() => onPrefetchChannel?.(c.id)}
           onFocus={() => onPrefetchChannel?.(c.id)}
         >
-          <span className="ch-mark">{c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
+          <span className="ch-mark">{c.type === "app" ? "▣" : c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
           <span className="ci-name">{c.name}</span>
         </button>
       ))}
@@ -418,7 +418,7 @@ export default function Sidebar({
                 onMouseEnter={() => onPrefetchChannel?.(c.id)}
                 onFocus={() => onPrefetchChannel?.(c.id)}
               >
-                <span className="ch-mark">{c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
+                <span className="ch-mark">{c.type === "app" ? "▣" : c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
                 <span className="ci-name">{c.name}</span>
               </button>
             ))}

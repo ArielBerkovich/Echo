@@ -446,6 +446,15 @@ jobs:
           ECHO_ELECTRON_EXECUTABLE: dist/linux-unpacked/echo-desktop
         run: xvfb-run --auto-servernum npm run test:e2e:rhsso
 
+      - name: Run packaged Electron App Channel E2E tests
+        working-directory: electron
+        env:
+          ECHO_URL: http://localhost:8091
+          ECHO_ELECTRON_EXECUTABLE: dist/linux-unpacked/echo-desktop
+        run: |
+          export ECHO_WEB_CHROMIUM="$(node -p 'require("../client/node_modules/playwright").chromium.executablePath()')"
+          xvfb-run --auto-servernum npm run test:e2e:apps
+
       - name: Upload Electron failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4

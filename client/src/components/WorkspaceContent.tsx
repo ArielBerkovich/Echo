@@ -10,6 +10,7 @@ const ActivityFeed = lazy(() => import("./ActivityFeed.js"));
 const Calendar = lazy(() => import("./Calendar.js"));
 const ChannelBrowser = lazy(() => import("./ChannelBrowser.js"));
 const ChannelView = lazy(() => import("./ChannelView.js"));
+const AppChannelView = lazy(() => import("./AppChannelView.js"));
 const GroupsPanel = lazy(() => import("./GroupsPanel.js"));
 const SavedFeed = lazy(() => import("./SavedFeed.js"));
 const RemindersFeed = lazy(() => import("./Reminders.js"));
@@ -93,7 +94,9 @@ function ActiveWorkspaceView({ view, groups, search, browse, feeds, conversation
     );
   } else {
     const { channel, ...props } = conversation;
-    content = <ChannelView ref={channelViewRef} key={channel.id} channel={channel} {...props} />;
+    content = channel.type === "app"
+      ? <AppChannelView key={channel.id} channel={channel} {...props} />
+      : <ChannelView ref={channelViewRef} key={channel.id} channel={channel} {...props} />;
   }
 
   return <AppErrorBoundary

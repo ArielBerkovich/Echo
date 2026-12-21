@@ -13,7 +13,9 @@ const channelSchema = new mongoose.Schema(
       // Channel names are lowercase and contain no spaces.
       match: /^[a-z][a-z0-9_-]*$/,
     },
-    type: { type: String, enum: ["public", "private", "dm"], default: "public" },
+    type: { type: String, enum: ["public", "private", "dm", "app"], default: "public" },
+    appUrl: { type: String, trim: true, maxlength: 2048, default: null },
+    appVisibility: { type: String, enum: ["public", "private"], default: "public" },
     // Short one-liner shown in the header; longer "about" text for the details panel.
     topic: { type: String, default: "", trim: true, maxlength: 250 },
     description: { type: String, default: "", trim: true, maxlength: 2000 },
@@ -45,6 +47,8 @@ channelSchema.methods.toPublicJSON = function () {
     id: this._id.toString(),
     name: this.name,
     type: this.type,
+    appUrl: this.type === "app" ? (this.appUrl || null) : null,
+    appVisibility: this.type === "app" ? (this.appVisibility || "public") : null,
     topic: this.topic || "",
     description: this.description || "",
     memberCount: this.members.length,
@@ -74,7 +78,7 @@ export function isChannelManager(channel, userId) {
 }
 
 export function canPostToChannel(channel, userId) {
-  return !channel.isArchived && (!channel.readOnly || isChannelManager(channel, userId));
+  return channel.type !== "app" && !channel.isArchived && (!channel.readOnly || isChannelManager(channel, userId));
 }
 
 export function isChannelMember(channel, userId) {
@@ -85,7 +89,7 @@ export function isChannelMember(channel, userId) {
 // Public channels can be previewed by non-members, but participation always
 // requires membership. Keep this separate from public-channel visibility.
 export function canParticipateInChannel(channel, userId) {
-  return !channel.isArchived && isChannelMember(channel, userId);
+  return channel.type !== "app" && !channel.isArchived && isChannelMember(channel, userId);
 }
 
 export const Channel = mongoose.model("Channel", channelSchema);

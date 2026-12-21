@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CompassIcon, HashIcon, LockKeyholeIcon, PlusIcon, SearchIcon, UsersIcon, XIcon } from "lucide-react";
+import { CompassIcon, HashIcon, PanelsTopLeft, LockKeyholeIcon, PlusIcon, SearchIcon, UsersIcon, XIcon } from "lucide-react";
 import { api } from "../api.js";
 import { queryKeys } from "../lib/queryClient.js";
 import { Input, InputShell } from "./Input.js";
@@ -292,7 +292,7 @@ export default function ChannelBrowser({
                       onClick={() => onOpen(channel)}
                     >
                       <span className="channel-browser-hash" aria-hidden="true">
-                        {channel.type === "private" ? <LockKeyholeIcon size={18} strokeWidth={1.8} /> : <HashIcon size={18} strokeWidth={1.8} />}
+                        {channel.type === "app" ? <PanelsTopLeft size={18} strokeWidth={1.8} /> : channel.type === "private" ? <LockKeyholeIcon size={18} strokeWidth={1.8} /> : <HashIcon size={18} strokeWidth={1.8} />}
                       </span>
                       <span className="channel-browser-copy">
                         <span className="channel-browser-name">{channel.name}</span>

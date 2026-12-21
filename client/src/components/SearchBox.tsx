@@ -242,7 +242,7 @@ const SearchBox = forwardRef(function SearchBox(
 
   const searchableChannels = useMemo(
     () => channels.filter((c) =>
-      (c.type === "public" || (c.type === "private" && memberOf.has(c.id))) &&
+      (c.type === "public" || (c.type === "private" && memberOf.has(c.id)) || (c.type === "app" && !!window.echoDesktopApps && (c.appVisibility === "public" || memberOf.has(c.id)))) &&
       !c.isArchived && c.id && c.name
     ),
     [channels, memberOf]

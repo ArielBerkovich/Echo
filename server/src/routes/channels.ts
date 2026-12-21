@@ -75,6 +75,22 @@ import { requireAuth } from "../middleware/requireAuth.js";
 export const channelsRouter = Router();
 channelsRouter.use(requireAuth);
 
+function supportsAppChannels(req) {
+  return req.get("X-Echo-App-Channels") === "1";
+}
+
+channelsRouter.param("id", async (req, res, next, id) => {
+  try {
+    if (!supportsAppChannels(req) && isValidObjectId(id) &&
+        await Channel.exists({ _id: id, type: "app" })) {
+      return res.status(404).json({ error: "channel not found" });
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Follow a specific thread for notifications. Thread follows are per-user and
 // remain active even when the containing conversation is muted.
 channelsRouter.get("/:channelId/threads/:threadId/follow", async (req, res) => {
@@ -139,12 +155,13 @@ async function listCatalogPage(req, res) {
   }
 
   const archived = membership === "archived";
+  const publicTypes = supportsAppChannels(req) ? [{ type: "public" }, { type: "app", appVisibility: "public" }] : [{ type: "public" }];
   const match = archived
     ? { isArchived: true, archivedAt: { $ne: null }, $and: [{ $or: [{ type: "public" }, { type: "private", members: req.user._id }] }] }
-    : { isArchived: false, type: "public" };
+    : { isArchived: false, $and: [{ $or: publicTypes }] };
   if (q) {
     const pattern = new RegExp(escapeRegex(q), "i");
-    match.$or = [{ name: pattern }, { topic: pattern }, { description: pattern }];
+    match.$and = [...(match.$and || []), { $or: [{ name: pattern }, { topic: pattern }, { description: pattern }] }];
   }
 
   const membershipMatch =
@@ -164,6 +181,7 @@ async function listCatalogPage(req, res) {
       $project: {
         name: 1,
         type: 1,
+        appVisibility: 1,
         topic: { $ifNull: ["$topic", ""] },
         description: { $ifNull: ["$description", ""] },
         isArchived: 1,
@@ -209,6 +227,7 @@ async function listCatalogPage(req, res) {
       id: channel._id.toString(),
       name: channel.name,
       type: channel.type,
+      appVisibility: channel.appVisibility || null,
       topic: channel.topic,
       description: channel.description,
       readOnly: channel.readOnly,
@@ -246,15 +265,32 @@ channelsRouter.get("/", async (req, res) => {
     ) {
       return listCatalogPage(req, res);
     }
-    const all = await Channel.find({ isArchived: false, type: "public" }).sort({ name: 1 });
+    const all = await Channel.find({ isArchived: false, $or: supportsAppChannels(req) ? [{ type: "public" }, { type: "app", appVisibility: "public" }] : [{ type: "public" }] }).sort({ name: 1 });
     return res.json({ channels: all.map((c) => c.toPublicJSON()) });
   }
   const channels = await Channel.find({
     isArchived: false,
-    type: { $ne: "dm" },
+    type: { $nin: supportsAppChannels(req) ? ["dm"] : ["dm", "app"] },
     members: req.user._id, // only channels you belong to
   }).sort({ name: 1 });
   res.json({ channels: await withUnread(channels, req.user._id) });
+});
+
+// Mention autocomplete deliberately exposes only public channel references,
+// including desktop apps, without revealing app URLs or membership metadata.
+channelsRouter.get("/mention-suggestions", async (req, res) => {
+  const q = String(req.query.q || "").trim().slice(0, 100);
+  const channels = await Channel.find({
+    isArchived: false,
+    name: new RegExp(escapeRegex(q), "i"),
+    $or: [{ type: "public" }, { type: "app", appVisibility: "public" }],
+  }).select("name type appVisibility").sort({ name: 1 }).limit(8).lean();
+  res.json({ channels: channels.map(channel => ({
+    id: channel._id.toString(),
+    name: channel.name,
+    type: channel.type,
+    ...(channel.type === "app" ? { appVisibility: "public" } : {}),
+  })) });
 });
 
 // GET /api/channels/by-name/:name — resolve a channel id from a CI-friendly
@@ -262,8 +298,8 @@ channelsRouter.get("/", async (req, res) => {
 channelsRouter.get("/by-name/:name", async (req, res) => {
   const name = normalizeChannelName(req.params.name);
   const channel = await Channel.findOne({ name, $or: [{ isArchived: false }, { archivedAt: { $ne: null } }] });
-  if (!channel) return res.status(404).json({ error: "channel not found" });
-  if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
+  if (!channel || (channel.type === "app" && !supportsAppChannels(req))) return res.status(404).json({ error: "channel not found" });
+  if (!(channel.type === "public" || (channel.type === "app" && (channel.appVisibility !== "private" || channel.createdBy.equals(req.user._id)))) && !channel.members.some((m) => m.equals(req.user._id))) {
     return res.status(403).json({ error: "access denied" });
   }
   res.json({ channel: channel.toPublicJSON() });
@@ -271,13 +307,14 @@ channelsRouter.get("/by-name/:name", async (req, res) => {
 
 // POST /api/channels — create a channel; creator becomes the first member and manager.
 channelsRouter.post("/", async (req, res) => {
-  const { name, type, readOnly = false } = req.body || {};
+  const { name, type, kind, readOnly = false, appUrl } = req.body || {};
+  if (kind === "app" && !supportsAppChannels(req)) return res.status(403).json({ error: "App channels require Echo Desktop" });
   if (!name) return res.status(400).json({ error: "channel name is required" });
   if (typeof readOnly !== "boolean") {
     return res.status(400).json({ error: "readOnly must be a boolean" });
   }
 
-  const result = await createChannel({ name, type: type === "private" ? "private" : "public", readOnly, userId: req.user._id });
+  const result = await createChannel({ name, type: kind === "app" ? "app" : type === "private" ? "private" : "public", appVisibility: type === "private" ? "private" : "public", appUrl, readOnly, userId: req.user._id });
   if (result.error) return res.status(result.error === "Channel name already exists" ? 409 : 400).json({ error: result.error });
   res.status(201).json(result);
 });
@@ -337,7 +374,7 @@ channelsRouter.post("/:id/join", async (req, res) => {
   if (!isValidObjectId(req.params.id)) {
     return res.status(404).json({ error: "channel not found" });
   }
-  const result = await joinChannel(req.params.id, req.user._id);
+  const result = await joinChannel(req.params.id, req.user._id, supportsAppChannels(req));
   if (result.error) return res.status(result.error === "Private channels are invite-only" ? 403 : 404).json({ error: result.error });
   res.json({ channel: result.channel });
 });
@@ -348,7 +385,7 @@ channelsRouter.post("/:id/members", async (req, res) => {
   if (!isValidObjectId(req.params.id) || !isValidObjectId(userId)) {
     return res.status(400).json({ error: "valid channel id and userId are required" });
   }
-  const result = await addChannelMember(req.params.id, req.user._id, userId);
+  const result = await addChannelMember(req.params.id, req.user._id, userId, supportsAppChannels(req));
   if (result.error) {
     const status = result.error === "User not found" ? 404 : result.error.includes("join") ? 403 : result.error.includes("cannot") || result.error.includes("automatically") ? 400 : 404;
     return res.status(status).json({ error: result.error });
@@ -362,7 +399,7 @@ channelsRouter.post("/:id/managers", async (req, res) => {
   if (!isValidObjectId(req.params.id) || !isValidObjectId(userId)) {
     return res.status(400).json({ error: "valid channel id and userId are required" });
   }
-  const result = await promoteChannelManager(req.params.id, req.user._id, userId);
+  const result = await promoteChannelManager(req.params.id, req.user._id, userId, supportsAppChannels(req));
   if (result.error) {
     const status = result.error.includes("Only") ? 403 : result.error.includes("not") ? 404 : 400;
     return res.status(status).json({ error: result.error });
@@ -386,7 +423,7 @@ channelsRouter.delete("/:id/members/:userId", async (req, res) => {
   if (!isValidObjectId(id) || !isValidObjectId(userId)) {
     return res.status(400).json({ error: "valid channel id and userId are required" });
   }
-  const result = await removeChannelMember(id, req.user._id, userId);
+  const result = await removeChannelMember(id, req.user._id, userId, supportsAppChannels(req));
   if (result.error) {
     const status = result.error.includes("Only") ? 403 : result.error.includes("cannot") || result.error.includes("general") ? 400 : 404;
     return res.status(status).json({ error: result.error });
@@ -399,7 +436,7 @@ channelsRouter.post("/:id/leave", async (req, res) => {
   if (!isValidObjectId(req.params.id)) {
     return res.status(404).json({ error: "channel not found" });
   }
-  const result = await leaveChannel(req.params.id, req.user._id, req.body?.managerId);
+  const result = await leaveChannel(req.params.id, req.user._id, req.body?.managerId, supportsAppChannels(req));
   if (result.error) {
     const status = result.error.includes("member") ? 403 : result.error.includes("not found") ? 404 : 400;
     return res.status(status).json({ error: result.error });
@@ -421,7 +458,7 @@ channelsRouter.delete("/:id", async (req, res) => {
   if (!isValidObjectId(req.params.id)) {
     return res.status(404).json({ error: "channel not found" });
   }
-  const result = await deleteChannel(req.params.id, req.user._id);
+  const result = await deleteChannel(req.params.id, req.user._id, supportsAppChannels(req));
   if (result.error) {
     const status = result.error === "channel not found" ? 404 : result.error.includes("creator") ? 403 : 400;
     return res.status(status).json({ error: result.error });
@@ -457,6 +494,12 @@ channelsRouter.patch("/:id", async (req, res) => {
   if (channel.isArchived) return res.status(404).json({ error: "channel not found" });
   if (channel.type === "dm") {
     return res.status(400).json({ error: "cannot change a direct message" });
+  }
+  if (channel.type === "app") {
+    if (!isChannelManager(channel, req.user._id)) return res.status(403).json({ error: "only the channel creator or a manager can rename this channel" });
+    if (type !== undefined || readOnly !== undefined || topic !== undefined || description !== undefined) {
+      return res.status(400).json({ error: "App channels only support renaming" });
+    }
   }
 
   const currentName = channel.name;
@@ -540,10 +583,10 @@ channelsRouter.patch("/:id", async (req, res) => {
     }
     throw err;
   }
-  if (renamed) await logSystem(channel._id, req.user._id, `renamed this channel to #${channel.name}`);
+  if (renamed && channel.type !== "app") await logSystem(channel._id, req.user._id, `renamed this channel to #${channel.name}`);
   const updated = channel.toPublicJSON();
   emitToChannel(channel._id.toString(), "channel:update", { channel: updated });
-  emitAll("channel:catalog", { channel: updated });
+  if (channel.type !== "app" || channel.appVisibility === "public") emitAll("channel:catalog", { channel: updated });
   res.json({ channel: updated });
 });
 
@@ -555,7 +598,7 @@ channelsRouter.get("/:id", async (req, res) => {
   }
   const channel = await Channel.findById(req.params.id);
   if (!channel || (channel.isArchived && !channel.archivedAt)) return res.status(404).json({ error: "channel not found" });
-  if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
+  if (!(channel.type === "public" || (channel.type === "app" && (channel.appVisibility !== "private" || channel.createdBy.equals(req.user._id)))) && !channel.members.some((m) => m.equals(req.user._id))) {
     return res.status(403).json({ error: "access denied" });
   }
   const [memberDocs, creator] = await Promise.all([
@@ -576,9 +619,10 @@ channelsRouter.get("/:id/messages", async (req, res) => {
   }
   const channel = await Channel.findById(req.params.id);
   if (!channel || (channel.isArchived && !channel.archivedAt)) return res.status(404).json({ error: "channel not found" });
+  if (channel.type === "app") return res.status(400).json({ error: "app channels do not have messages" });
 
   // Enforce access: private channels and DMs are members-only.
-  if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
+  if (!["public", "app"].includes(channel.type) && !channel.members.some((m) => m.equals(req.user._id))) {
     return res.status(403).json({ error: "access denied" });
   }
 
@@ -619,7 +663,8 @@ channelsRouter.get("/:id/messages/:msgId/thread", async (req, res) => {
   }
   const channel = await Channel.findById(req.params.id);
   if (!channel || (channel.isArchived && !channel.archivedAt)) return res.status(404).json({ error: "channel not found" });
-  if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
+  if (channel.type === "app") return res.status(400).json({ error: "app channels do not have messages" });
+  if (!(channel.type === "public" || (channel.type === "app" && (channel.appVisibility !== "private" || channel.createdBy.equals(req.user._id)))) && !channel.members.some((m) => m.equals(req.user._id))) {
     return res.status(403).json({ error: "access denied" });
   }
 
@@ -729,6 +774,7 @@ channelsRouter.post("/:id/messages", async (req, res) => {
     ? await Channel.findById(channelKey)
     : await Channel.findOne({ name: normalizeChannelName(channelKey) });
   if (!channel || channel.isArchived) return res.status(404).json({ error: "channel not found" });
+  if (channel.type === "app") return res.status(400).json({ error: "app channels do not support messages" });
   if (channel.type !== "public" && !channel.members.some((m) => m.equals(req.user._id))) {
     return res.status(403).json({ error: "access denied" });
   }

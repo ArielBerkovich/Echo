@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, Notification, safeStorage, shell } = require("electron");
+const { app, BrowserWindow, WebContentsView, session, dialog, ipcMain, Menu, Notification, safeStorage, shell } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const { nextZoomLevel, readStoredZoomLevel, writeStoredZoomLevel, zoomActionForInput } = require("./zoom.cjs");
 const fs = require("node:fs");
@@ -9,6 +9,136 @@ const UPDATE_CHECK_DELAY_MS = 10_000;
 const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const notificationState = new Map();
 let mainWindow;
+let appChannelView;
+
+function closeAppChannelView() {
+  if (!appChannelView) return;
+  const { view, window } = appChannelView;
+  appChannelView = undefined;
+  if (!window.isDestroyed()) window.contentView.removeChildView(view);
+  if (!view.webContents.isDestroyed()) view.webContents.close();
+}
+
+function validAppChannelUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function isAppChannelSender(event) {
+  const contents = mainWindow?.webContents;
+  if (!contents || event.sender !== contents || event.senderFrame !== contents.mainFrame) return false;
+  const expectedUrl = process.env.ELECTRON_START_URL;
+  const actualUrl = event.senderFrame.url;
+  if (expectedUrl) return isAppUrl(actualUrl, expectedUrl);
+  try {
+    const actual = new URL(actualUrl);
+    actual.hash = "";
+    actual.search = "";
+    return actual.href === require("node:url").pathToFileURL(path.join(clientDistPath(), "index.html")).href;
+  } catch {
+    return false;
+  }
+}
+
+ipcMain.handle("echo:app-channel-open", (event, { key, url, userId } = {}) => {
+  if (!isAppChannelSender(event) || !validAppChannelUrl(url) ||
+      typeof key !== "string" || !/^[a-f0-9]{24}$/i.test(userId)) {
+    throw new Error("Invalid app channel request");
+  }
+  closeAppChannelView();
+  const partitionId = require("node:crypto").createHash("sha256")
+    .update(JSON.stringify([backendUrl(), userId])).digest("hex");
+  const appSession = session.fromPartition("persist:echo-apps-" + partitionId);
+  appSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  appSession.setPermissionCheckHandler(() => false);
+  const view = new WebContentsView({
+    webPreferences: {
+      session: appSession,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+    },
+  });
+  appChannelView = { key, view, window: mainWindow };
+  mainWindow.contentView.addChildView(view);
+  view.setVisible(false);
+  const contents = view.webContents;
+  const reportState = () => {
+    if (appChannelView?.view !== view || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send("echo:app-channel-state", key, {
+      url: contents.getURL() || url,
+      canGoBack: contents.navigationHistory.canGoBack(),
+      loading: contents.isLoading(),
+    });
+  };
+  const reportError = (message) => {
+    if (appChannelView?.view !== view || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send("echo:app-channel-error", key, message);
+    view.setVisible(false);
+  };
+  for (const eventName of ["did-navigate", "did-navigate-in-page", "did-start-loading", "did-stop-loading"]) {
+    contents.on(eventName, reportState);
+  }
+  contents.on("did-fail-load", (_event, code, description, _url, isMainFrame) => {
+    if (isMainFrame && code !== -3) reportError(description);
+  });
+  contents.on("render-process-gone", () => reportError("The app closed unexpectedly"));
+  contents.setWindowOpenHandler(({ url: targetUrl, disposition }) => {
+    if (validAppChannelUrl(targetUrl) && ["foreground-tab", "background-tab"].includes(disposition)) {
+      contents.loadURL(targetUrl).catch(error => {
+        if (error.code !== "ERR_ABORTED") reportError(error.message);
+      });
+    }
+    return { action: "deny" };
+  });
+  for (const eventName of ["will-navigate", "will-redirect"]) {
+    contents.on(eventName, (navigationEvent, targetUrl) => {
+      if (navigationEvent.isMainFrame === false) return;
+      if (!validAppChannelUrl(navigationEvent.url || targetUrl)) navigationEvent.preventDefault();
+    });
+  }
+  contents.loadURL(url).catch((error) => {
+    if (error.code !== "ERR_ABORTED") reportError(error.message);
+  });
+});
+
+ipcMain.on("echo:app-channel-bounds", (event, key, bounds) => {
+  if (!isAppChannelSender(event) || appChannelView?.key !== key) return;
+  const { view } = appChannelView;
+  if (!bounds || !["x", "y", "width", "height"].every((field) => Number.isFinite(bounds[field]))) {
+    view.setVisible(false);
+    return;
+  }
+  const [width, height] = mainWindow.getContentSize();
+  const x = Math.max(0, Math.round(bounds.x));
+  const y = Math.max(0, Math.round(bounds.y));
+  const w = Math.min(width - x, Math.round(bounds.width));
+  const h = Math.min(height - y, Math.round(bounds.height));
+  if (w <= 0 || h <= 0) {
+    view.setVisible(false);
+    return;
+  }
+  view.setBounds({ x, y, width: w, height: h });
+  view.setVisible(true);
+});
+
+ipcMain.on("echo:app-channel-close", (event, key) => {
+  if (isAppChannelSender(event) && appChannelView?.key === key) closeAppChannelView();
+});
+
+ipcMain.on("echo:app-channel-command", (event, key, command) => {
+  if (!isAppChannelSender(event) || appChannelView?.key !== key) return;
+  const contents = appChannelView.view.webContents;
+  if (contents.isDestroyed()) return;
+  if (command === "back" && contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack();
+  if (command === "reload") contents.reload();
+});
+
 let setupWindow;
 let rhssoWindow;
 let updateFeedUrl;
@@ -329,6 +459,11 @@ function createWindow(url, uiUrl = null) {
   else {
     mainWindow.loadFile(path.join(clientDistPath(), "index.html"));
   }
+  mainWindow.on("close", closeAppChannelView);
+  mainWindow.webContents.on("render-process-gone", closeAppChannelView);
+  mainWindow.webContents.on("did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
+    if (isMainFrame && !isInPlace) closeAppChannelView();
+  });
   mainWindow.on("closed", () => {
     mainWindow = undefined;
   });

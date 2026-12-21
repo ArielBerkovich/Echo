@@ -44,6 +44,7 @@ export async function restoreNativeToken() {
 
 function authHeaders(extra = {}) {
   const headers = { ...extra };
+  if (typeof window !== "undefined" && window.echoDesktopApps) headers["X-Echo-App-Channels"] = "1";
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
@@ -358,12 +359,13 @@ export const api = {
     if (cursor) params.set("cursor", cursor);
     return request(`/channels?${params.toString()}`);
   },
+  findMentionChannels: (q) => request(`/channels/mention-suggestions?q=${encodeURIComponent(q)}`),
   getChannelByName: (name) => request(`/channels/by-name/${encodeURIComponent(name)}`),
   getChannel: (id) => request(`/channels/${id}`),
-  createChannel: (name, type = "public", readOnly = false) =>
+  createChannel: (name, type = "public", readOnly = false, appUrl = "", isApp = false) =>
     request("/channels", {
       method: "POST",
-      body: { name, type, ...(readOnly ? { readOnly: true } : {}) },
+      body: { name, type, ...(isApp ? { kind: "app", appUrl } : {}), ...(readOnly ? { readOnly: true } : {}) },
     }),
   joinChannel: (id) => request(`/channels/${id}/join`, { method: "POST" }),
   addChannelMember: (id, userId) =>
