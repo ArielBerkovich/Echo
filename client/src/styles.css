@@ -6177,6 +6177,68 @@ html[dir="rtl"] .members-panel-person-copy .channel-details-person-handle {
 .message {
   position: relative;
 }
+.message-forward-select {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: 50%;
+  z-index: 2;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--border-strong, var(--border));
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.message-forward-select:hover { border-color: var(--accent); }
+.message-forward-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.message-forward-select.is-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+.forward-selection-hint, .forward-selection-toolbar {
+  position: absolute;
+  inset-inline-start: 50%;
+  bottom: 12px;
+  z-index: 12;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #0002, 0 2px 6px #0001;
+  transform: translateX(-50%);
+}
+.forward-selection-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+.forward-selection-toolbar button { pointer-events: auto; }
+.forward-selection-hint {
+  color: var(--muted);
+  font-size: 13px;
+  pointer-events: none;
+}
+.forward-selection-count { color: var(--text); font-size: 13px; font-weight: 650; white-space: nowrap; }
+.forward-selection-shortcut { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.forward-selection-shortcut kbd { padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 11px; }
+.forward-selection-toolbar button { min-height: 34px; padding-block: 7px; }
+@media (max-width: 560px) {
+  .forward-selection-toolbar { flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
+  .forward-selection-count { flex: 1 0 100%; text-align: center; }
+}
+.forward-batch-heading { display: block; margin: 0 0 10px; }
 /* The interface direction controls the stable message-row layout. Individual
    message bodies still use dir="auto" so mixed-language conversations remain
    readable without moving avatars per message. */
