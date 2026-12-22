@@ -75,23 +75,16 @@ export function celebrationBody(kind: CelebrationKind, people: { displayName: st
     username && username !== "everyone" && /^[a-z0-9_.-]+$/.test(username)
       ? `@${username}`
       : markdownLiteral(displayName));
-  const name = names[0];
-  const single = names.length === 1;
   if (kind === "birthday") {
-    const heading = single ? `Happy birthday, ${name}!` : "Happy birthday!";
-    const wish = single ? "Wishing you a wonderful day and a great year ahead!"
-      : `Join us in celebrating these teammates today.\n\n${names.map(person => `- **${person}**`).join("\n")}\n\nWe hope you each have a wonderful birthday and a great year ahead!`;
-    return `🎂 **${heading}**\n\n${wish}`;
+    return `### 🎂 Happy Birthday!\n\n${names.map(person => `- **${person}**`).join("\n")}`;
   }
   const workspace = workspaceName?.trim();
   const branded = workspace && workspace.toLowerCase() !== "echo";
   const organization = branded ? markdownLiteral(workspace) : "the team";
-  const occasion = branded ? `${organization}versary` : "work anniversary";
   const tenure = (years: number) => `${years} ${years === 1 ? "year" : "years"}`;
-  const heading = single ? `Happy ${occasion}, ${name}!` : `Happy ${occasion}!`;
-  const peopleText = single ? `Today is your work anniversary and marks **${tenure(people[0].years)}** with ${organization}.`
-    : `Join us in celebrating today’s work anniversaries.\n\n${people.map((person, index) => `- **${names[index]}** · ${tenure(person.years)}`).join("\n")}`;
-  return `🎉 **${heading}**\n\n${peopleText}\n\nThank you for everything you bring to ${organization}. We’re glad you’re here!`;
+  const heading = branded ? `Happy ${organization}versary!` : "Happy work anniversary!";
+  const peopleText = people.map((person, index) => `- **${names[index]}** · **${tenure(person.years)}**`).join("\n");
+  return `### 🎉 ${heading}\n\n${peopleText}`;
 }
 
 export async function postDailyCelebrations(now = new Date(), timeZone = config.celebrationTimeZone) {
