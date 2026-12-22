@@ -78,6 +78,10 @@ function Message({
   onViewInChannel,
   onQuote,
   onForward,
+  selectionMode = false,
+  selectedForForward = false,
+  onSelectForForward,
+  onBeginForwardSelection,
   onJump,
   onToggleMenu,
   onCloseMenu,
@@ -113,7 +117,7 @@ function Message({
   // A forward is an immutable snapshot of the source message. Its sender may
   // delete their copy, but must not be able to alter the forwarded content.
   const canEdit = isMine && !m.forwardedFrom;
-  const actionsVisible = showActions;
+  const actionsVisible = showActions && !selectionMode;
   const [issuingPassword, setIssuingPassword] = useState(false);
   const [passwordActionError, setPasswordActionError] = useState("");
   const [surveyState, setSurveyState] = useState(m.survey || null);
@@ -453,6 +457,17 @@ function Message({
       }}
       onMouseEnter={activateMessage}
       onClick={(event) => {
+        if (event.shiftKey && !selectionMode) {
+          event.preventDefault();
+          onBeginForwardSelection?.();
+          return;
+        }
+        if (event.shiftKey || selectionMode) {
+          if (event.target.closest?.("button, a, [data-message-actions]")) return;
+          event.preventDefault();
+          onSelectForForward?.();
+          return;
+        }
         if (!window.matchMedia("(max-width: 760px)").matches) return;
         if (event.target.closest?.("button, a, [data-message-actions]")) return;
           activateMessage();
@@ -466,6 +481,7 @@ function Message({
         }
       }}
     >
+      {selectionMode && <button type="button" className={`message-forward-select${selectedForForward ? " is-selected" : ""}`} aria-label={selectedForForward ? "Deselect message" : "Select message"} aria-pressed={selectedForForward} onClick={onSelectForForward}>{selectedForForward && <Check size={14} strokeWidth={2.5} />}</button>}
       <div className="avatar-slot">
         {!grouped && (
           <button
@@ -702,7 +718,7 @@ function Message({
         )}
       </div>
 
-      {actionsVisible && createPortal(
+      {!selectionMode && actionsVisible && createPortal(
         <div
           ref={actionsRef}
           className="msg-actions visible"
@@ -772,7 +788,7 @@ function Message({
         document.body
       )}
 
-      {linkAction && createPortal(
+      {!selectionMode && linkAction && createPortal(
         <>
           <div className="menu-overlay" onMouseDown={() => setLinkAction(null)} />
           <div
@@ -815,7 +831,7 @@ function Message({
         document.body
       )}
 
-      {menuOpen && createPortal(
+      {!selectionMode && menuOpen && createPortal(
         <>
           <div className="menu-overlay" onMouseDown={onCloseMenu} />
           <div
@@ -850,6 +866,7 @@ function Message({
             {reminderActions && <button type="button" role="menuitem" data-testid={`message-${mid}-remind`} onClick={() => { reminderActions.schedule(m); onCloseMenu(); }}>
               <AlarmClockIcon size={16} aria-hidden="true" /> {t("remindMe")}
             </button>}
+            {onBeginForwardSelection && <button type="button" role="menuitem" onClick={() => { onBeginForwardSelection(); onCloseMenu(); }}>Select messages to forward</button>}
             {canPin && (
               <button
                 type="button"
@@ -902,6 +919,8 @@ function areMessagePropsEqual(prev, next) {
     prev.menuOpen === next.menuOpen &&
     prev.pickerOpen === next.pickerOpen &&
     prev.showActions === next.showActions
+    && prev.selectionMode === next.selectionMode
+    && prev.selectedForForward === next.selectedForForward
   );
 }
 

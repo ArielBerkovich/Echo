@@ -137,6 +137,32 @@ const ChannelView = forwardRef(function ChannelView({
   const [actionsFor, setActionsFor] = useState(null); // message whose hover toolbar is shown (only one)
   const [editing, setEditing] = useState(null); // { id, draft } of the message being edited
   const [forwarding, setForwarding] = useState(null); // message being forwarded, or null
+  const [forwardSelection, setForwardSelection] = useState(() => new Set());
+  const [shiftHeld, setShiftHeld] = useState(false);
+  const selectedMessages = messages.filter((message) => forwardSelection.has(message.id));
+  const selectionMode = shiftHeld || forwardSelection.size > 0;
+  useEffect(() => {
+    const onKeyDown = (event) => { if (event.key === "Shift") setShiftHeld(true); };
+    const onKeyUp = (event) => { if (event.key === "Shift") setShiftHeld(false); };
+    const onBlur = () => setShiftHeld(false);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); window.removeEventListener("blur", onBlur); };
+  }, []);
+  function toggleForwardSelection(message) {
+    setForwardSelection((current) => {
+      const next = new Set(current);
+      if (next.has(message.id)) next.delete(message.id);
+      else next.add(message.id);
+      return next;
+    });
+  }
+  function clearForwardSelection() { setForwardSelection(new Set()); }
+  function beginForwardSelection(message) {
+    setForwarding(null);
+    setForwardSelection(new Set([message.id]));
+  }
   const [confirmDelete, setConfirmDelete] = useState(null); // message pending delete confirmation
   const [confirmLeave, setConfirmLeave] = useState(false); // leave-channel confirmation open?
   const [showDetails, setShowDetails] = useState(false); // channel details panel open?
@@ -604,10 +630,11 @@ const ChannelView = forwardRef(function ChannelView({
   }));
 
   useEffect(() => {
-    if (!thread && !summaryRoot && !showMembers && !showPinned && !showFiles) return undefined;
+    if (!thread && !summaryRoot && !showMembers && !showPinned && !showFiles && !forwardSelection.size) return undefined;
     function onKeyDown(event) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
+      if (forwardSelection.size) { clearForwardSelection(); return; }
       if (thread) {
         setThread(null);
         setThreadJumpTargetId(null);
@@ -624,7 +651,7 @@ const ChannelView = forwardRef(function ChannelView({
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [showFiles, showMembers, showPinned, summaryRoot, thread]);
+  }, [showFiles, showMembers, showPinned, summaryRoot, thread, forwardSelection]);
 
   // Returns a promise so the ForwardModal can show per-destination progress.
   async function forwardTo(dest, options = {}) {
@@ -638,7 +665,7 @@ const ChannelView = forwardRef(function ChannelView({
     }
 
     return new Promise((resolve, reject) => {
-      getSocket().emit("message:forward", { messageId: forwarding.id, channelId: targetId, note: options.note || "" }, async (res) => {
+      getSocket().emit("message:forward", { messageId: options.messageId || forwarding.id, channelId: targetId, note: options.note || "" }, async (res) => {
         if (res?.error) return reject(new Error(res.error));
         // A single-destination forward opens the copy in context. Multi-forward
         // keeps the source conversation open instead of ending on whichever
@@ -1320,6 +1347,10 @@ const ChannelView = forwardRef(function ChannelView({
                   )}
                   <Message
                     m={m}
+                    selectionMode={selectionMode}
+                    selectedForForward={forwardSelection.has(m.id)}
+                    onSelectForForward={() => toggleForwardSelection(m)}
+                    onBeginForwardSelection={() => beginForwardSelection(m)}
                     channelId={channel.id}
                     channelType={channel.type}
                     grouped={grouped}
@@ -1404,6 +1435,13 @@ const ChannelView = forwardRef(function ChannelView({
             <div ref={bottomRef} />
           </div>
         </div>
+        {shiftHeld && forwardSelection.size === 0 && <div className="forward-selection-hint" role="status">Click messages to select them for forwarding. Press Escape to cancel.</div>}
+        {forwardSelection.size > 0 && <div className="forward-selection-toolbar" role="toolbar" aria-label="Selected messages">
+          <span className="forward-selection-count">{forwardSelection.size} selected</span>
+          <span className="forward-selection-shortcut">Press <kbd>Esc</kbd> to clear</span>
+          <button type="button" className="btn-secondary" onClick={clearForwardSelection}>Cancel</button>
+          <button type="button" className="btn-primary" onClick={() => setForwarding(selectedMessages[0])}>Forward</button>
+        </div>}
         {((showScrollToLatest || newMessageCount > 0) && (!thread || newMessageCount > 0)) && (
           <button
             type="button"
@@ -1607,6 +1645,7 @@ const ChannelView = forwardRef(function ChannelView({
       {forwarding && (
         <ForwardModal
           message={forwarding}
+          messages={selectedMessages.length ? selectedMessages : [forwarding]}
           channels={forwardChannels}
           dms={dms}
           users={users}
@@ -1628,7 +1667,7 @@ const ChannelView = forwardRef(function ChannelView({
             const remainder = destinations.length - 1;
             onToast?.(`Forwarded to ${firstLabel}${remainder > 0 ? ` and ${remainder} other${remainder === 1 ? "" : "s"}` : ""}`);
           }}
-          onClose={() => setForwarding(null)}
+          onClose={() => { setForwarding(null); clearForwardSelection(); }}
         />
       )}
 

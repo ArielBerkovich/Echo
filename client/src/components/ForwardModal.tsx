@@ -63,7 +63,7 @@ function uniqueById(items) {
 
 // Recipient-first forwarding flow. Search and selection stay synchronous so
 // keyboard input always acts on exactly what is visible.
-export default function ForwardModal({ message, channels = [], dms = [], users = [], customEmojis = [], channelId = "", channelType = "public", currentUserId = "", usersById = new Map(), renderMarkdown, emojiMap = {}, onAddCustomEmoji, onForward, onSuccess, onClose }) {
+export default function ForwardModal({ message, messages = [], channels = [], dms = [], users = [], customEmojis = [], channelId = "", channelType = "public", currentUserId = "", usersById = new Map(), renderMarkdown, emojiMap = {}, onAddCustomEmoji, onForward, onSuccess, onClose }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState([]);
@@ -199,7 +199,9 @@ export default function ForwardModal({ message, channels = [], dms = [], users =
     setError(null);
     try {
       for (const destination of selected) {
-        await onForward(destination, { note: note.trim(), destinationCount: selected.length });
+        for (const [index, message] of (messages.length ? messages : [message]).entries()) {
+          await onForward(destination, { note: index === 0 ? note.trim() : "", destinationCount: selected.length, messageId: message.id });
+        }
       }
       setStatus("success");
       onSuccess?.(selected);
@@ -339,9 +341,11 @@ export default function ForwardModal({ message, channels = [], dms = [], users =
             />
           </div>
 
-          <section className="forward-source-card" aria-label={t("forwardedMessageLabel")}>
-            <Message
-              m={message}
+          <section className="forward-source-card" aria-label={messages.length > 1 ? `${messages.length} selected messages` : t("forwardedMessageLabel")}>
+            {messages.length > 1 && <strong className="forward-batch-heading">{messages.length} messages in conversation order</strong>}
+            {(messages.length ? messages : [message]).map((source) => <Message
+              key={source.id}
+              m={source}
               channelId={channelId}
               channelType={channelType}
               grouped={false}
@@ -373,7 +377,7 @@ export default function ForwardModal({ message, channels = [], dms = [], users =
               onIssuePasswordHelp={() => {}}
               canPin={false}
               canQuote={false}
-            />
+            />)}
           </section>
 
           <div className="forward-live-region" aria-live="polite">

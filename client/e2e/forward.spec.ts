@@ -61,6 +61,95 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("forwarding", () => {
+  test("keeps selection guidance anchored without shifting messages and Escape clears selection", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("channel-title")).toContainText("general");
+
+    const source = messageById(page, fixture.messages.searchHit.id);
+    await expect(source).toBeVisible();
+    await source.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => {})));
+    });
+    const initialBox = await source.boundingBox();
+    expect(initialBox).not.toBeNull();
+
+    await page.keyboard.down("Shift");
+    const hint = page.getByRole("status").filter({ hasText: "Click messages to select them for forwarding" });
+    await expect(hint).toBeVisible();
+    const hintBox = await hint.boundingBox();
+    expect(hintBox).not.toBeNull();
+    await source.hover();
+    await expect(page.getByTestId(`message-${fixture.messages.searchHit.id}-actions`)).toHaveCount(0);
+    const selectionModeBox = await source.boundingBox();
+    expect(selectionModeBox).not.toBeNull();
+    expect(Math.abs(selectionModeBox!.y - initialBox!.y)).toBeLessThan(1);
+
+    await source.click();
+    await page.keyboard.up("Shift");
+    const toolbar = page.getByRole("toolbar", { name: "Selected messages" });
+    await expect(toolbar).toContainText("1 selected");
+    const toolbarBox = await toolbar.boundingBox();
+    expect(toolbarBox).not.toBeNull();
+    expect(Math.abs((hintBox!.y + hintBox!.height) - (toolbarBox!.y + toolbarBox!.height))).toBeLessThan(2);
+
+    await source.locator(".message-forward-select").click();
+    await expect(toolbar).toBeHidden();
+    await page.keyboard.down("Shift");
+    await source.click();
+    await page.keyboard.up("Shift");
+    await expect(toolbar).toContainText("1 selected");
+
+    await page.keyboard.press("Escape");
+    await expect(toolbar).toBeHidden();
+    await expect(hint).toBeHidden();
+    await expect(source.locator(".message-forward-select")).toHaveCount(0);
+  });
+
+  test("selects and forwards more than five messages in conversation order", async ({ page }) => {
+    test.setTimeout(150_000);
+    const bodies = Array.from({ length: 7 }, (_, index) => `Batch forward ${uniqueSuffix(`item-${index}`)}`);
+    const sourceMessages = [];
+    for (const body of bodies) {
+      const created = await requestAsToken(page, fixture.alice.token, "/messages/upsert", {
+        method: "POST",
+        body: { channelId: fixture.generalChannel.id, body },
+      });
+      sourceMessages.push(created.message);
+    }
+
+    await page.goto("/");
+    await expect(page.getByTestId("channel-title")).toContainText("general");
+    for (const message of sourceMessages) await expect(messageById(page, message.id)).toBeVisible();
+
+    await page.keyboard.down("Shift");
+    for (let index = sourceMessages.length - 1; index >= 0; index -= 1) {
+      const message = sourceMessages[index];
+      await messageById(page, message.id).click();
+      await expect(page.getByRole("toolbar", { name: "Selected messages" })).toContainText(`${sourceMessages.length - index} selected`);
+    }
+    await page.keyboard.up("Shift");
+
+    const modal = forwardModal(page);
+    await page.getByRole("toolbar", { name: "Selected messages" }).getByRole("button", { name: "Forward" }).click();
+    await expect(modal).toBeVisible();
+    await expect(modal.locator(".forward-batch-heading")).toHaveText("7 messages in conversation order");
+    const previewIds = await modal.locator(".forward-source-card [data-mid]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-mid")));
+    expect(previewIds).toEqual(sourceMessages.map((message) => message.id));
+
+    await modal.getByTestId("forward-search").fill(fixture.projectChannel.name);
+    await destinationByLabel(modal, fixture.projectChannel.name).click();
+    await modal.getByTestId("forward-send-selected").click();
+    await expect(modal).toBeHidden();
+
+    await expect.poll(async () => {
+      const result = await requestAsToken(page, fixture.alice.token, `/channels/${fixture.projectChannel.id}/messages`);
+      const forwardedIds = result.messages
+        .map((message) => message.forwardedFrom?.messageId)
+        .filter((id) => sourceMessages.some((source) => source.id === id));
+      return forwardedIds;
+    }, { timeout: 45_000 }).toEqual(sourceMessages.map((message) => message.id));
+  });
+
   test("keeps the note emoji picker inside the viewport", async ({ page }) => {
     await openForwardDialog(page);
     const modal = forwardModal(page);
