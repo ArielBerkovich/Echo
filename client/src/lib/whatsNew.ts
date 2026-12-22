@@ -14,6 +14,18 @@ export type WhatsNewRelease = {
 // Keep release notes in the renderer so they work for air-gapped deployments
 // and always match the desktop binary that shipped them.
 const RELEASES: Record<string, WhatsNewRelease> = {
+  "0.68.0": {
+    id: "0.68.0",
+    title: "What's new in 0.68.0",
+    summary: "Forward multiple messages together, in conversation order.",
+    items: [
+      {
+        title: "Multi-message forwarding",
+        description: "Select several messages and forward them together to channels or direct messages.",
+        category: "New",
+      },
+    ],
+  },
   "0.67.0": {
     id: "0.67.0",
     title: "What's new in 0.67.0",
