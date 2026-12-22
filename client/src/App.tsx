@@ -607,6 +607,7 @@ export default function App() {
       setStarredIds,
       setStarredChannelIds,
       setActiveChannel,
+      setWorkspace,
       jumpToMessage: handleJump,
       setProfileUser,
       refreshChannels,
@@ -1939,10 +1940,12 @@ export default function App() {
         customEmojis={emojis}
         onlineIds={onlineIds}
         starredIds={starredIds}
+        workspace={workspace}
         theme={theme}
         themes={THEMES}
         mode={mode}
         showCreate={showCreate}
+        appChannelsEnabled={workspace.appChannelsEnabled !== false}
         showNewMessage={showNewMessage}
         showAddPeople={showAddPeople}
         showAddEmoji={showAddEmoji}
@@ -1952,6 +1955,7 @@ export default function App() {
         showTour={showTour}
         toast={toast}
         onCreateChannel={handleCreateChannel}
+        onWorkspaceUpdated={setWorkspace}
         onStartDm={handleStartDm}
         onPrepareDm={handlePrepareDm}
         onAddMember={handleAddMember}

@@ -29,6 +29,7 @@ export function useRealtime({
   setStarredIds,
   setStarredChannelIds,
   setActiveChannel,
+  setWorkspace,
   jumpToMessage,
   setProfileUser,
   refreshChannels,
@@ -293,6 +294,12 @@ export function useRealtime({
         return next;
       });
     };
+    const onWorkspaceUpdate = ({ workspace } = {}) => {
+      if (!workspace) return;
+      setWorkspace(workspace);
+      refreshChannels();
+      void queryClient.invalidateQueries({ queryKey: ["channels", "catalog"] });
+    };
     socket.on("emoji:new", onEmoji);
     socket.on("user:new", onNewUser);
     socket.on("user:update", onUserUpdate);
@@ -303,6 +310,7 @@ export function useRealtime({
     socket.on("channel:added", onChannelAdded);
     socket.on("channel:removed", onChannelRemoved);
     socket.on("starred:update", onStarredUpdate);
+    socket.on("workspace:update", onWorkspaceUpdate);
     return () => {
       socket.off("emoji:new", onEmoji);
       socket.off("user:new", onNewUser);
@@ -314,6 +322,7 @@ export function useRealtime({
       socket.off("channel:added", onChannelAdded);
       socket.off("channel:removed", onChannelRemoved);
       socket.off("starred:update", onStarredUpdate);
+      socket.off("workspace:update", onWorkspaceUpdate);
     };
   }, [user]);
 

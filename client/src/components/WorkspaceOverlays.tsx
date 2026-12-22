@@ -24,6 +24,8 @@ export default function WorkspaceOverlays({
   themes,
   mode,
   showCreate,
+  appChannelsEnabled,
+  workspace,
   showNewMessage,
   showAddPeople,
   showAddEmoji,
@@ -33,6 +35,7 @@ export default function WorkspaceOverlays({
   showTour,
   toast,
   onCreateChannel,
+  onWorkspaceUpdated,
   onStartDm,
   onPrepareDm,
   onAddMember,
@@ -55,7 +58,7 @@ export default function WorkspaceOverlays({
 
   return (
     <Suspense fallback={null}>
-      {showCreate ? <CreateChannelModal onCreate={onCreateChannel} onClose={onClose.create} /> : null}
+      {showCreate ? <CreateChannelModal appChannelsEnabled={appChannelsEnabled} onCreate={onCreateChannel} onClose={onClose.create} /> : null}
       {showNewMessage ? (
         <NewMessageModal
           currentUserId={user.id}
@@ -82,6 +85,7 @@ export default function WorkspaceOverlays({
         <AppErrorBoundary fallback="Settings could not be loaded.">
         <SettingsModal
           user={user}
+          workspace={workspace}
           users={users}
           theme={theme}
           themes={themes}
@@ -90,6 +94,7 @@ export default function WorkspaceOverlays({
           onSelectMode={onSelectMode}
           onUpdated={onUserUpdated}
           onClose={onClose.settings}
+          onWorkspaceUpdated={onWorkspaceUpdated}
           onOpenApiDocs={onOpenApiDocs}
         />
         </AppErrorBoundary>

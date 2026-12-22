@@ -3,6 +3,7 @@ import { WorkspaceSettings } from "../models/WorkspaceSettings.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { setFileCategory, FILE_CATEGORY } from "../storage.js";
+import { emitAll } from "../realtime.js";
 
 export const workspaceRouter = Router();
 
@@ -16,7 +17,7 @@ workspaceRouter.get("/", requireAuth, async (_req, res) => {
 });
 
 workspaceRouter.patch("/", requireAuth, requireAdmin, async (req, res) => {
-  const { name, logoKey, calendarNonWorkingDays } = req.body || {};
+  const { name, logoKey, calendarNonWorkingDays, appChannelsEnabled } = req.body || {};
   const settings = await getSettings();
 
   if (name !== undefined) {
@@ -34,6 +35,10 @@ workspaceRouter.patch("/", requireAuth, requireAdmin, async (req, res) => {
     }
     settings.calendarNonWorkingDays = [...new Set(calendarNonWorkingDays)].sort((a, b) => a - b);
   }
+  if (appChannelsEnabled !== undefined) {
+    if (typeof appChannelsEnabled !== "boolean") return res.status(400).json({ error: "appChannelsEnabled must be a boolean" });
+    settings.appChannelsEnabled = appChannelsEnabled;
+  }
   if (logoKey !== undefined) {
     if (logoKey !== null && typeof logoKey !== "string") return res.status(400).json({ error: "invalid logo reference" });
     if (logoKey !== null && !/^[a-z0-9-]+\.[a-z0-9]+$/i.test(String(logoKey))) {
@@ -44,5 +49,7 @@ workspaceRouter.patch("/", requireAuth, requireAdmin, async (req, res) => {
   }
 
   await settings.save();
-  res.json({ workspace: settings.toPublicJSON() });
+  const workspace = settings.toPublicJSON();
+  emitAll("workspace:update", { workspace });
+  res.json({ workspace });
 });

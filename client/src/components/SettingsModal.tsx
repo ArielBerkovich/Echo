@@ -210,8 +210,12 @@ export default function SettingsModal({
   const [organizationAnniversarySaved, setOrganizationAnniversarySaved] = useState(false);
   const [nonWorkingDays, setNonWorkingDays] = useState<number[]>(workspace.calendarNonWorkingDays ?? defaultNonWorkingDays);
   const [workspaceName, setWorkspaceName] = useState(workspace.name ?? "Echo");
+  const [appChannelsEnabled, setAppChannelsEnabled] = useState(workspace.appChannelsEnabled !== false);
   const [workspaceLogoUrl, setWorkspaceLogoUrl] = useState(workspace.logoUrl || null);
   const [workspaceLogoFile, setWorkspaceLogoFile] = useState(null);
+  useEffect(() => {
+    setAppChannelsEnabled(workspace.appChannelsEnabled !== false);
+  }, [workspace.appChannelsEnabled]);
   const [azureIntegration, setAzureIntegration] = useState(null);
   const [azureEndpoint, setAzureEndpoint] = useState("");
   const [azureLoading, setAzureLoading] = useState(false);
@@ -473,7 +477,7 @@ export default function SettingsModal({
         const result = await api.uploadFiles([workspaceLogoFile]);
         logoKey = result.attachments[0].key;
       }
-      const result = await api.updateWorkspace({ name: nextName, calendarNonWorkingDays: nonWorkingDays, ...(logoKey ? { logoKey } : {}) });
+      const result = await api.updateWorkspace({ name: nextName, calendarNonWorkingDays: nonWorkingDays, appChannelsEnabled, ...(logoKey ? { logoKey } : {}) });
       onWorkspaceUpdated?.(result.workspace);
       setWorkspaceLogoFile(null);
       flashSaved();
@@ -1012,6 +1016,10 @@ export default function SettingsModal({
                   <p className="settings-hint">{t("imageFileTypesHint")}</p>
                 </div>
                 <div className="workspace-branding-actions">
+                  <label className="workspace-app-channels-setting">
+                    <input type="checkbox" checked={appChannelsEnabled} disabled={busy} onChange={(event) => setAppChannelsEnabled(event.target.checked)} />
+                    <span><strong>{t("appChannelsFeature")}</strong><small>{t("appChannelsFeatureHint")}</small></span>
+                  </label>
                   <button type="button" className="btn-primary" disabled={busy} onClick={saveWorkspace}>{t("saveBranding")}</button>
                   {workspaceLogoUrl && <button type="button" className="link-danger" disabled={busy} onClick={removeWorkspaceLogo}>{t("removeLogo")}</button>}
                   {saved && <span className="workspace-save-status">{t("saved")} ✓</span>}

@@ -7539,6 +7539,16 @@ html[data-interface-direction="rtl"] .message .msg-menu {
   gap: 14px;
   margin-top: 20px;
 }
+.workspace-app-channels-setting {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  max-width: 420px;
+  cursor: pointer;
+}
+.workspace-app-channels-setting input { margin-top: 3px; }
+.workspace-app-channels-setting span { display: grid; gap: 3px; }
+.workspace-app-channels-setting small { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
 .workspace-save-status {
   color: var(--green-600, #16a34a);
   font-size: 13px;

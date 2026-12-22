@@ -34,6 +34,7 @@ export default function WorkspaceContent({ isRestoringLocation = false, view, gr
           feeds={feeds}
           conversation={conversation}
           channelViewRef={channelViewRef}
+          appChannelsEnabled={feeds.workspace?.appChannelsEnabled !== false}
           t={t}
         />
       )}
@@ -41,7 +42,7 @@ export default function WorkspaceContent({ isRestoringLocation = false, view, gr
   );
 }
 
-function ActiveWorkspaceView({ view, groups, search, browse, feeds, conversation, channelViewRef, t }) {
+function ActiveWorkspaceView({ view, groups, search, browse, feeds, conversation, channelViewRef, appChannelsEnabled, t }) {
   let content;
   if (groups) {
     content = <GroupsPanel {...groups} />;
@@ -95,7 +96,7 @@ function ActiveWorkspaceView({ view, groups, search, browse, feeds, conversation
   } else {
     const { channel, ...props } = conversation;
     content = channel.type === "app"
-      ? <AppChannelView key={channel.id} channel={channel} {...props} />
+      ? <AppChannelView key={channel.id} channel={channel} enabled={appChannelsEnabled} {...props} />
       : <ChannelView ref={channelViewRef} key={channel.id} channel={channel} {...props} />;
   }
 

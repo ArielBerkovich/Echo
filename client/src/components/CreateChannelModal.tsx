@@ -9,7 +9,7 @@ import { Input, InputShell } from "./Input.js";
 import { useI18n } from "../lib/i18n.js";
 
 // "Create a channel" dialog with a name field and public/private choice.
-export default function CreateChannelModal({ onCreate, onClose }) {
+export default function CreateChannelModal({ onCreate, onClose, appChannelsEnabled = true }) {
   const { t, translateError } = useI18n();
   const [error, setError] = useState(null);
   const [isApp, setIsApp] = useState(false);
@@ -183,7 +183,7 @@ export default function CreateChannelModal({ onCreate, onClose }) {
                 </label>
                 <p className="channel-advanced-hint">{isApp ? t("appChannelNoPosting") : t("managersOnlyPostingHint")}</p>
               </div>
-              {window.echoDesktopApps && <>
+              {window.echoDesktopApps && appChannelsEnabled && <>
                 <div className="channel-advanced-row">
                   <label className={`channel-readonly-toggle${isApp ? " is-enabled" : ""}`}>
                     <input

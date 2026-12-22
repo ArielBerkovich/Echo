@@ -125,7 +125,7 @@ function NativeApp({ channel, userId }) {
   </>;
 }
 
-export default function AppChannelView({ channel, user, onJoin, onLeave, onDeleteChannel, onChannelUpdated, onAddPeople }) {
+export default function AppChannelView({ channel, user, enabled = true, onJoin, onLeave, onDeleteChannel, onChannelUpdated, onAddPeople }) {
   const { t, translateError } = useI18n();
   const isMember = (channel.members || []).includes(user.id);
   const isCreator = channel.createdBy === user.id;
@@ -150,6 +150,7 @@ export default function AppChannelView({ channel, user, onJoin, onLeave, onDelet
   }
 
   if (!window.echoDesktopApps || channel.isArchived) return null;
+  if (!enabled) return <main className="empty-pane"><p>{t("appChannelsFeatureDisabled")}</p></main>;
 
   return <main className="app-channel-view" data-testid="app-channel-view">
     <header className="channel-header app-channel-header">

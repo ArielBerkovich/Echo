@@ -36,6 +36,7 @@ import {
 import { sendMessage } from "../services/messageService.js";
 import { isValidObjectId } from "../lib/objectId.js";
 import { decodePathValue } from "../lib/uri.js";
+import { WorkspaceSettings } from "../models/WorkspaceSettings.js";
 
 // Whitelist attachment fields (keys produced by /api/uploads). Mirrors the
 // socket sender so the REST and realtime paths behave identically.
@@ -75,8 +76,18 @@ import { requireAuth } from "../middleware/requireAuth.js";
 export const channelsRouter = Router();
 channelsRouter.use(requireAuth);
 
+channelsRouter.use(async (req, _res, next) => {
+  try {
+    const settings = await WorkspaceSettings.findById("workspace").select("appChannelsEnabled").lean();
+    req.appChannelsEnabled = settings?.appChannelsEnabled !== false;
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 function supportsAppChannels(req) {
-  return req.get("X-Echo-App-Channels") === "1";
+  return req.appChannelsEnabled && req.get("X-Echo-App-Channels") === "1";
 }
 
 channelsRouter.param("id", async (req, res, next, id) => {
@@ -283,7 +294,7 @@ channelsRouter.get("/mention-suggestions", async (req, res) => {
   const channels = await Channel.find({
     isArchived: false,
     name: new RegExp(escapeRegex(q), "i"),
-    $or: [{ type: "public" }, { type: "app", appVisibility: "public" }],
+    $or: supportsAppChannels(req) ? [{ type: "public" }, { type: "app", appVisibility: "public" }] : [{ type: "public" }],
   }).select("name type appVisibility").sort({ name: 1 }).limit(8).lean();
   res.json({ channels: channels.map(channel => ({
     id: channel._id.toString(),

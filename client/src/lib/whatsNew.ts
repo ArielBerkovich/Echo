@@ -14,6 +14,28 @@ export type WhatsNewRelease = {
 // Keep release notes in the renderer so they work for air-gapped deployments
 // and always match the desktop binary that shipped them.
 const RELEASES: Record<string, WhatsNewRelease> = {
+  "0.67.0": {
+    id: "0.67.0",
+    title: "What's new in 0.67.0",
+    summary: "Open embedded apps in Echo Desktop, archive and restore channels, and keep attachment drafts when switching conversations.",
+    items: [
+      {
+        title: "App Channels",
+        description: "Open an HTTPS app inside an Echo Desktop channel.",
+        category: "New",
+      },
+      {
+        title: "Channel archiving",
+        description: "Archive channels and restore them when you need them again.",
+        category: "New",
+      },
+      {
+        title: "Attachment drafts",
+        description: "Unsent attachments stay with their draft when you switch conversations.",
+        category: "Fixed",
+      },
+    ],
+  },
   "0.66.0": {
     id: "0.66.0",
     title: "What's new in 0.66.0",

@@ -811,7 +811,7 @@ function registerTools(server, user) {
 }
 
 export function createMcpServer(user) {
-  const server = new McpServer({ name: "echo", version: "0.66.0" });
+  const server = new McpServer({ name: "echo", version: "0.67.0" });
   registerTools(server, user);
   return server;
 }
