@@ -1094,6 +1094,8 @@ const ChannelView = forwardRef(function ChannelView({
   }, [openThreadId, channel.id]);
 
   const isDm = channel.type === "dm";
+  // A freshly opened self-DM can arrive before the conversation list supplies isSelf.
+  const isSelfDm = isDm && (channel.isSelf || channel.dmUserId === user.id || channel.name?.startsWith("dm-self-"));
   const dmUser = isDm ? usersById.get(channel.dmUserId) : null;
   const dmParticipants = (channel.participants || []).filter((person) => person.id !== user.id);
   const dmAvatarName = dmUser?.displayName || channel.dmName || "?";
@@ -1189,7 +1191,7 @@ const ChannelView = forwardRef(function ChannelView({
                   title={t("viewProfile")}
                   onClick={() => dmUser?.id && onOpenProfile?.(dmUser.id)}
                 >
-                  {channel.isSelf ? (
+                  {isSelfDm ? (
                     <>
                       <bdi dir="auto">{dmUser?.displayName || dmDisplayLabel}</bdi>{" "}
                       <bdi dir="auto">({t("you")})</bdi>
@@ -1198,7 +1200,7 @@ const ChannelView = forwardRef(function ChannelView({
                     <bdi dir="auto">{dmDisplayLabel}</bdi>
                   )}
                 </button>
-                {!channel.isSelf && <BirthdayStatus birthday={dmUser?.birthday} />}
+                {!isSelfDm && <BirthdayStatus birthday={dmUser?.birthday} />}
               </div>
             )}
             <div className="header-actions">

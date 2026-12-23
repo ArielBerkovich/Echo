@@ -17528,6 +17528,11 @@ html[dir="rtl"] .channel-browser-members {
 /* Mobile primary navigation: keep the rail reachable with one thumb while
    the channel and DM list stays in the existing slide-out drawer. */
 @media (max-width: 760px) {
+  /* The More backdrop must intercept taps over the fixed search bar too. */
+  .app-nav .rail:has(.rail-more-wrap .menu-overlay) {
+    z-index: 66;
+  }
+
   .app-nav .rail-more-menu {
     position: fixed;
     left: 8px;

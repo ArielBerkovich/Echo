@@ -67,7 +67,8 @@ test("signs in through RHSSO, sends messages, and signs out from the Electron sh
     for (const message of messages) {
       await composer.fill(message);
       await composer.press("Enter");
-      await expect(mainWindow.getByText(message, { exact: true })).toBeVisible();
+      await expect(mainWindow.locator(".messages .message").getByText(message, { exact: true })).toBeVisible();
+      await expect(composer).toHaveText("");
     }
 
     await mainWindow.getByTestId("rail-logout").click();

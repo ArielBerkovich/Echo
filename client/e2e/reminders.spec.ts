@@ -198,6 +198,8 @@ test("mobile reminder view fits a small viewport", async ({ page }) => {
   await page.getByTestId("sidebar-more").click();
   await expect(page.getByTestId("more-reminders")).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("sidebar-more")).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "Reschedule", exact: true }).click();
   await expect(page.getByTestId("reminder-dialog")).toBeInViewport();
   await page.keyboard.press("Escape");
