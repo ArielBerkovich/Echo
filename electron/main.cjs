@@ -68,6 +68,7 @@ ipcMain.handle("echo:app-channel-open", (event, { key, url, userId } = {}) => {
   mainWindow.contentView.addChildView(view);
   view.setVisible(false);
   const contents = view.webContents;
+  configureFullscreenShortcut(contents);
   const reportState = () => {
     if (appChannelView?.view !== view || mainWindow.isDestroyed()) return;
     mainWindow.webContents.send("echo:app-channel-state", key, {
@@ -175,6 +176,17 @@ function saveZoomLevel(level) {
   } catch (error) {
     console.warn("Could not save the Echo zoom level:", error?.message || error);
   }
+}
+
+function configureFullscreenShortcut(contents) {
+  contents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.key !== "F11" ||
+        input.control || input.meta || input.alt || input.shift) return;
+    event.preventDefault();
+    if (!input.isAutoRepeat && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    }
+  });
 }
 
 function configureWindowZoom(window) {
@@ -445,6 +457,7 @@ function createWindow(url, uiUrl = null) {
     },
   });
   configureWindowZoom(mainWindow);
+  configureFullscreenShortcut(mainWindow.webContents);
 
   mainWindow.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
     openExternalUrl(targetUrl);
@@ -467,12 +480,6 @@ function createWindow(url, uiUrl = null) {
   mainWindow.on("closed", () => {
     mainWindow = undefined;
   });
-  const notifyFullscreenState = () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.webContents.send("echo:fullscreen-changed", mainWindow.isFullScreen());
-  };
-  mainWindow.on("enter-full-screen", notifyFullscreenState);
-  mainWindow.on("leave-full-screen", notifyFullscreenState);
   configureDesktopUpdates(url);
 }
 
@@ -576,16 +583,6 @@ ipcMain.handle("echo:account-migration", async (event, action, payload) => {
     } : {}),
   });
   return { status: response.status, body: await response.text() };
-});
-ipcMain.handle("echo:get-fullscreen", () => ({
-  ok: true,
-  fullScreen: Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()),
-}));
-ipcMain.handle("echo:toggle-fullscreen", () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, fullScreen: false };
-  const fullScreen = !mainWindow.isFullScreen();
-  mainWindow.setFullScreen(fullScreen);
-  return { ok: true, fullScreen };
 });
 
 ipcMain.handle("echo:open-windows-path", async (event, value) => {

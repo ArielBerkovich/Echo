@@ -32,7 +32,7 @@ import { useWorkspaceQueries, workspaceKeys } from "./lib/useWorkspaceQueries.js
 import { queryKeys } from "./lib/queryClient.js";
 import { currentRoute, workspacePath } from "./lib/workspaceRoutes.js";
 import { installMessageSoundUnlock } from "./lib/messageSounds.js";
-import { getKeyboardHotkeys } from "./lib/keyboardShortcuts.js";
+import { getKeyboardHotkeys, isEditableTarget } from "./lib/keyboardShortcuts.js";
 import {
   addRecentConversation,
   MAX_RECENT_CONVERSATIONS,
@@ -58,13 +58,6 @@ const GLOBAL_HOTKEY_OPTIONS = {
   enableOnFormTags: true,
   enableOnContentEditable: true,
 };
-
-function isEditableTarget(target) {
-  return target instanceof HTMLElement && (
-    target.isContentEditable
-    || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
-  );
-}
 
 function isMobileViewport() {
   return typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches;
@@ -509,7 +502,15 @@ export default function App() {
     && searchChannel.type !== "dm"
     && searchChannel.name?.toLowerCase() !== "general"
     && searchIsMember;
-  const currentChannelActions = searchChannel?.type === "app" ? [] : view === "home"
+  const channelStarActions = searchIsMember ? [{
+    id: "toggle-channel-starred",
+    label: starredChannelIds.has(searchChannel.id) ? t("unstarChannel") : t("starChannel"),
+    keywords: ["star", "starred", "favorite", "favourite"],
+    group: t("currentChannel"),
+  }] : [];
+  const currentChannelActions = searchChannel?.type === "app"
+    ? (view === "home" && workspace.appChannelsEnabled !== false && !searchChannel.isArchived ? channelStarActions : [])
+    : view === "home"
     || (view === "dms" && searchChannel?.type === "dm")
     ? searchChannel?.type === "dm"
       ? [
@@ -531,12 +532,7 @@ export default function App() {
         { id: "view-members", label: t("viewMembers"), keywords: ["members", "people", "participants"], group: t("currentChannel") },
         { id: "view-files", label: t("viewFiles"), keywords: ["files"], group: t("currentChannel") },
         { id: "view-pinned", label: t("viewPinnedMessages"), keywords: ["pinned", "pins", "messages"], group: t("currentChannel") },
-        ...(searchIsMember ? [{
-          id: "toggle-channel-starred",
-          label: starredChannelIds.has(searchChannel.id) ? t("unstarChannel") : t("starChannel"),
-          keywords: ["star", "starred", "favorite", "favourite"],
-          group: t("currentChannel"),
-        }] : []),
+        ...channelStarActions,
       ]
     : [];
   const myPublicChannelIdSet = useMemo(

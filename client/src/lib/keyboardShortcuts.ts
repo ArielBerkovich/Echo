@@ -1,3 +1,10 @@
+export function isEditableTarget(target: EventTarget | null) {
+  return target instanceof HTMLElement && (
+    target.isContentEditable
+    || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+  );
+}
+
 const SHORTCUTS = [
   { id: "focus-search", group: "Navigation", keys: ["⌘ / Ctrl", "F"], hotkeys: ["ctrl+f", "meta+f"], description: "Focus workspace search" },
   { id: "open-switcher", group: "Navigation", keys: ["⌘ / Ctrl", "K"], hotkeys: ["ctrl+k", "meta+k"], description: "Open quick switcher" },

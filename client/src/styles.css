@@ -125,14 +125,7 @@ html[dir="rtl"] .api-note {
   unicode-bidi: plaintext;
 }
 
-/* The top toolbar uses fixed physical offsets on desktop. Mirror those
-   offsets explicitly; direction alone does not change `left`/`right`. */
 @media (min-width: 761px) {
-  html[dir="rtl"] .workspace-search-navigation {
-    right: calc(50% - 380px);
-    left: auto;
-    transform: translate(50%, -50%);
-  }
   html[dir="rtl"] .workspace-search-navigation button svg {
     transform: scaleX(-1);
   }
@@ -613,6 +606,42 @@ html[data-theme="nord"][data-mode="dark"] {
   --code-bg: #21262f;
   --code-text: #e5e9f0;
   --code-border: #465064;
+}
+
+/* Horizon — deep blue navigation with teal and sunset accents. */
+html[data-theme="horizon"] {
+  --rail-bg: #091a39;
+  --sidebar-bg: #103451;
+  --on-navy: #f5fcff;
+  --on-navy-muted: #c2dce9;
+  --active-bg: #087687;
+}
+html[data-theme="horizon"] .rail-item.active::before {
+  background: #ffb567;
+}
+html[data-theme="horizon"][data-mode="dark"] {
+  --accent: #55d6cf;
+  --bg: #0b1c30;
+  --surface: #10283e;
+  --surface-2: #193850;
+  --border: #31526b;
+  --text: #effaff;
+  --muted: #a9c5d6;
+  --code-bg: #081a2b;
+  --code-text: #bceee8;
+  --code-border: #31526b;
+}
+html[data-theme="horizon"][data-mode="light"] {
+  --accent: #076f7f;
+  --bg: #edf6f8;
+  --surface: #ffffff;
+  --surface-2: #e3f1f4;
+  --border: #c3dbe2;
+  --text: #102d45;
+  --muted: #49697a;
+  --code-bg: #e3f1f4;
+  --code-text: #10385b;
+  --code-border: #c3dbe2;
 }
 
 /* Stillwater — quiet slate surfaces with a restrained blue-green rail. */
@@ -1419,7 +1448,7 @@ input:focus {
   margin-bottom: 40px;
 }
 .auth-logo-sm {
-  display: flex;
+  display: none;
 }
 .auth-card-brand {
   display: flex;
@@ -1906,8 +1935,8 @@ html[dir="rtl"] .retro-item-link {
   color: #fff;
   font-size: 15px;
   font-weight: 750;
-  background: linear-gradient(135deg, #174b69 0%, #237d98 55%, #2e9db1 100%);
-  box-shadow: 0 14px 26px rgba(35, 125, 152, 0.28);
+  background: linear-gradient(115deg, #103b60, #096e83);
+  box-shadow: 0 5px 14px rgba(16, 59, 96, 0.18);
 }
 .auth-sso-primary:hover {
   border-color: transparent;
@@ -1987,6 +2016,9 @@ html[dir="rtl"] .retro-item-link {
   }
   .auth-hero {
     display: none;
+  }
+  .auth-logo-sm {
+    display: flex;
   }
   .auth-card {
     min-width: 0;
@@ -3146,7 +3178,7 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   .workspace-frame {
     display: grid;
     grid-template-columns: 68px 260px minmax(0, 1fr);
-    grid-template-rows: 44px minmax(0, 1fr);
+    grid-template-rows: 52px minmax(0, 1fr);
     flex: 1;
     min-width: 0;
     min-height: 0;
@@ -3173,9 +3205,10 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
     width: 68px;
     height: 100%;
     box-sizing: border-box;
-    background: transparent;
-    border-right-color: transparent;
-    padding: 14px 7px 18px;
+    background: linear-gradient(180deg, #0001, #0002), var(--rail-bg);
+    border-right: 0;
+    border-inline-end: 1px solid color-mix(in srgb, var(--on-navy) 7%, transparent);
+    padding: 4px 7px 12px;
   }
 
   .workspace-rail .rail-brand .echo-logo,
@@ -3188,7 +3221,7 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
     grid-column: 2 / -1;
     grid-row: 1;
     min-width: 0;
-    height: 44px;
+    height: 52px;
     background: transparent;
     position: relative;
   }
@@ -3206,7 +3239,7 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   .workspace-search-inner {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 640px) minmax(0, 1fr);
+    grid-template-columns: minmax(108px, 1fr) minmax(0, 640px) minmax(108px, 1fr);
     align-items: center;
     gap: 12px;
     width: 100%;
@@ -3221,14 +3254,17 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
     width: 100%;
   }
 
-  .workspace-search-navigation {
-    position: absolute;
-    top: 50%;
-    left: calc(50% - 380px);
-    transform: translate(-50%, -50%);
+  .workspace-search-navigation,
+  .workspace-search-tools {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 2px;
+  }
+
+  .workspace-search-navigation {
+    position: relative;
+    grid-column: 1;
+    justify-self: end;
     z-index: 30;
   }
 
@@ -3236,87 +3272,36 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
     display: none;
   }
 
-  .workspace-search-navigation button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--on-navy-muted);
-  }
-
-  .workspace-search-navigation button:hover,
-  .workspace-search-navigation button:focus-visible {
-    color: var(--on-navy);
-  }
-
-  .workspace-search-navigation .workspace-recent-channels-trigger {
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-  }
-
-  .workspace-search-navigation .workspace-recent-channels-trigger:hover,
-  .workspace-search-navigation .workspace-recent-channels-trigger:focus-visible,
-  .workspace-search-navigation .workspace-recent-channels-trigger.active {
-    background: color-mix(in srgb, var(--on-navy) 9%, transparent);
-    color: var(--on-navy);
-  }
-
   .workspace-search-tools {
     grid-column: 3;
     justify-self: end;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    padding-inline: 3px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--on-navy) 6%, transparent);
   }
 
-  .workspace-search-actions {
+  .workspace-search-navigation > button,
+  .workspace-search-tools > button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    min-width: 0;
+    width: 34px;
+    height: 34px;
     padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    appearance: none;
-    color: var(--on-navy-muted);
-    font-size: 11px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .workspace-search-actions:hover,
-  .workspace-search-actions:focus-visible {
+    border: none;
+    border-radius: 10px;
     color: var(--on-navy);
-  }
-
-  .workspace-search-help {
-    justify-self: auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
     background: transparent;
-    color: var(--on-navy-muted);
-    font-size: 14px;
-    font-weight: 700;
   }
 
-  .workspace-search-help:hover,
-  .workspace-search-help:focus-visible {
-    color: var(--on-navy);
+  .workspace-search-navigation > button:disabled {
+    opacity: .45;
+    cursor: default;
+  }
+
+  .workspace-search-navigation > button:is(:hover, :focus-visible, .active):enabled,
+  .workspace-search-tools > button:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--on-navy) 12%, transparent);
   }
 
   .workspace-search .search-box {
@@ -3332,7 +3317,7 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
 
   .workspace-search .search-box-field {
     width: 100%;
-    height: 34px;
+    height: 36px;
     border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
     background: var(--surface);
     box-shadow: none;
@@ -3353,7 +3338,7 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   .workspace-search .search-dropdown {
     width: 100%;
     box-sizing: border-box;
-    top: calc(100% - 5px);
+    top: 100%;
   }
 
   .workspace-search .search-box-field:hover:not(:focus-within),
@@ -3539,7 +3524,7 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  margin: 1px 0 22px;
+  margin: 0 0 5px;
   color: var(--on-navy);
 }
 .rail-brand .echo-logo {
@@ -3548,6 +3533,34 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   flex: none;
   object-fit: contain;
   filter: drop-shadow(0 7px 16px rgba(0, 0, 0, 0.24));
+}
+.rail-echo-mark {
+  position: relative;
+  display: flex;
+  margin-block: 5px;
+  color: color-mix(in srgb, var(--accent) 70%, white);
+}
+.workspace-rail .rail-echo-mark > img.echo-logo {
+  width: 44px;
+  height: 44px;
+}
+.rail-echo-mark svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .rail-echo-mark:hover svg {
+    animation: railEchoPulse 650ms ease-out;
+  }
+}
+@keyframes railEchoPulse {
+  45% { transform: scale(1.14); opacity: .55; }
+}
+@media (max-height: 525px) {
+  .rail-echo-mark { margin-block: 0; }
 }
 .rail-brand-slot {
   display: block;
@@ -3580,13 +3593,6 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   align-self: center;
   margin-inline: auto;
   padding: 5px 4px;
-  border: 1px solid color-mix(in srgb, var(--on-navy) 10%, transparent);
-  border-radius: 23px;
-  background: color-mix(in srgb, var(--on-navy) 6%, transparent);
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.16),
-    0 1px 0 color-mix(in srgb, var(--on-navy) 8%, transparent) inset;
-  backdrop-filter: blur(10px);
 }
 .rail-account {
   position: relative;
@@ -3733,25 +3739,6 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   background: rgba(239, 68, 68, 0.13);
   border-color: rgba(248, 113, 113, 0.34);
 }
-.rail-settings-action,
-.rail-settings-action:hover,
-.rail-settings-action.active {
-  border-color: transparent;
-  background: transparent;
-}
-.rail-settings-action.active { color: color-mix(in srgb, var(--active-bg) 72%, white); }
-.rail-account-action:hover,
-.rail-settings-action:hover,
-.rail-signout:hover {
-  color: color-mix(in srgb, var(--active-bg) 70%, white);
-  border-color: transparent;
-  background: transparent;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--active-bg) 60%, transparent));
-}
-.rail-signout:hover {
-  color: #f87171;
-  filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.7));
-}
 .rail-account-action svg {
   width: 18px;
   height: 18px;
@@ -3784,9 +3771,74 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   background: color-mix(in srgb, var(--on-navy) 7%, transparent);
 }
 .rail-item.active {
-  color: var(--on-navy);
-  background: color-mix(in srgb, var(--active-bg) 16%, transparent);
-  border-color: color-mix(in srgb, var(--active-bg) 36%, transparent);
+  color: var(--active-fg);
+  background: var(--active-bg);
+  box-shadow: inset 0 1px 0 #ffffff30, 0 3px 9px #0002;
+}
+.rail button:focus-visible {
+  outline: 2px solid var(--on-navy);
+  outline-offset: 1px;
+}
+.rail-icon > svg {
+  stroke-width: 1.8;
+}
+@media (min-width: 761px) {
+  .rail-item-calendar {
+    margin-bottom: 14px;
+  }
+  .rail-item-calendar::after {
+    content: "";
+    position: absolute;
+    bottom: -16px;
+    width: 30px;
+    height: 10px;
+    background: color-mix(in srgb, var(--accent) 55%, var(--on-navy-muted));
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 10'%3E%3Cpath d='M1 5 Q5 0 10 5 T20 5 Q24 1 29 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center no-repeat;
+  }
+  /* Let the overflow observer measure the space above the account. */
+  .rail-top { min-height: 0; }
+  .rail-item.active::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -9px;
+    width: 3px;
+    height: 20px;
+    border-radius: 3px;
+    background: var(--on-navy);
+  }
+  .rail-account {
+    flex: none;
+    border-top: 1px solid color-mix(in srgb, var(--on-navy) 16%, transparent);
+    padding: 6px 0 0;
+    gap: 5px;
+  }
+  .rail-account-button,
+  .rail-account-name-button,
+  .rail-brand-name {
+    max-width: 64px;
+  }
+  .rail-account-actions {
+    width: 64px;
+    gap: 0;
+  }
+  .rail-account-action {
+    width: 32px;
+    color: var(--on-navy-muted);
+  }
+  .rail-account-avatar .avatar {
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--on-navy) 24%, transparent);
+  }
+}
+
+@media (min-width: 761px) and (max-height: 525px) {
+  .workspace-rail .rail { padding-block: 4px; }
+  .rail .rail-brand { margin-bottom: 2px; }
+  .rail-item-calendar { margin-bottom: 0; }
+  .rail-item-calendar::after { display: none; }
+  .rail .rail-top { gap: 1px; padding-block: 0; }
+  .rail .rail-account { gap: 0; padding-top: 2px; }
+  .rail-account-button { padding-block: 3px; }
 }
 .rail-icon {
   position: relative;
@@ -3796,9 +3848,6 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.rail-item.active .rail-icon {
-  color: color-mix(in srgb, var(--active-bg) 72%, white);
 }
 .rail-badge {
   position: absolute;
@@ -5222,14 +5271,31 @@ html[data-mode="light"] .search-box-field input.search-input {
   font-weight: 600;
 }
 
-/* The main message-search entry is a div (not the nested native input), so
-   style its stable test-id directly. This follows the theme's surface/text
-   palette while clearly separating the field from the top bar. */
-html[data-theme][data-mode] .workspace-search [data-testid="search-box-field"],
-html[data-theme][data-mode] .workspace-search [data-testid="search-box-field"]:hover:not(:focus-within),
-html[data-theme][data-mode] .workspace-search [data-testid="search-box-field"]:focus-within {
-  background: color-mix(in srgb, var(--surface) 78%, #fff 22%);
-  color: color-mix(in srgb, var(--text) 82%, #000);
+/* Keep the search field legible over every workspace theme. */
+html[data-theme][data-mode] .workspace-search .search-box-field {
+  background: color-mix(in srgb, var(--surface) 88%, white);
+  border: 1px solid color-mix(in srgb, var(--on-navy) 14%, transparent);
+  border-radius: 12px;
+  box-shadow: 0 2px 6px #0001;
+}
+html[data-theme][data-mode] .workspace-search .search-box-field:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+html[data-theme][data-mode] .workspace-search .search-box-field:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--active-ring);
+  transform: none;
+}
+.workspace-search .search-shortcut-hint {
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+}
+@media (max-width: 760px) {
+  .workspace-search .search-shortcut-hint { display: none; }
 }
 html[data-theme][data-mode] .workspace-search [data-testid="search-box-field"] .search-highlight,
 html[data-theme][data-mode] .workspace-search [data-testid="search-box-field"] .search-highlight .kw,
@@ -8350,17 +8416,6 @@ html[data-interface-direction="rtl"] .message .msg-menu {
 }
 .settings-content-desktop {
   grid-template-columns: minmax(0, 720px);
-}
-.desktop-window-settings {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
-.desktop-fullscreen-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
 }
 .settings-content-preferences {
   display: flex;
@@ -15869,32 +15924,43 @@ html[data-mode="dark"] .hljs-class .hljs-title {
 
 .auth-hero {
   background:
-    radial-gradient(110% 80% at 12% 12%, rgba(255, 255, 255, 0.2) 0%, transparent 52%),
-    radial-gradient(80% 72% at 90% 88%, rgba(255, 118, 109, 0.38) 0%, transparent 58%),
-    linear-gradient(145deg, #174b69 0%, #237d98 48%, #e6a83f 100%);
-  animation: heroShift 18s ease-in-out infinite alternate;
+    url("./assets/echo-waves.svg") center / 100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 50%, #1c7590, transparent 62%),
+    linear-gradient(160deg, #091a39, #10385b 55%, #277b91);
+  animation: none;
 }
 
 .auth-hero::after {
-  display: block;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  opacity: 0.35;
+  background: radial-gradient(circle, #c6f6ff 1px, transparent 1.3px) center / 32px 32px;
+  mask-image: linear-gradient(#000, transparent 75%);
+  opacity: .25;
 }
 
 .auth-hero-glow {
-  background: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.38) 0%,
-    rgba(247, 198, 74, 0.2) 38%,
-    transparent 72%
-  );
+  background: repeating-radial-gradient(circle, transparent 0 47px, #a1eeff30 48px 49px);
+  border-radius: 50%;
+  filter: none;
 }
 
-.auth-ripple {
-  border-color: rgba(255, 255, 255, 0.56);
+.auth-card-content:has(.auth-sso-landing) {
+  height: auto;
+  max-width: 380px;
+  margin-block: auto;
 }
+
+.auth-local-link {
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid #cad9e4;
+  border-radius: 12px;
+  color: #174866;
+  font-size: 14px;
+  text-decoration: none;
+}
+.auth-local-link:hover {
+  background: #f2f8fb;
+}
+
 
 .brand {
   background: linear-gradient(110deg, #197696 0%, #3fa5c4 42%, #e7a83f 76%, #ee6d68 100%);
@@ -15965,7 +16031,7 @@ html[data-mode="dark"] .hljs-class .hljs-title {
 .auth-sso.auth-sso-primary {
   border-color: transparent;
   color: #fff;
-  background: linear-gradient(135deg, #174b69 0%, #237d98 55%, #2e9db1 100%);
+  background: linear-gradient(115deg, #103b60, #096e83);
 }
 .auth-sso.auth-sso-primary:hover {
   border-color: transparent;
@@ -16328,21 +16394,21 @@ html[data-mode="dark"] .hljs-class .hljs-title {
 
   .workspace-rail .rail {
     width: 88px;
-    padding: 18px 10px 22px;
+    padding: 4px 10px 14px;
   }
 
   .workspace-rail .rail-brand .echo-logo,
   .workspace-rail .rail-brand .rail-brand-slot {
-    width: 54px;
-    height: 54px;
+    width: 40px;
+    height: 40px;
   }
 
   .rail {
-    padding: 18px 10px 22px;
+    padding: 4px 10px 14px;
   }
   .rail-brand {
-    gap: 8px;
-    margin-bottom: 28px;
+    gap: 5px;
+    margin-bottom: 5px;
   }
   .rail-brand-name {
     font-size: 11px;
@@ -17462,6 +17528,11 @@ html[dir="rtl"] .channel-browser-members {
 /* Mobile primary navigation: keep the rail reachable with one thumb while
    the channel and DM list stays in the existing slide-out drawer. */
 @media (max-width: 760px) {
+  /* The More backdrop must intercept taps over the fixed search bar too. */
+  .app-nav .rail:has(.rail-more-wrap .menu-overlay) {
+    z-index: 66;
+  }
+
   .app-nav .rail-more-menu {
     position: fixed;
     left: 8px;
@@ -17550,8 +17621,7 @@ html[dir="rtl"] .channel-browser-members {
   }
 
   .rail-account-avatar .avatar {
-    width: 40px;
-    height: 40px;
+    border-radius: 50%;
   }
 
   .rail-account-name {
@@ -18153,14 +18223,6 @@ html[dir="rtl"] .channel-browser-members {
 @media (min-width: 1920px) {
   .workspace-search-inner {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1000px) minmax(0, 1fr);
-  }
-
-  .workspace-search-navigation {
-    left: calc(50% - 560px);
-  }
-
-  html[dir="rtl"] .workspace-search-navigation {
-    right: calc(50% - 560px);
   }
 
   .workspace-frame {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import LeftRail from "./LeftRail.js";
 import Sidebar from "./Sidebar.js";
 import SearchBox from "./SearchBox.js";
-import { ArrowLeftIcon, ArrowRightIcon, Clock3Icon, HashIcon, SparklesIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, CircleHelpIcon, Clock3Icon, HashIcon, SparklesIcon } from "lucide-react";
 import { shortcutTitle } from "../lib/keyboardShortcuts.js";
 import { useI18n } from "../lib/i18n.js";
 
@@ -106,10 +106,10 @@ export default function WorkspaceNavigation({
         <div className="workspace-search-inner">
           <div className="workspace-search-navigation" ref={recentsRef}>
             <button type="button" onClick={onNavigateBack} disabled={!canNavigateBack} title={t("goBack")} aria-label={t("goBack")}>
-              <ArrowLeftIcon size={14} strokeWidth={2} aria-hidden="true" />
+              <ArrowLeftIcon size={17} strokeWidth={1.9} aria-hidden="true" />
             </button>
             <button type="button" onClick={onNavigateForward} disabled={!canNavigateForward} title={t("goForward")} aria-label={t("goForward")}>
-              <ArrowRightIcon size={14} strokeWidth={2} aria-hidden="true" />
+              <ArrowRightIcon size={17} strokeWidth={1.9} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -171,7 +171,7 @@ export default function WorkspaceNavigation({
               title={shortcutTitle(t("openActions"), "open-switcher")}
               aria-label={t("openActions")}
             >
-              <SparklesIcon size={14} strokeWidth={2} aria-hidden="true" />
+              <SparklesIcon size={17} strokeWidth={1.9} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -180,7 +180,7 @@ export default function WorkspaceNavigation({
               title={t("openWalkthrough")}
               aria-label={t("openWalkthrough")}
             >
-              <span aria-hidden="true">?</span>
+              <CircleHelpIcon size={17} strokeWidth={1.9} aria-hidden="true" />
             </button>
           </div>
         </div>

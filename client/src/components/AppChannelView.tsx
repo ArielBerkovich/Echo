@@ -1,3 +1,4 @@
+import ChannelStarButton from "./ChannelStarButton.js";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeftIcon, ExternalLinkIcon, PanelsTopLeft, RotateCwIcon } from "lucide-react";
 import { api } from "../api.js";
@@ -125,7 +126,7 @@ function NativeApp({ channel, userId }) {
   </>;
 }
 
-export default function AppChannelView({ channel, user, enabled = true, onJoin, onLeave, onDeleteChannel, onChannelUpdated, onAddPeople }) {
+export default function AppChannelView({ channel, user, enabled = true, isChannelStarred, onToggleChannelStarred, onJoin, onLeave, onDeleteChannel, onChannelUpdated, onAddPeople }) {
   const { t, translateError } = useI18n();
   const isMember = (channel.members || []).includes(user.id);
   const isCreator = channel.createdBy === user.id;
@@ -154,6 +155,7 @@ export default function AppChannelView({ channel, user, enabled = true, onJoin, 
 
   return <main className="app-channel-view" data-testid="app-channel-view">
     <header className="channel-header app-channel-header">
+      {isMember && <ChannelStarButton channel={channel} isChannelStarred={isChannelStarred} onToggleChannelStarred={onToggleChannelStarred} />}
       <strong className="ch-name"><PanelsTopLeft size={18} /> <bdi>{channel.name}</bdi></strong>
       <div className="app-channel-actions">
         {canRename && <Button variant="subtle" disabled={busy} onClick={() => { setName(channel.name); setError(""); setAction("rename"); }}>{t("edit")} {t("channelName")}</Button>}

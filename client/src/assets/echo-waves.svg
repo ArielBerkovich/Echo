@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 840" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sea" x2="1" y2=".4">
+      <stop stop-color="#18669a"/>
+      <stop offset="1" stop-color="#52d6cf"/>
+    </linearGradient>
+    <linearGradient id="sunset" x2="1" y2=".3">
+      <stop stop-color="#ffce63"/>
+      <stop offset="1" stop-color="#f46b69"/>
+    </linearGradient>
+    <path id="swell" d="M-50 580 C210 540 295 865 780 588 V940 H-50Z"/>
+  </defs>
+  <circle cx="570" cy="672" r="94" fill="url(#sunset)"/>
+  <use href="#swell" fill="url(#sea)" opacity=".75"/>
+  <use href="#swell" y="16" fill="none" stroke="white" opacity=".35"/>
+  <path fill="url(#sea)" d="M0 802 Q300 524 720 768V840H0Z"/>
+  <path fill="#113e67" d="M0 680 C280 845 460 800 720 682V840H0Z"/>
+  <path fill="none" stroke="#7adfef" opacity=".5" d="M0 700 Q355 923 720 704"/>
+  <path fill="#0a2749" d="M0 734 Q290 726 720 837V840H0Z"/>
+</svg>

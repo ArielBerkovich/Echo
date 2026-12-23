@@ -61,6 +61,22 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("forwarding", () => {
+  test("keeps Shift in the composer and still allows Shift-click forwarding", async ({ page }) => {
+    await page.goto("/");
+    const source = messageById(page, fixture.messages.searchHit.id);
+    await expect(source).toBeVisible();
+    const editor = page.locator(".channel-main .composer-editor").first();
+    await editor.fill("Hello");
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Enter");
+    await expect(editor.locator("br").first()).toBeAttached();
+    await expect(source.locator(".message-forward-select")).toHaveCount(0);
+    await source.click();
+    await page.keyboard.up("Shift");
+    await expect(page.getByRole("toolbar", { name: "Selected messages" })).toContainText("1 selected");
+  });
+
   test("keeps selection guidance anchored without shifting messages and Escape clears selection", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("channel-title")).toContainText("general");
@@ -73,6 +89,7 @@ test.describe("forwarding", () => {
     const initialBox = await source.boundingBox();
     expect(initialBox).not.toBeNull();
 
+    await source.focus();
     await page.keyboard.down("Shift");
     const hint = page.getByRole("status").filter({ hasText: "Click messages to select them for forwarding" });
     await expect(hint).toBeVisible();

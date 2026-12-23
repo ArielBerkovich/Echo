@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIcon, AlarmClockIcon, BookmarkIcon, CalendarDaysIcon, CompassIcon, ContactRoundIcon, HomeIcon, MessageSquareTextIcon, SettingsIcon } from "lucide-react";
 import Avatar from "./Avatar.js";
-import Logo from "./Logo.js";
+import railLogo from "../assets/echo-rail.svg";
 import { LeaveIcon, MoreIcon } from "./Icons.js";
 import ProfilePictureDialog from "./ProfilePictureDialog.js";
 import DisplayNameDialog from "./DisplayNameDialog.js";
@@ -70,7 +70,8 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
       const bottom = accountRect ? Math.min(accountRect.top, railContentBottom) : railContentBottom;
       const availableHeight = Math.max(0, bottom - topRect.top);
       const fixedButtons = [...railTop.querySelectorAll(".rail-primary-item")];
-      const fixedHeight = fixedButtons.reduce((sum, button) => sum + button.getBoundingClientRect().height, 0);
+      const fixedHeight = fixedButtons.reduce((sum, button) => sum + button.getBoundingClientRect().height
+        + parseFloat(getComputedStyle(button).marginBottom), 0);
       const probeHeight = overflowProbeRef.current?.getBoundingClientRect().height || 44;
       const gap = parseFloat(topStyle.rowGap) || 0;
       const decorationHeight = parseFloat(topStyle.paddingTop) + parseFloat(topStyle.paddingBottom)
@@ -158,7 +159,15 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
           ? <span className={`rail-brand-slot${workspace?.logoUrl ? " is-workspace-logo" : ""}`} aria-hidden="true" />
           : workspaceLogoSrc
           ? <img src={workspaceLogoSrc} width={38} height={38} className="echo-logo workspace-logo-mark" alt="" />
-          : <Logo size={38} />}
+          : (
+            <span className="rail-echo-mark">
+              <img src={railLogo} width={44} height={44} className="echo-logo" alt="Echo" draggable={false} />
+              <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M3.7 23A16.6 16.6 0 0 1 23 3.7" />
+                <path d="M32 8.5A16.6 16.6 0 0 1 17 36.3" />
+              </svg>
+            </span>
+          )}
         {!workspaceLoading && workspace?.name && workspace.name !== "Echo" && <span className="rail-brand-name">{workspace.name}</span>}
       </div>
       <div className="rail-top" ref={railTopRef}>
@@ -261,7 +270,7 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
             aria-label={t("updateProfilePicture")}
           >
             <span className="avatar-wrap rail-account-avatar">
-              <Avatar name={user.displayName} src={user.avatarUrl} size={48} />
+              <Avatar name={user.displayName} src={user.avatarUrl} size={36} />
               <span className="presence-dot online" title={t("active")} aria-label={t("active")} />
             </span>
           </button>
