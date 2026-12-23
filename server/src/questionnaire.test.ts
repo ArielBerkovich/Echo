@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { questionnaireError, sanitizeQuestionnaire, sanitizeQuestionnaireAnswers } from "./questionnaire.js";
+import { parseInteractiveContent } from "./services/interactiveMessageService.js";
+import { sanitizeQuestionnaire, sanitizeQuestionnaireAnswers } from "./questionnaire.js";
 
 const valid = {
   webhookUrl: "https://hooks.example.com/echo",
@@ -45,7 +46,7 @@ describe("questionnaire validation", () => {
   });
 
   it("returns an actionable validation error for an empty questionnaire", () => {
-    assert.match(questionnaireError({ ...valid, questions: [] }) || "", /1–10 valid questions/);
+    assert.match(parseInteractiveContent(undefined, { ...valid, questions: [] }).error || "", /1–10 valid questions/);
   });
 });
 

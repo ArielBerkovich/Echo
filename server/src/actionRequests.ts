@@ -15,28 +15,45 @@ export async function ensureActionBot() {
   );
 }
 
+const actionItemSchema = z.object({
+  id: z.string().min(1).max(64),
+  label: z.string().min(1).max(100),
+  buttonLabel: z.string().max(32).optional(),
+  declineButtonLabel: z.string().max(32).optional(),
+  details: z.string().max(500).optional(),
+});
+
 export const messageActionsSchema = z.object({
   webhookUrl: z.string().max(2048),
   webhookSecret: z.string().min(16).max(256),
-  items: z.array(z.object({ id: z.string().min(1).max(64), label: z.string().min(1).max(100), buttonLabel: z.string().max(32).optional(), declineButtonLabel: z.string().max(32).optional(), details: z.string().max(500).optional() })).min(1).max(5),
+  items: z.array(actionItemSchema).min(1).max(5),
 });
 
-export function sanitizeMessageActions(input) {
+export function sanitizeMessageActions(input: unknown) {
   const parsed = messageActionsSchema.safeParse(input);
   if (!parsed.success) return null;
-  input = parsed.data;
-  const webhookUrl = String(input.webhookUrl || "").trim();
-  const webhookSecret = String(input.webhookSecret || "").trim();
-  if (!validWebhookUrl(webhookUrl) || webhookSecret.length < 16 || webhookSecret.length > 256) return null;
-  const seen = new Set();
-  const items = input.items.map((item) => {
-    const id = String(item?.id || "").trim().slice(0, 64);
-    const label = String(item?.label || "").trim().slice(0, 100);
+
+  const webhookUrl = parsed.data.webhookUrl.trim();
+  const webhookSecret = parsed.data.webhookSecret.trim();
+  if (!validWebhookUrl(webhookUrl) || webhookSecret.length < 16) return null;
+
+  const seen = new Set<string>();
+  const items = [];
+  for (const item of parsed.data.items) {
+    const id = item.id.trim();
+    const label = item.label.trim();
     if (!/^[a-zA-Z0-9_-]+$/.test(id) || !label || seen.has(id)) return null;
     seen.add(id);
-    return { id, label, buttonLabel: String(item?.buttonLabel || "Approve").trim().slice(0, 32) || "Approve", declineButtonLabel: String(item?.declineButtonLabel || "Decline").trim().slice(0, 32) || "Decline", details: String(item?.details || "").trim().slice(0, 500), response: null };
-  });
-  return items.some((item) => !item) ? null : { webhookUrl, webhookSecret, items };
+    items.push({
+      id,
+      label,
+      buttonLabel: item.buttonLabel?.trim() || "Approve",
+      declineButtonLabel: item.declineButtonLabel?.trim() || "Decline",
+      details: item.details?.trim() || "",
+      response: null,
+    });
+  }
+  return { webhookUrl, webhookSecret, items };
 }
 
 export function dispatchActionWebhook(message, channel, action, response) {

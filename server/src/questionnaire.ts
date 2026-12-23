@@ -4,80 +4,113 @@ import { deliverWebhook } from "./lib/webhookDelivery.js";
 import { validWebhookUrl } from "./routes/mentionWebhooks.js";
 import { decryptAllureSecret } from "./allure.js";
 
-function cleanText(value, max) {
-  return typeof value === "string" ? value.trim().slice(0, max) : "";
-}
+const optionSchema = z.object({
+  id: z.string().min(1).max(64),
+  label: z.string().min(1).max(200),
+  description: z.string().max(300).optional(),
+});
+
+const questionSchema = z.object({
+  id: z.string().min(1).max(64),
+  prompt: z.string().min(1).max(500),
+  description: z.string().max(500).optional(),
+  allowMultiple: z.boolean().optional(),
+  allowCustomAnswer: z.boolean().optional(),
+  options: z.array(optionSchema).min(2).max(8),
+});
 
 export const questionnaireSchema = z.object({
   webhookUrl: z.string().max(2048).url(),
   webhookSecret: z.string().min(16).max(256),
-  questions: z.array(z.object({
-    id: z.string().min(1).max(64), prompt: z.string().min(1).max(500), description: z.string().max(500).optional(),
-    allowMultiple: z.boolean().optional(), allowCustomAnswer: z.boolean().optional(),
-    options: z.array(z.object({ id: z.string().min(1).max(64), label: z.string().min(1).max(200), description: z.string().max(300).optional() })).min(2).max(8),
-  })).min(1).max(10),
+  questions: z.array(questionSchema).min(1).max(10),
 });
 
-export function sanitizeQuestionnaire(input) {
+export function sanitizeQuestionnaire(input: unknown) {
   const parsed = questionnaireSchema.safeParse(input);
   if (!parsed.success) return null;
-  input = parsed.data;
-  const webhookUrl = cleanText(input.webhookUrl, 2048);
-  const webhookSecret = cleanText(input.webhookSecret, 256);
+
+  const webhookUrl = parsed.data.webhookUrl.trim();
+  const webhookSecret = parsed.data.webhookSecret.trim();
   if (!validWebhookUrl(webhookUrl) || webhookSecret.length < 16) return null;
-  const questionIds = new Set();
+
+  const questionIds = new Set<string>();
   const questions = [];
-  for (const raw of input.questions) {
-    const id = cleanText(raw?.id, 64);
-    const prompt = cleanText(raw?.prompt, 500);
+  for (const raw of parsed.data.questions) {
+    const id = raw.id.trim();
+    const prompt = raw.prompt.trim();
     if (!/^[a-zA-Z0-9_-]+$/.test(id) || !prompt || questionIds.has(id)) return null;
     questionIds.add(id);
-    const optionIds = new Set();
+
+    const optionIds = new Set<string>();
     const options = [];
     for (const option of raw.options) {
-      const optionId = cleanText(option?.id, 64);
-      const label = cleanText(option?.label, 200);
+      const optionId = option.id.trim();
+      const label = option.label.trim();
       if (!/^[a-zA-Z0-9_-]+$/.test(optionId) || !label || optionIds.has(optionId)) return null;
       optionIds.add(optionId);
-      options.push({ id: optionId, label, description: cleanText(option?.description, 300) });
+      options.push({ id: optionId, label, description: option.description?.trim() || "" });
     }
     questions.push({
-      id, prompt, description: cleanText(raw.description, 500),
-      allowMultiple: raw.allowMultiple === true,
-      allowCustomAnswer: raw.allowCustomAnswer !== false,
+      id,
+      prompt,
+      description: raw.description?.trim() || "",
+      allowMultiple: raw.allowMultiple ?? false,
+      allowCustomAnswer: raw.allowCustomAnswer ?? true,
       options,
     });
   }
   return { webhookUrl, webhookSecret, questions, submissions: [] };
 }
 
-export function questionnaireError(input) {
-  if (input === undefined || input === null) return null;
-  return sanitizeQuestionnaire(input) ? null : "questionnaire needs a public HTTPS webhook, a 16-character signing secret, and 1–10 valid questions with 2–8 unique options each";
-}
+export const QUESTIONNAIRE_VALIDATION_ERROR = "questionnaire needs a public HTTPS webhook, a 16-character signing secret, and 1–10 valid questions with 2–8 unique options each";
 
+const answerSchema = z.object({
+  questionId: z.string(),
+  optionIds: z.array(z.string()).optional(),
+  customAnswer: z.string().max(1000).optional(),
+});
 
-export function sanitizeQuestionnaireAnswers(questionnaire, rawAnswers) {
-  if (!questionnaire?.questions?.length || !Array.isArray(rawAnswers) || rawAnswers.length !== questionnaire.questions.length) return null;
-  if (rawAnswers.some((answer) => !answer || typeof answer !== "object" || Array.isArray(answer) || typeof answer.questionId !== "string" || (answer.optionIds !== undefined && !Array.isArray(answer.optionIds)))) return null;
-  const byId = new Map(rawAnswers.map((answer) => [String(answer?.questionId || ""), answer]));
+export function sanitizeQuestionnaireAnswers(questionnaire, rawAnswers: unknown) {
+  const parsed = z.array(answerSchema).max(10).safeParse(rawAnswers);
+  if (!parsed.success || !questionnaire?.questions?.length) return null;
+  if (parsed.data.length !== questionnaire.questions.length) return null;
+
+  const byId = new Map(parsed.data.map(answer => [answer.questionId, answer]));
   if (byId.size !== questionnaire.questions.length) return null;
+
   const answers = [];
   for (const question of questionnaire.questions) {
     const raw = byId.get(question.id);
     if (!raw) return null;
-    const requestedIds = Array.isArray(raw.optionIds) ? raw.optionIds : [];
-    if (requestedIds.some((id) => typeof id !== "string")) return null;
-    if (new Set(requestedIds).size !== requestedIds.length) return null;
-    const validIds = requestedIds.filter((id) => question.options.some((option) => option.id === id));
-    if (validIds.length !== requestedIds.length || (!question.allowMultiple && validIds.length > 1)) return null;
-    if (raw.customAnswer !== undefined && (typeof raw.customAnswer !== "string" || raw.customAnswer.length > 1000)) return null;
-    const customAnswer = cleanText(raw.customAnswer, 1000);
-    if (customAnswer && (!question.allowCustomAnswer || (!question.allowMultiple && validIds.length))) return null;
-    if (!validIds.length && !customAnswer) return null;
-    answers.push({ questionId: question.id, optionIds: validIds, customAnswer });
+
+    const optionIds = raw.optionIds ?? [];
+    const customAnswer = raw.customAnswer?.trim() ?? "";
+    const allowedIds = new Set(question.options.map(option => option.id));
+    if (new Set(optionIds).size !== optionIds.length) return null;
+    if (optionIds.some(id => !allowedIds.has(id))) return null;
+    if (!question.allowMultiple && optionIds.length + Number(!!customAnswer) > 1) return null;
+    if (customAnswer && !question.allowCustomAnswer) return null;
+    if (!optionIds.length && !customAnswer) return null;
+
+    answers.push({ questionId: question.id, optionIds, customAnswer });
   }
   return answers;
+}
+
+export function describeQuestionnaireAnswers(questionnaire, answers) {
+  return answers.map(answer => {
+    const question = questionnaire.questions.find(item => item.id === answer.questionId);
+    const selectedOptionIds = Array.from(answer.optionIds || []);
+    return {
+      questionId: answer.questionId,
+      question: question?.prompt || "",
+      selectedOptionIds,
+      selectedOptions: selectedOptionIds
+        .map(id => question?.options.find(option => option.id === id)?.label)
+        .filter(Boolean),
+      customAnswer: answer.customAnswer || "",
+    };
+  });
 }
 
 export function dispatchQuestionnaireWebhook(message, channel, submission) {
@@ -91,16 +124,7 @@ export function dispatchQuestionnaireWebhook(message, channel, submission) {
     channelId: String(channel._id),
     messageId: String(message._id),
     user: { id: String(submission.userId), username: submission.username, displayName: submission.displayName },
-    answers: submission.answers.map((answer) => {
-      const question = questionnaire.questions.find((item) => item.id === answer.questionId);
-      return {
-        questionId: answer.questionId,
-        question: question?.prompt || "",
-        selectedOptionIds: [...answer.optionIds],
-        selectedOptions: (answer.optionIds || []).map((id) => question?.options.find((option) => option.id === id)?.label).filter(Boolean),
-        customAnswer: answer.customAnswer || "",
-      };
-    }),
+    answers: describeQuestionnaireAnswers(questionnaire, submission.answers),
   };
   const secret = decryptAllureSecret(questionnaire.webhookSecretCiphertext);
   if (!secret) {

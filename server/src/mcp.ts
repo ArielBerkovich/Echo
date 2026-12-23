@@ -24,14 +24,14 @@ import {
   leaveChannel,
   listVisibleChannels,
 } from "./services/channelService.js";
-import { sendInteractiveMessage } from "./services/interactiveMessageService.js";
+import { parseInteractiveContent, sendInteractiveMessage } from "./services/interactiveMessageService.js";
 import { markRead, setThreadFollow, toggleSavedMessage } from "./services/userStateService.js";
 import { listSavedMessages } from "./services/savedMessageService.js";
 import { ensureDmChannel, ensureGroupDmChannel, ensureSelfDmChannel, listDmConversations } from "./services/conversationService.js";
 import { findUserByIdOrUsername, listDirectoryUsers } from "./services/userDirectoryService.js";
 import { isValidObjectId, validObjectId } from "./lib/objectId.js";
-import { messageActionsSchema, sanitizeMessageActions } from "./actionRequests.js";
-import { questionnaireError, questionnaireSchema, sanitizeQuestionnaire } from "./questionnaire.js";
+import { messageActionsSchema } from "./actionRequests.js";
+import { questionnaireSchema } from "./questionnaire.js";
 import { storeBase64Attachment } from "./services/attachmentService.js";
 import {
   cancelScheduledMessage,
@@ -443,12 +443,9 @@ function registerTools(server, user) {
       if (cardError(rawCard)) return toolError(cardError(rawCard));
       const survey = sanitizeSurvey(rawSurvey);
       const retro = sanitizeRetro(rawRetro);
-      const actions = rawActions ? sanitizeMessageActions(rawActions) : null;
-      if (rawActions && !actions) return toolError("Actions need 1–5 unique IDs and a public HTTPS webhook URL");
-      if (rawActions && rawQuestionnaire) return toolError("Send either actions or a questionnaire in a message, not both");
-      const questionnaireProblem = questionnaireError(rawQuestionnaire);
-      if (questionnaireProblem) return toolError(questionnaireProblem);
-      const questionnaire = rawQuestionnaire ? sanitizeQuestionnaire(rawQuestionnaire) : null;
+      const interactive = parseInteractiveContent(rawActions, rawQuestionnaire);
+      if (interactive.error) return toolError(interactive.error);
+      const { actions, questionnaire } = interactive;
       const files = sanitizeAttachments(attachments);
       if (!String(body || "").trim() && !files.length && !survey && !retro && !card && !actions && !questionnaire) return toolError("Message needs text, an attachment, or structured content");
       const result = await sendInteractiveMessage({
