@@ -30,6 +30,8 @@ import { listSavedMessages } from "./services/savedMessageService.js";
 import { ensureDmChannel, ensureGroupDmChannel, ensureSelfDmChannel, listDmConversations } from "./services/conversationService.js";
 import { findUserByIdOrUsername, listDirectoryUsers } from "./services/userDirectoryService.js";
 import { isValidObjectId, validObjectId } from "./lib/objectId.js";
+import { ensureActionBot, sanitizeMessageActions } from "./actionRequests.js";
+import { questionnaireError, sanitizeQuestionnaire } from "./questionnaire.js";
 import { storeBase64Attachment } from "./services/attachmentService.js";
 import {
   cancelScheduledMessage,
@@ -107,7 +109,7 @@ export function compactMessage(message) {
   };
   const optionalFields = [
     "editedAt", "parentId", "externalKey", "automation", "passwordHelpRequest",
-    "attachments", "survey", "retro", "card", "forwardedFrom", "pinnedAt", "pinnedBy", "reactions",
+    "attachments", "survey", "retro", "card", "actions", "questionnaire", "forwardedFrom", "pinnedAt", "pinnedBy", "reactions",
     "mentionedUserIds", "mentionedGroups", "mentionedChannels",
   ];
   for (const field of optionalFields) {
@@ -411,7 +413,7 @@ function registerTools(server, user) {
     "echo_send_message",
     {
       title: "Send an Echo message",
-      description: "Send a text, threaded, structured, or attachment message to an Echo channel as the authenticated user.",
+      description: "Send a text, threaded, structured, or attachment message to an Echo channel as the authenticated user. Include actions for permanent approve/decline choices, or questionnaire for a one-question-at-a-time wizard with single/multiple choice and custom answers. Interactive messages are authored by Echo Actions and send signed webhook events on response or submission.",
       inputSchema: {
         channel: z.string().min(1).max(64),
         body: z.string().max(4000).optional().default(""),
@@ -422,10 +424,24 @@ function registerTools(server, user) {
         survey: z.object({ question: z.string(), options: z.array(z.object({ label: z.string() })), allowMultiple: z.boolean().optional() }).optional(),
         retro: z.object({ title: z.string() }).optional(),
         card: z.record(z.unknown()).optional(),
+        actions: z.object({
+          webhookUrl: z.string(),
+          webhookSecret: z.string().min(16).max(256),
+          items: z.array(z.object({ id: z.string().min(1).max(64), label: z.string().min(1).max(100), buttonLabel: z.string().max(32).optional(), declineButtonLabel: z.string().max(32).optional(), details: z.string().max(500).optional() })).min(1).max(5),
+        }).optional(),
+        questionnaire: z.object({
+          webhookUrl: z.string().url(),
+          webhookSecret: z.string().min(16).max(256),
+          questions: z.array(z.object({
+            id: z.string().min(1).max(64), prompt: z.string().min(1).max(500), description: z.string().max(500).optional(),
+            allowMultiple: z.boolean().optional(), allowCustomAnswer: z.boolean().optional(),
+            options: z.array(z.object({ id: z.string().min(1).max(64), label: z.string().min(1).max(200), description: z.string().max(300).optional() })).min(2).max(8),
+          })).min(1).max(10),
+        }).optional(),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    async ({ channel: channelKey, body, parentId, broadcastToChannel, idempotencyKey, attachments, survey: rawSurvey, retro: rawRetro, card: rawCard }) => {
+    async ({ channel: channelKey, body, parentId, broadcastToChannel, idempotencyKey, attachments, survey: rawSurvey, retro: rawRetro, card: rawCard, actions: rawActions, questionnaire: rawQuestionnaire }) => {
       const channel = await findVisibleChannel(channelKey, userId);
       if (!channel) return toolError("Channel not found or access denied");
       if (!canParticipateInChannel(channel, userId)) return toolError("Join the channel to participate");
@@ -439,11 +455,18 @@ function registerTools(server, user) {
       if (cardError(rawCard)) return toolError(cardError(rawCard));
       const survey = sanitizeSurvey(rawSurvey);
       const retro = sanitizeRetro(rawRetro);
+      const actions = rawActions ? sanitizeMessageActions(rawActions) : null;
+      if (rawActions && !actions) return toolError("Actions need 1–5 unique IDs and a public HTTPS webhook URL");
+      if (rawActions && rawQuestionnaire) return toolError("Send either actions or a questionnaire in a message, not both");
+      const questionnaireProblem = questionnaireError(rawQuestionnaire);
+      if (questionnaireProblem) return toolError(questionnaireProblem);
+      const questionnaire = rawQuestionnaire ? sanitizeQuestionnaire(rawQuestionnaire) : null;
       const files = sanitizeAttachments(attachments);
-      if (!String(body || "").trim() && !files.length && !survey && !retro && !card) return toolError("Message needs text, an attachment, or structured content");
+      if (!String(body || "").trim() && !files.length && !survey && !retro && !card && !actions && !questionnaire) return toolError("Message needs text, an attachment, or structured content");
+      const authorId = actions || questionnaire ? (await ensureActionBot())._id : userId;
       const result = await sendMessage({
         channel,
-        authorId: userId,
+        authorId,
         body: String(body || "").trim(),
         parentId: parentId || null,
         broadcastToChannel,
@@ -452,6 +475,8 @@ function registerTools(server, user) {
         survey,
         retro,
         card,
+        actions,
+        questionnaire,
       });
       return textResult(result);
     }

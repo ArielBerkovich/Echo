@@ -1,5 +1,6 @@
 import { Channel } from "./models/Channel.js";
 import { Message } from "./models/Message.js";
+import { encryptAllureSecret } from "./allure.js";
 import { getIO } from "./realtime.js";
 import { roomFor, userRoom } from "./lib/rooms.js";
 import { buildMessageActivityMetadata } from "./lib/messageActivity.js";
@@ -162,7 +163,7 @@ export function sanitizeAttachments(attachments) {
 // channel room, DM room joins so both participants receive it, and
 // `activity:bump` to anyone it's "activity" for. Shared by the live socket
 // sender and the scheduled-message dispatcher so both behave identically.
-export async function deliverMessage({ channel, authorId, body, activityBody = body, parentId, broadcastToChannel = false, attachments, survey, retro, card, idempotencyKey, passwordHelpRequest, workItems = [] }) {
+export async function deliverMessage({ channel, authorId, body, activityBody = body, parentId, broadcastToChannel = false, attachments, survey, retro, card, actions, questionnaire, idempotencyKey, passwordHelpRequest, workItems = [] }) {
   const io = getIO();
   const cid = channel._id.toString();
   const requestedBroadcast = broadcastToChannel === true;
@@ -201,6 +202,8 @@ export async function deliverMessage({ channel, authorId, body, activityBody = b
     survey: survey || null,
     retro: retro || null,
     card: card || null,
+    actions: actions ? { ...actions, webhookSecretCiphertext: encryptAllureSecret(actions.webhookSecret), webhookSecret: undefined } : null,
+    questionnaire: questionnaire ? { ...questionnaire, webhookSecretCiphertext: encryptAllureSecret(questionnaire.webhookSecret), webhookSecret: undefined } : null,
     passwordHelpRequest: passwordHelpRequest || null,
     mentionedGroups: activityMetadata.mentionedGroups,
     ...activityMetadata,

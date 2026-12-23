@@ -19,6 +19,8 @@ export async function sendMessage({
   survey = null,
   retro = null,
   card = null,
+  actions = null,
+  questionnaire = null,
   passwordHelpRequest = null,
 }) {
   if (channel.type === "app") throw new Error("App channels do not support messages");
@@ -57,6 +59,8 @@ export async function sendMessage({
     survey,
     retro,
     card,
+    actions,
+    questionnaire,
     passwordHelpRequest,
     workItems,
   });

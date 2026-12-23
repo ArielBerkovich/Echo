@@ -142,8 +142,11 @@ const ChannelView = forwardRef(function ChannelView({
   const selectedMessages = messages.filter((message) => forwardSelection.has(message.id));
   const selectionMode = shiftHeld || forwardSelection.size > 0;
   useEffect(() => {
-    const onKeyDown = (event) => { if (event.key === "Shift") setShiftHeld(true); };
-    const onKeyUp = (event) => { if (event.key === "Shift") setShiftHeld(false); };
+    const updateShiftOnlyState = (event) => {
+      setShiftHeld(!!event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey);
+    };
+    const onKeyDown = (event) => updateShiftOnlyState(event);
+    const onKeyUp = (event) => updateShiftOnlyState(event);
     const onBlur = () => setShiftHeld(false);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);

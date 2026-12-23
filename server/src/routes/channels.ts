@@ -37,6 +37,8 @@ import { sendMessage } from "../services/messageService.js";
 import { isValidObjectId } from "../lib/objectId.js";
 import { decodePathValue } from "../lib/uri.js";
 import { WorkspaceSettings } from "../models/WorkspaceSettings.js";
+import { dispatchActionWebhook, ensureActionBot, sanitizeMessageActions } from "../actionRequests.js";
+import { dispatchQuestionnaireWebhook, questionnaireError, sanitizeQuestionnaire, sanitizeQuestionnaireAnswers } from "../questionnaire.js";
 
 // Whitelist attachment fields (keys produced by /api/uploads). Mirrors the
 // socket sender so the REST and realtime paths behave identically.
@@ -768,14 +770,19 @@ channelsRouter.post("/:id/messages", async (req, res) => {
   const survey = sanitizeSurvey(req.body?.survey);
   const retro = sanitizeRetro(req.body?.retro);
   const card = sanitizeCard(req.body?.card);
+  const actions = req.body?.actions === undefined ? null : sanitizeMessageActions(req.body.actions);
+  const questionnaire = req.body?.questionnaire === undefined ? null : sanitizeQuestionnaire(req.body.questionnaire);
   const invalidCard = cardError(req.body?.card);
   if (surveyError(req.body?.survey)) return res.status(400).json({ error: surveyError(req.body?.survey) });
   if (retroError(req.body?.retro)) return res.status(400).json({ error: retroError(req.body?.retro) });
   if (invalidCard) return res.status(400).json({ error: invalidCard });
+  if (req.body?.actions !== undefined && !actions) return res.status(400).json({ error: "invalid message actions or webhook URL" });
+  if (req.body?.questionnaire !== undefined && questionnaireError(req.body.questionnaire)) return res.status(400).json({ error: questionnaireError(req.body.questionnaire) });
+  if (actions && questionnaire) return res.status(400).json({ error: "send either actions or a questionnaire in a message, not both" });
   const attachmentError = attachmentLimitError(req.body?.attachments);
   if (attachmentError) return res.status(400).json({ error: attachmentError });
   const files = sanitizeAttachments(req.body?.attachments);
-  if (!text && files.length === 0 && !survey && !retro && !card) {
+  if (!text && files.length === 0 && !survey && !retro && !card && !actions && !questionnaire) {
     return res.status(400).json({ error: "message needs text, an attachment, or a card" });
   }
   const channelKey = decodePathValue(String(req.params.id));
@@ -804,9 +811,10 @@ channelsRouter.post("/:id/messages", async (req, res) => {
   }
 
   const idempotencyKey = String(req.header("Idempotency-Key") || req.body?.idempotencyKey || "").trim();
+  const authorId = questionnaire ? (await ensureActionBot())._id : req.user._id;
   const result = await sendMessage({
     channel,
-    authorId: req.user._id,
+    authorId,
     body: text,
     parentId,
     broadcastToChannel: req.body?.broadcastToChannel,
@@ -814,9 +822,84 @@ channelsRouter.post("/:id/messages", async (req, res) => {
     survey,
     retro,
     card,
+    actions,
+    questionnaire,
     idempotencyKey: idempotencyKey || null,
   });
   res.status(result.idempotent ? 200 : 201).json(result);
+});
+
+// POST /api/channels/:id/messages/:messageId/questionnaire-submit
+channelsRouter.post("/:id/messages/:messageId/questionnaire-submit", async (req, res) => {
+  const { id, messageId } = req.params;
+  if (!isValidObjectId(id) || !isValidObjectId(messageId)) return res.status(404).json({ error: "questionnaire not found" });
+  const [channel, user] = await Promise.all([Channel.findById(id), User.findById(req.user._id)]);
+  if (!channel || channel.isArchived || !canParticipateInChannel(channel, req.user._id)) return res.status(404).json({ error: "questionnaire not found" });
+  const message = await Message.findOne({ _id: messageId, channel: id, questionnaire: { $ne: null } });
+  if (!message?.questionnaire) return res.status(404).json({ error: "questionnaire not found" });
+  const priorSubmission = (message.questionnaire.submissions || []).find((submission) => submission.userId.equals(user._id));
+  if (priorSubmission) {
+    await postQuestionnaireReply(channel, message, priorSubmission);
+    return res.status(409).json({ error: "you have already submitted answers", questionnaire: message.toPublicJSON().questionnaire });
+  }
+  const answers = sanitizeQuestionnaireAnswers(message.questionnaire, req.body?.answers);
+  if (!answers) return res.status(400).json({ error: "answer every question with a valid option or custom answer" });
+  const submission = { userId: user._id, displayName: user.displayName, username: user.username, submittedAt: new Date(), answers };
+  const updated = await Message.findOneAndUpdate(
+    { _id: message._id, channel: channel._id, "questionnaire.submissions.userId": { $ne: user._id } },
+    { $push: { "questionnaire.submissions": submission } },
+    { new: true },
+  );
+  if (!updated) return res.status(409).json({ error: "you have already submitted answers" });
+  const payload = updated.toPublicJSON();
+  emitToChannel(String(channel._id), "message:update", { id: payload.id, channelId: payload.channelId, parentId: payload.parentId, questionnaire: payload.questionnaire });
+  dispatchQuestionnaireWebhook(updated, channel, submission);
+  await postQuestionnaireReply(channel, updated, submission);
+  res.json({ questionnaire: payload.questionnaire });
+});
+
+async function postQuestionnaireReply(channel, message, submission) {
+  const bot = await ensureActionBot();
+  const lines = submission.answers.map((answer) => {
+    const question = message.questionnaire.questions.find((item) => item.id === answer.questionId);
+    const selected = answer.optionIds.map((optionId) => question?.options.find((option) => option.id === optionId)?.label).filter(Boolean);
+    if (answer.customAnswer) selected.push(answer.customAnswer);
+    return `• *${question?.prompt || "Answer"}*\n  ${selected.join(", ")}`;
+  });
+  await sendMessage({
+    channel,
+    authorId: bot._id,
+    body: `*Questionnaire response from ${submission.displayName || submission.username}*\n\n${lines.join("\n\n")}`,
+    parentId: message._id,
+    idempotencyKey: `questionnaire-${message._id}-${submission.userId}`,
+  });
+}
+
+// POST /api/channels/:id/messages/:messageId/actions/:actionId/respond
+channelsRouter.post("/:id/messages/:messageId/actions/:actionId/respond", async (req, res) => {
+  const { id, messageId, actionId } = req.params;
+  if (!isValidObjectId(id) || !isValidObjectId(messageId)) return res.status(404).json({ error: "action not found" });
+  const [channel, user] = await Promise.all([Channel.findById(id), User.findById(req.user._id)]);
+  if (!channel || channel.isArchived || !canParticipateInChannel(channel, req.user._id)) return res.status(404).json({ error: "action not found" });
+  const message = await Message.findOne({ _id: messageId, channel: id, "actions.items.id": actionId });
+  if (!message?.actions) return res.status(404).json({ error: "action not found" });
+  const action = message.actions.items.find((item) => item.id === actionId);
+  if (action?.response) return res.status(409).json({ error: "this action has already been answered", action: message.toPublicJSON().actions });
+  const decision = req.body?.decision;
+  if (decision !== "approved" && decision !== "declined") return res.status(400).json({ error: "decision must be approved or declined" });
+  const respondedAt = new Date();
+  const response = { value: decision, label: decision === "approved" ? "Approved" : "Declined", userId: user._id, displayName: user.displayName, username: user.username, respondedAt };
+  const updated = await Message.findOneAndUpdate(
+    { _id: message._id, channel: channel._id, "actions.items": { $elemMatch: { id: actionId, response: null } } },
+    { $set: { "actions.items.$.response": response } },
+    { new: true },
+  );
+  if (!updated) return res.status(409).json({ error: "this action has already been answered" });
+  const changedAction = updated.actions.items.find((item) => item.id === actionId);
+  const payload = updated.toPublicJSON();
+  emitToChannel(String(channel._id), "message:update", { id: payload.id, channelId: payload.channelId, parentId: payload.parentId, actions: payload.actions });
+  dispatchActionWebhook(updated, channel, changedAction, changedAction.response);
+  res.json({ actions: payload.actions });
 });
 
 // PATCH /api/channels/:id/messages/:messageId — edit an authored message.

@@ -16,6 +16,7 @@ import { isEchoMessageLink, workspacePath } from "../lib/workspaceRoutes.js";
 import { parseCardMarkup } from "../lib/cards.js";
 import { decorateGroupMentions, displayGroupMentions } from "../lib/groupMentions.js";
 import Card from "./Card.js";
+import MessageQuestionnaire from "./MessageQuestionnaire.js";
 import { useI18n } from "../lib/i18n.js";
 import { useReminderActions } from "./Reminders.js";
 import {
@@ -123,6 +124,10 @@ function Message({
   const [surveyState, setSurveyState] = useState(m.survey || null);
   const [surveyVoting, setSurveyVoting] = useState(false);
   const [surveyVoteError, setSurveyVoteError] = useState("");
+  const [messageActions, setMessageActions] = useState(m.actions || null);
+  const [respondingAction, setRespondingAction] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [questionnaireState, setQuestionnaireState] = useState(m.questionnaire || null);
   const [retroState, setRetroState] = useState(m.retro || null);
   const [menuPosition, setMenuPosition] = useState(null);
   const [linkAction, setLinkAction] = useState(null);
@@ -139,6 +144,8 @@ function Message({
   pickerOpenRef.current = pickerOpen;
   const mid = m.id;
   useEffect(() => setSurveyState(m.survey || null), [m.survey]);
+  useEffect(() => setMessageActions(m.actions || null), [m.actions]);
+  useEffect(() => setQuestionnaireState(m.questionnaire || null), [m.questionnaire]);
   useEffect(() => setRetroState(m.retro || null), [m.retro]);
   function voteSurvey(optionId) {
     const current = surveyState;
@@ -154,6 +161,19 @@ function Message({
       if (res?.survey) setSurveyState(res.survey);
       else if (res?.error) setSurveyVoteError(res.error);
     });
+  }
+  async function respondToAction(actionId, decision) {
+    if (!messageActions || respondingAction) return;
+    setRespondingAction(`${actionId}:${decision}`);
+    setActionError("");
+    try {
+      const result = await api.respondToMessageAction(m.channelId, m.id, actionId, decision);
+      if (result.actions) setMessageActions(result.actions);
+    } catch (error) {
+      setActionError(error.message || "Could not record this response.");
+    } finally {
+      setRespondingAction("");
+    }
   }
   function activateMessage() {
     hoverGenerationRef.current += 1;
@@ -457,12 +477,14 @@ function Message({
       }}
       onMouseEnter={activateMessage}
       onClick={(event) => {
-        if (event.shiftKey && !selectionMode) {
+        const shiftOnly = event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+        if (selectionMode && (event.ctrlKey || event.altKey || event.metaKey)) return;
+        if (shiftOnly && !selectionMode) {
           event.preventDefault();
           onBeginForwardSelection?.();
           return;
         }
-        if (event.shiftKey || selectionMode) {
+        if (shiftOnly || selectionMode) {
           if (event.target.closest?.("button, a, [data-message-actions]")) return;
           event.preventDefault();
           onSelectForForward?.();
@@ -622,6 +644,24 @@ function Message({
             )}
             {retroState && <RetroBoard canInteract={canInteract} messageId={m.id} retro={retroState} usersById={usersById} currentUserId={currentUserId} creatorId={m.author?.id} />}
             {messageAttachments}
+            {messageActions?.items?.length > 0 && (
+              <div className="message-action-request" data-testid={`message-actions-${m.id}`}>
+                {messageActions.items.map((item) => (
+                  <div className="message-action-item" key={item.id}>
+                    <div className="message-action-copy">
+                      <strong>{item.label}</strong>
+                      {item.details && <span>{item.details}</span>}
+                    </div>
+                    <div className="message-action-buttons">
+                      <button type="button" className={`message-action-button message-action-approve${item.response?.value === "approved" ? " is-selected" : ""}`} aria-label={`${item.buttonLabel || "Approve"}: ${item.label}${item.response?.value === "approved" ? ` — approved by ${item.response.displayName}` : ""}`} aria-pressed={item.response?.value === "approved"} disabled={!canInteract || !!respondingAction || !!item.response} onClick={() => respondToAction(item.id, "approved")}>{respondingAction === `${item.id}:approved` ? "Saving…" : item.buttonLabel || "Approve"}</button>
+                      <button type="button" className={`message-action-button message-action-decline${item.response?.value === "declined" ? " is-selected" : ""}`} aria-label={`${item.declineButtonLabel || "Decline"}: ${item.label}${item.response?.value === "declined" ? ` — declined by ${item.response.displayName}` : ""}`} aria-pressed={item.response?.value === "declined"} disabled={!canInteract || !!respondingAction || !!item.response} onClick={() => respondToAction(item.id, "declined")}>{respondingAction === `${item.id}:declined` ? "Saving…" : item.declineButtonLabel || "Decline"}</button>
+                    </div>
+                  </div>
+                ))}
+                {actionError && <span className="message-action-error" role="alert">{actionError}</span>}
+              </div>
+            )}
+            {questionnaireState?.questions?.length > 0 && <MessageQuestionnaire channelId={m.channelId} messageId={m.id} questionnaire={questionnaireState} currentUserId={currentUserId} canInteract={canInteract} onQuestionnaireChange={setQuestionnaireState} />}
           </>
         )}
 
