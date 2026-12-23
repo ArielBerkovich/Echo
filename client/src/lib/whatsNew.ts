@@ -14,6 +14,28 @@ export type WhatsNewRelease = {
 // Keep release notes in the renderer so they work for air-gapped deployments
 // and always match the desktop binary that shipped them.
 const RELEASES: Record<string, WhatsNewRelease> = {
+  "0.70.0": {
+    id: "0.70.0",
+    title: "What's new in 0.70.0",
+    summary: "Explore Echo with refreshed navigation and sign-in, star App Channels, and use new desktop shortcuts.",
+    items: [
+      {
+        title: "Refreshed navigation and sign-in",
+        description: "A clearer workspace navigation and sign-in experience, with a new Horizon theme.",
+        category: "Improved",
+      },
+      {
+        title: "App Channel stars",
+        description: "Star App Channels to keep them easy to find.",
+        category: "New",
+      },
+      {
+        title: "Desktop full-screen shortcut",
+        description: "Press F11 to toggle full-screen mode.",
+        category: "New",
+      },
+    ],
+  },
   "0.69.0": {
     id: "0.69.0",
     title: "What's new in 0.69.0",
