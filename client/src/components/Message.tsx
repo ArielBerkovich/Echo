@@ -16,6 +16,8 @@ import { isEchoMessageLink, workspacePath } from "../lib/workspaceRoutes.js";
 import { parseCardMarkup } from "../lib/cards.js";
 import { decorateGroupMentions, displayGroupMentions } from "../lib/groupMentions.js";
 import Card from "./Card.js";
+import MessageQuestionnaire from "./MessageQuestionnaire.js";
+import MessageActions from "./MessageActions.js";
 import { useI18n } from "../lib/i18n.js";
 import { useReminderActions } from "./Reminders.js";
 import {
@@ -123,6 +125,7 @@ function Message({
   const [surveyState, setSurveyState] = useState(m.survey || null);
   const [surveyVoting, setSurveyVoting] = useState(false);
   const [surveyVoteError, setSurveyVoteError] = useState("");
+  const [questionnaireState, setQuestionnaireState] = useState(m.questionnaire || null);
   const [retroState, setRetroState] = useState(m.retro || null);
   const [menuPosition, setMenuPosition] = useState(null);
   const [linkAction, setLinkAction] = useState(null);
@@ -139,6 +142,7 @@ function Message({
   pickerOpenRef.current = pickerOpen;
   const mid = m.id;
   useEffect(() => setSurveyState(m.survey || null), [m.survey]);
+  useEffect(() => setQuestionnaireState(m.questionnaire || null), [m.questionnaire]);
   useEffect(() => setRetroState(m.retro || null), [m.retro]);
   function voteSurvey(optionId) {
     const current = surveyState;
@@ -457,12 +461,14 @@ function Message({
       }}
       onMouseEnter={activateMessage}
       onClick={(event) => {
-        if (event.shiftKey && !selectionMode) {
+        const shiftOnly = event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+        if (selectionMode && (event.ctrlKey || event.altKey || event.metaKey)) return;
+        if (shiftOnly && !selectionMode) {
           event.preventDefault();
           onBeginForwardSelection?.();
           return;
         }
-        if (event.shiftKey || selectionMode) {
+        if (shiftOnly || selectionMode) {
           if (event.target.closest?.("button, a, [data-message-actions]")) return;
           event.preventDefault();
           onSelectForForward?.();
@@ -622,6 +628,15 @@ function Message({
             )}
             {retroState && <RetroBoard canInteract={canInteract} messageId={m.id} retro={retroState} usersById={usersById} currentUserId={currentUserId} creatorId={m.author?.id} />}
             {messageAttachments}
+            {m.actions?.items?.length > 0 && (
+              <MessageActions
+                channelId={m.channelId}
+                messageId={m.id}
+                actions={m.actions}
+                canInteract={canInteract}
+              />
+            )}
+            {questionnaireState?.questions?.length > 0 && <MessageQuestionnaire channelId={m.channelId} messageId={m.id} questionnaire={questionnaireState} currentUserId={currentUserId} canInteract={canInteract} onQuestionnaireChange={setQuestionnaireState} />}
           </>
         )}
 

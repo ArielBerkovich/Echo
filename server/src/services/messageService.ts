@@ -19,7 +19,10 @@ export async function sendMessage({
   survey = null,
   retro = null,
   card = null,
+  actions = null,
+  questionnaire = null,
   passwordHelpRequest = null,
+  expandWorkItems = true,
 }) {
   if (channel.type === "app") throw new Error("App channels do not support messages");
   if (idempotencyKey) {
@@ -35,7 +38,7 @@ export async function sendMessage({
   let workItems = [];
   let messageBody = body || "";
   let activityBody = body || "";
-  if (workItemIds.length) {
+  if (expandWorkItems && workItemIds.length) {
     try {
       const { items } = await resolveWorkItemTitles(workItemIds, { refresh: true });
       workItems = Object.entries(items).map(([id, item]) => ({ id, ...item, text: workItemMessageText(id, item) }));
@@ -57,6 +60,8 @@ export async function sendMessage({
     survey,
     retro,
     card,
+    actions,
+    questionnaire,
     passwordHelpRequest,
     workItems,
   });

@@ -343,6 +343,94 @@ function buildGroups(token) {
       ],
     },
     {
+      title: "Calendar",
+      note: "Calendar calls require a bearer token. Times use ISO 8601. Meeting edits require the current revision.",
+      endpoints: [
+        {
+          method: "GET",
+          path: "/api/calendar?month=YYYY-MM",
+          desc: "List workspace celebrations for a month. Returns { events }.",
+          curl: `curl "${ORIGIN}/api/calendar?month=2030-01" \\
+  ${auth}`,
+        },
+        {
+          method: "GET",
+          path: "/api/calendar/meetings?start=...&end=...&firstDay=...&endDay=...&person=...",
+          desc: "List visible meetings and busy blocks in a range of at most 45 days. firstDay/endDay include all-day events. person optionally selects another calendar.",
+          curl: `curl --get "${ORIGIN}/api/calendar/meetings" \\
+  ${auth} \\
+  --data-urlencode "start=2030-01-01T00:00:00.000Z" \\
+  --data-urlencode "end=2030-02-01T00:00:00.000Z"`,
+        },
+        {
+          method: "POST",
+          path: "/api/calendar/meetings",
+          desc: "Create a meeting or recurring series. Body requires title, description, startsAt, endsAt, and guestIds. Optional fields include visibility, kind, room, all-day dates, timeZone, and repeat.",
+          curl: `curl -X POST ${ORIGIN}/api/calendar/meetings \\
+  ${auth} \\
+  ${json} \\
+  -d '{"title":"Planning","description":"","startsAt":"2030-01-15T10:00:00.000Z","endsAt":"2030-01-15T11:00:00.000Z","guestIds":[]}'`,
+        },
+        {
+          method: "PATCH",
+          path: "/api/calendar/meetings/:id",
+          desc: "Update meeting details. Send revision and scope (occurrence, following, or series). A stale revision returns 409.",
+          curl: `curl -X PATCH ${ORIGIN}/api/calendar/meetings/MEETING_ID \\
+  ${auth} \\
+  ${json} \\
+  -d '{"title":"Planning updated","description":"","startsAt":"2030-01-15T10:00:00.000Z","endsAt":"2030-01-15T11:00:00.000Z","guestIds":[],"revision":0,"scope":"occurrence"}'`,
+        },
+        {
+          method: "PATCH",
+          path: "/api/calendar/meetings/:id/time",
+          desc: "Reschedule a timed meeting with revision, startsAt, and endsAt. Optional restoreException controls recurring-series exceptions.",
+          curl: `curl -X PATCH ${ORIGIN}/api/calendar/meetings/MEETING_ID/time \\
+  ${auth} \\
+  ${json} \\
+  -d '{"revision":0,"startsAt":"2030-01-15T11:00:00.000Z","endsAt":"2030-01-15T12:00:00.000Z"}'`,
+        },
+        {
+          method: "PUT",
+          path: "/api/calendar/meetings/:id/rsvp",
+          desc: "Respond accepted, tentative, or declined. Scope applies the response to an occurrence, following meetings, or the series.",
+          curl: `curl -X PUT ${ORIGIN}/api/calendar/meetings/MEETING_ID/rsvp \\
+  ${auth} \\
+  ${json} \\
+  -d '{"status":"accepted","scope":"occurrence"}'`,
+        },
+        {
+          method: "DELETE",
+          path: "/api/calendar/meetings/:id?scope=occurrence|following|series",
+          desc: "Cancel a meeting occurrence or recurring series scope.",
+          curl: `curl -X DELETE "${ORIGIN}/api/calendar/meetings/MEETING_ID?scope=occurrence" \\
+  ${auth}`,
+        },
+        {
+          method: "POST",
+          path: "/api/calendar/availability",
+          desc: "Find busy blocks for 1–51 user IDs in a range of at most 45 days. Body: { start, end, userIds, excludeMeetingId? }.",
+          curl: `curl -X POST ${ORIGIN}/api/calendar/availability \\
+  ${auth} \\
+  ${json} \\
+  -d '{"start":"2030-01-15T00:00:00.000Z","end":"2030-01-16T00:00:00.000Z","userIds":["USER_ID"]}'`,
+        },
+        {
+          method: "GET",
+          path: "/api/calendar/reminders",
+          desc: "List calendar reminder events for the authenticated user. Returns { events }.",
+          curl: `curl ${ORIGIN}/api/calendar/reminders \\
+  ${auth}`,
+        },
+        {
+          method: "GET",
+          path: "/api/calendar/inbox",
+          desc: "List pending meeting invitations and calendar updates.",
+          curl: `curl ${ORIGIN}/api/calendar/inbox \\
+  ${auth}`,
+        },
+      ],
+    },
+    {
       title: "Custom emoji",
       endpoints: [
         {

@@ -33,10 +33,10 @@ import {
   promoteChannelManager,
   removeChannelMember,
 } from "../services/channelService.js";
-import { sendMessage } from "../services/messageService.js";
 import { isValidObjectId } from "../lib/objectId.js";
 import { decodePathValue } from "../lib/uri.js";
 import { WorkspaceSettings } from "../models/WorkspaceSettings.js";
+import { parseInteractiveContent, respondToAction, sendInteractiveMessage, submitQuestionnaire } from "../services/interactiveMessageService.js";
 
 // Whitelist attachment fields (keys produced by /api/uploads). Mirrors the
 // socket sender so the REST and realtime paths behave identically.
@@ -772,10 +772,13 @@ channelsRouter.post("/:id/messages", async (req, res) => {
   if (surveyError(req.body?.survey)) return res.status(400).json({ error: surveyError(req.body?.survey) });
   if (retroError(req.body?.retro)) return res.status(400).json({ error: retroError(req.body?.retro) });
   if (invalidCard) return res.status(400).json({ error: invalidCard });
+  const interactive = parseInteractiveContent(req.body?.actions, req.body?.questionnaire);
+  if (interactive.error) return res.status(400).json({ error: interactive.error });
+  const { actions, questionnaire } = interactive;
   const attachmentError = attachmentLimitError(req.body?.attachments);
   if (attachmentError) return res.status(400).json({ error: attachmentError });
   const files = sanitizeAttachments(req.body?.attachments);
-  if (!text && files.length === 0 && !survey && !retro && !card) {
+  if (!text && files.length === 0 && !survey && !retro && !card && !actions && !questionnaire) {
     return res.status(400).json({ error: "message needs text, an attachment, or a card" });
   }
   const channelKey = decodePathValue(String(req.params.id));
@@ -804,7 +807,7 @@ channelsRouter.post("/:id/messages", async (req, res) => {
   }
 
   const idempotencyKey = String(req.header("Idempotency-Key") || req.body?.idempotencyKey || "").trim();
-  const result = await sendMessage({
+  const result = await sendInteractiveMessage({
     channel,
     authorId: req.user._id,
     body: text,
@@ -814,9 +817,34 @@ channelsRouter.post("/:id/messages", async (req, res) => {
     survey,
     retro,
     card,
+    actions,
+    questionnaire,
     idempotencyKey: idempotencyKey || null,
   });
   res.status(result.idempotent ? 200 : 201).json(result);
+});
+
+// POST /api/channels/:id/messages/:messageId/questionnaire-submit
+channelsRouter.post("/:id/messages/:messageId/questionnaire-submit", async (req, res) => {
+  const result = await submitQuestionnaire({
+    channelId: req.params.id,
+    messageId: req.params.messageId,
+    userId: req.user._id,
+    answers: req.body?.answers,
+  });
+  res.status(result.status).json(result.data);
+});
+
+// POST /api/channels/:id/messages/:messageId/actions/:actionId/respond
+channelsRouter.post("/:id/messages/:messageId/actions/:actionId/respond", async (req, res) => {
+  const result = await respondToAction({
+    channelId: req.params.id,
+    messageId: req.params.messageId,
+    actionId: req.params.actionId,
+    userId: req.user._id,
+    decision: req.body?.decision,
+  });
+  res.status(result.status).json(result.data);
 });
 
 // PATCH /api/channels/:id/messages/:messageId — edit an authored message.

@@ -38,6 +38,54 @@ export function openApiDocument() {
             },
           },
         },
+        CalendarMeetingInput: {
+          type: "object",
+          required: ["title", "description", "startsAt", "endsAt", "guestIds"],
+          properties: {
+            title: { type: "string", maxLength: 160 },
+            description: { type: "string", maxLength: 4000 },
+            startsAt: { type: "string", format: "date-time" },
+            endsAt: { type: "string", format: "date-time" },
+            guestIds: { type: "array", maxItems: 50, items: { type: "string", pattern: "^[a-f0-9]{24}$" } },
+            visibility: { type: "string", enum: ["private", "workspace"] },
+            kind: { type: "string", enum: ["event", "outOfOffice", "focus"] },
+            room: { type: "string", maxLength: 120 },
+            allDayStart: { type: "string", format: "date", nullable: true },
+            allDayEnd: { type: "string", format: "date", nullable: true },
+            timeZone: { type: "string", maxLength: 80 },
+            revision: { type: "integer", minimum: 0 },
+            scope: { type: "string", enum: ["occurrence", "following", "series"] },
+            repeat: { type: "object", properties: {
+              frequency: { type: "string", enum: ["daily", "weekdays", "weekly", "monthly"] },
+              count: { type: "integer", minimum: 2, maximum: 52 },
+              endOn: { type: "string", format: "date" },
+            } },
+          },
+        },
+        CalendarMeeting: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            organizerId: { type: "string" },
+            title: { type: "string" },
+            visibility: { type: "string", enum: ["private", "workspace"] },
+            description: { type: "string" },
+            kind: { type: "string", enum: ["event", "outOfOffice", "focus"] },
+            room: { type: "string" },
+            allDayStart: { type: "string", format: "date", nullable: true },
+            allDayEnd: { type: "string", format: "date", nullable: true },
+            timeZone: { type: "string", nullable: true },
+            seriesId: { type: "string", nullable: true },
+            frequency: { type: "string", nullable: true },
+            seriesException: { type: "boolean" },
+            startsAt: { type: "string", format: "date-time" },
+            endsAt: { type: "string", format: "date-time" },
+            revision: { type: "integer" },
+            guests: { type: "array", items: { type: "object", properties: {
+              userId: { type: "string" }, status: { type: "string", enum: ["pending", "accepted", "tentative", "declined"] },
+            } } },
+          },
+        },
         AutomationMessage: {
           type: "object",
           properties: {
@@ -80,6 +128,90 @@ export function openApiDocument() {
           summary: "OpenAPI document",
           responses: { 200: { description: "OpenAPI JSON" } },
         },
+      },
+      "/api/calendar": {
+        get: {
+          summary: "List calendar celebrations for a month",
+          parameters: [{ name: "month", in: "query", required: true, schema: { type: "string", pattern: "^[1-9]\d{3}-(0[1-9]|1[0-2])$" } }],
+          responses: { 200: { description: "Calendar events" }, 400: { description: "Invalid month" } },
+        },
+      },
+      "/api/calendar/meetings": {
+        get: {
+          summary: "List visible meetings and busy blocks in a date range",
+          parameters: [
+            { name: "start", in: "query", required: true, schema: { type: "string", format: "date-time" } },
+            { name: "end", in: "query", required: true, schema: { type: "string", format: "date-time" } },
+            { name: "firstDay", in: "query", schema: { type: "string", format: "date" } },
+            { name: "endDay", in: "query", schema: { type: "string", format: "date" } },
+            { name: "person", in: "query", schema: { type: "string", pattern: "^[a-f0-9]{24}$" } },
+          ],
+          responses: { 200: { description: "Visible meetings and busy blocks" }, 400: { description: "Invalid range or calendar dates" } },
+        },
+        post: {
+          summary: "Create a meeting or recurring meeting series",
+          requestBody: { required: true, content: { "application/json": { schema: { allOf: [
+            { $ref: "#/components/schemas/CalendarMeetingInput" },
+            { type: "object", properties: { repeat: { type: "object" } } },
+          ] } } } },
+          responses: { 201: { description: "Created meeting" }, 400: { description: "Invalid meeting details" } },
+        },
+      },
+      "/api/calendar/meetings/{id}": {
+        patch: {
+          summary: "Update a meeting occurrence or series",
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "string" } },
+          ],
+          requestBody: { required: true, content: { "application/json": { schema: { allOf: [
+            { $ref: "#/components/schemas/CalendarMeetingInput" },
+            { type: "object", required: ["revision", "scope"] },
+          ] } } } },
+          responses: { 200: { description: "Updated meeting" }, 400: { description: "Invalid meeting details" }, 409: { description: "Stale revision" } },
+        },
+        delete: {
+          summary: "Cancel a meeting occurrence or series",
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "string" } },
+            { name: "scope", in: "query", schema: { type: "string", enum: ["occurrence", "following", "series"], default: "occurrence" } },
+          ],
+          responses: { 200: { description: "Meeting canceled" }, 404: { description: "Meeting not found" } },
+        },
+      },
+      "/api/calendar/meetings/{id}/time": {
+        patch: {
+          summary: "Reschedule a timed meeting",
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["revision", "startsAt", "endsAt"], properties: {
+            revision: { type: "integer", minimum: 0 }, startsAt: { type: "string", format: "date-time" }, endsAt: { type: "string", format: "date-time" }, restoreException: { type: "boolean" },
+          } } } } },
+          responses: { 200: { description: "Rescheduled meeting" }, 409: { description: "Stale revision" } },
+        },
+      },
+      "/api/calendar/meetings/{id}/rsvp": {
+        put: {
+          summary: "Respond to a meeting invitation",
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["status", "scope"], properties: {
+            status: { type: "string", enum: ["accepted", "tentative", "declined"] }, scope: { type: "string", enum: ["occurrence", "following", "series"] },
+          } } } } },
+          responses: { 200: { description: "Updated RSVP" }, 404: { description: "Meeting not found" } },
+        },
+      },
+      "/api/calendar/availability": {
+        post: {
+          summary: "Find busy blocks for users in a date range",
+          requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["start", "end", "userIds"], properties: {
+            start: { type: "string", format: "date-time" }, end: { type: "string", format: "date-time" }, userIds: { type: "array", minItems: 1, maxItems: 51, items: { type: "string" } }, excludeMeetingId: { type: "string" },
+          } } } } },
+          responses: { 200: { description: "Busy blocks grouped by user id" }, 400: { description: "Invalid range or users" } },
+        },
+      },
+      "/api/calendar/reminders": {
+        get: { summary: "List calendar reminders", responses: { 200: { description: "Calendar reminder events" } } },
+      },
+      "/api/calendar/inbox": {
+        get: { summary: "List invitations and calendar updates", responses: { 200: { description: "Calendar inbox" } } },
       },
       "/api/channels": {
         get: {

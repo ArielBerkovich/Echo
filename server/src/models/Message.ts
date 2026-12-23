@@ -106,6 +106,63 @@ const messageSchema = new mongoose.Schema(
       },
       default: null,
     },
+    // Interactive approval/action requests. The webhook URL is private server
+    // metadata and is deliberately omitted from public message JSON.
+    actions: {
+      type: {
+        webhookUrl: { type: String, default: null, maxlength: 2048 },
+        webhookSecretCiphertext: { type: String, default: null, maxlength: 1024 },
+        items: [{
+          _id: false,
+          id: { type: String, required: true, maxlength: 64 },
+          label: { type: String, required: true, maxlength: 100 },
+          buttonLabel: { type: String, default: "Approve", maxlength: 32 },
+          declineButtonLabel: { type: String, default: "Decline", maxlength: 32 },
+          details: { type: String, default: "", maxlength: 500 },
+          response: {
+            type: {
+              value: { type: String, required: true, maxlength: 64 },
+              label: { type: String, required: true, maxlength: 100 },
+              userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+              displayName: { type: String, required: true, maxlength: 64 },
+              username: { type: String, required: true, maxlength: 32 },
+              respondedAt: { type: Date, required: true },
+            },
+            default: null,
+          },
+        }],
+      },
+      default: null,
+    },
+    questionnaire: {
+      type: {
+        webhookUrl: { type: String, default: null, maxlength: 2048 },
+        webhookSecretCiphertext: { type: String, default: null, maxlength: 1024 },
+        questions: [{
+          _id: false,
+          id: { type: String, required: true, maxlength: 64 },
+          prompt: { type: String, required: true, maxlength: 500 },
+          description: { type: String, default: "", maxlength: 500 },
+          allowMultiple: { type: Boolean, default: false },
+          allowCustomAnswer: { type: Boolean, default: true },
+          options: [{ _id: false, id: { type: String, required: true, maxlength: 64 }, label: { type: String, required: true, maxlength: 200 }, description: { type: String, default: "", maxlength: 300 } }],
+        }],
+        submissions: [{
+          _id: false,
+          userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+          displayName: { type: String, required: true, maxlength: 64 },
+          username: { type: String, required: true, maxlength: 32 },
+          submittedAt: { type: Date, required: true },
+          answers: [{
+            _id: false,
+            questionId: { type: String, required: true, maxlength: 64 },
+            optionIds: [{ type: String, maxlength: 64 }],
+            customAnswer: { type: String, default: "", maxlength: 1000 },
+          }],
+        }],
+      },
+      default: null,
+    },
     // "user" messages are normal; "system" are join/create event logs.
     kind: { type: String, enum: ["user", "system"], default: "user" },
     // Set on thread replies — points at the root message of the thread.
@@ -337,6 +394,30 @@ messageSchema.methods.toPublicJSON = function () {
             label: attribute.label,
             value: attribute.value,
             type: attribute.type || "text",
+          })),
+        }
+      : null,
+    actions: this.actions
+      ? { items: (this.actions.items || []).map((item) => ({
+          id: item.id, label: item.label, buttonLabel: item.buttonLabel || "Approve", declineButtonLabel: item.declineButtonLabel || "Decline", details: item.details || "",
+          response: item.response ? {
+            value: item.response.value, label: item.response.label,
+            userId: item.response.userId.toString(), displayName: item.response.displayName,
+            username: item.response.username, respondedAt: item.response.respondedAt,
+          } : null,
+        })) }
+      : null,
+    questionnaire: this.questionnaire
+      ? {
+          questions: (this.questionnaire.questions || []).map((question) => ({
+            id: question.id, prompt: question.prompt, description: question.description || "",
+            allowMultiple: !!question.allowMultiple, allowCustomAnswer: question.allowCustomAnswer !== false,
+            options: (question.options || []).map((option) => ({ id: option.id, label: option.label, description: option.description || "" })),
+          })),
+          submissions: (this.questionnaire.submissions || []).map((submission) => ({
+            userId: submission.userId.toString(), displayName: submission.displayName, username: submission.username,
+            submittedAt: submission.submittedAt,
+            answers: (submission.answers || []).map((answer) => ({ questionId: answer.questionId, optionIds: answer.optionIds || [], customAnswer: answer.customAnswer || "" })),
           })),
         }
       : null,

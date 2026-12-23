@@ -409,6 +409,10 @@ export const api = {
       method: "POST",
       body: { optionIds },
     }),
+  respondToMessageAction: (channelId, messageId, actionId, decision) =>
+    request(`/channels/${channelId}/messages/${messageId}/actions/${encodeURIComponent(actionId)}/respond`, { method: "POST", body: { decision } }),
+  submitQuestionnaire: (channelId, messageId, answers) =>
+    request(`/channels/${channelId}/messages/${messageId}/questionnaire-submit`, { method: "POST", body: { answers } }),
   toggleReaction: (channelId, messageId, emoji, present) =>
     request(`/channels/${channelId}/messages/${messageId}/reactions`, {
       method: "POST",
