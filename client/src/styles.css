@@ -1412,7 +1412,7 @@ input:focus {
   margin-bottom: 40px;
 }
 .auth-logo-sm {
-  display: flex;
+  display: none;
 }
 .auth-card-brand {
   display: flex;
@@ -1980,6 +1980,9 @@ html[dir="rtl"] .retro-item-link {
   }
   .auth-hero {
     display: none;
+  }
+  .auth-logo-sm {
+    display: flex;
   }
   .auth-card {
     min-width: 0;
