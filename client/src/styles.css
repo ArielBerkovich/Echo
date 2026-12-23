@@ -608,6 +608,42 @@ html[data-theme="nord"][data-mode="dark"] {
   --code-border: #465064;
 }
 
+/* Horizon — deep blue navigation with teal and sunset accents. */
+html[data-theme="horizon"] {
+  --rail-bg: #091a39;
+  --sidebar-bg: #103451;
+  --on-navy: #f5fcff;
+  --on-navy-muted: #c2dce9;
+  --active-bg: #087687;
+}
+html[data-theme="horizon"] .rail-item.active::before {
+  background: #ffb567;
+}
+html[data-theme="horizon"][data-mode="dark"] {
+  --accent: #55d6cf;
+  --bg: #0b1c30;
+  --surface: #10283e;
+  --surface-2: #193850;
+  --border: #31526b;
+  --text: #effaff;
+  --muted: #a9c5d6;
+  --code-bg: #081a2b;
+  --code-text: #bceee8;
+  --code-border: #31526b;
+}
+html[data-theme="horizon"][data-mode="light"] {
+  --accent: #076f7f;
+  --bg: #edf6f8;
+  --surface: #ffffff;
+  --surface-2: #e3f1f4;
+  --border: #c3dbe2;
+  --text: #102d45;
+  --muted: #49697a;
+  --code-bg: #e3f1f4;
+  --code-text: #10385b;
+  --code-border: #c3dbe2;
+}
+
 /* Stillwater — quiet slate surfaces with a restrained blue-green rail. */
 html[data-theme="calm"] {
   --accent: #78a9c4;

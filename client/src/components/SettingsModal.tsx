@@ -58,6 +58,7 @@ const THEME_TRANSLATION_KEYS = {
   sand: "themeSand",
   calm: "themeStillwater",
   rose: "themeRose",
+  horizon: "themeHorizon",
 };
 
 function LanguageSelect({ language, setLanguage, t }) {
