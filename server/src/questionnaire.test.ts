@@ -64,3 +64,12 @@ describe("questionnaire answer validation", () => {
     assert.equal(sanitizeQuestionnaireAnswers(questionnaire, [null]), null);
   });
 });
+
+
+it("enforces single choice including custom answers", () => {
+  const questionnaire = sanitizeQuestionnaire({ ...valid, questions: [{ ...valid.questions[0], allowMultiple: false }] });
+  assert.equal(sanitizeQuestionnaireAnswers(questionnaire, [{ questionId: "activity", optionIds: ["lunch"], customAnswer: "other" }]), null);
+  assert.ok(sanitizeQuestionnaireAnswers(questionnaire, [{ questionId: "activity", customAnswer: "other" }]));
+  assert.equal(sanitizeQuestionnaireAnswers(questionnaire, [{ questionId: "activity", customAnswer: "x".repeat(1001) }]), null);
+  assert.equal(sanitizeQuestionnaireAnswers(questionnaire, [{ questionId: "activity", optionIds: [["lunch"]] }]), null);
+});

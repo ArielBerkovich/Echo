@@ -33,11 +33,11 @@ import {
   promoteChannelManager,
   removeChannelMember,
 } from "../services/channelService.js";
-import { sendMessage } from "../services/messageService.js";
 import { isValidObjectId } from "../lib/objectId.js";
 import { decodePathValue } from "../lib/uri.js";
 import { WorkspaceSettings } from "../models/WorkspaceSettings.js";
-import { dispatchActionWebhook, ensureActionBot, sanitizeMessageActions } from "../actionRequests.js";
+import { dispatchActionWebhook, sanitizeMessageActions } from "../actionRequests.js";
+import { postQuestionnaireReply, sendInteractiveMessage } from "../services/interactiveMessageService.js";
 import { dispatchQuestionnaireWebhook, questionnaireError, sanitizeQuestionnaire, sanitizeQuestionnaireAnswers } from "../questionnaire.js";
 
 // Whitelist attachment fields (keys produced by /api/uploads). Mirrors the
@@ -811,10 +811,9 @@ channelsRouter.post("/:id/messages", async (req, res) => {
   }
 
   const idempotencyKey = String(req.header("Idempotency-Key") || req.body?.idempotencyKey || "").trim();
-  const authorId = questionnaire ? (await ensureActionBot())._id : req.user._id;
-  const result = await sendMessage({
+  const result = await sendInteractiveMessage({
     channel,
-    authorId,
+    authorId: req.user._id,
     body: text,
     parentId,
     broadcastToChannel: req.body?.broadcastToChannel,
@@ -857,23 +856,6 @@ channelsRouter.post("/:id/messages/:messageId/questionnaire-submit", async (req,
   await postQuestionnaireReply(channel, updated, submission);
   res.json({ questionnaire: payload.questionnaire });
 });
-
-async function postQuestionnaireReply(channel, message, submission) {
-  const bot = await ensureActionBot();
-  const lines = submission.answers.map((answer) => {
-    const question = message.questionnaire.questions.find((item) => item.id === answer.questionId);
-    const selected = answer.optionIds.map((optionId) => question?.options.find((option) => option.id === optionId)?.label).filter(Boolean);
-    if (answer.customAnswer) selected.push(answer.customAnswer);
-    return `• *${question?.prompt || "Answer"}*\n  ${selected.join(", ")}`;
-  });
-  await sendMessage({
-    channel,
-    authorId: bot._id,
-    body: `*Questionnaire response from ${submission.displayName || submission.username}*\n\n${lines.join("\n\n")}`,
-    parentId: message._id,
-    idempotencyKey: `questionnaire-${message._id}-${submission.userId}`,
-  });
-}
 
 // POST /api/channels/:id/messages/:messageId/actions/:actionId/respond
 channelsRouter.post("/:id/messages/:messageId/actions/:actionId/respond", async (req, res) => {

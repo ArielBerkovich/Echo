@@ -184,11 +184,11 @@ export default function ThreadPanel({
     // Keep root + replies in sync with edits/deletes/reactions from anywhere.
     const onUpdate = (u) => {
       setRootMsg((prev) => (prev.id === u.id
-        ? { ...prev, body: u.body, editedAt: u.editedAt, attachments: u.attachments ?? prev.attachments }
+        ? { ...prev, ...u, attachments: u.attachments ?? prev.attachments }
         : prev));
       setReplies((prev) =>
         prev.map((r) => (r.id === u.id
-          ? { ...r, body: u.body, editedAt: u.editedAt, attachments: u.attachments ?? r.attachments }
+          ? { ...r, ...u, attachments: u.attachments ?? r.attachments }
           : r))
       );
     };

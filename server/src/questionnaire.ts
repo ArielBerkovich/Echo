@@ -1,4 +1,6 @@
+import { z } from "zod";
 import crypto from "node:crypto";
+import { deliverWebhook } from "./lib/webhookDelivery.js";
 import { validWebhookUrl } from "./routes/mentionWebhooks.js";
 import { decryptAllureSecret } from "./allure.js";
 
@@ -6,17 +8,29 @@ function cleanText(value, max) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+export const questionnaireSchema = z.object({
+  webhookUrl: z.string().max(2048).url(),
+  webhookSecret: z.string().min(16).max(256),
+  questions: z.array(z.object({
+    id: z.string().min(1).max(64), prompt: z.string().min(1).max(500), description: z.string().max(500).optional(),
+    allowMultiple: z.boolean().optional(), allowCustomAnswer: z.boolean().optional(),
+    options: z.array(z.object({ id: z.string().min(1).max(64), label: z.string().min(1).max(200), description: z.string().max(300).optional() })).min(2).max(8),
+  })).min(1).max(10),
+});
+
 export function sanitizeQuestionnaire(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input) || !Array.isArray(input.questions)) return null;
+  const parsed = questionnaireSchema.safeParse(input);
+  if (!parsed.success) return null;
+  input = parsed.data;
   const webhookUrl = cleanText(input.webhookUrl, 2048);
   const webhookSecret = cleanText(input.webhookSecret, 256);
-  if (!validWebhookUrl(webhookUrl) || webhookSecret.length < 16 || input.questions.length < 1 || input.questions.length > 10) return null;
+  if (!validWebhookUrl(webhookUrl) || webhookSecret.length < 16) return null;
   const questionIds = new Set();
   const questions = [];
   for (const raw of input.questions) {
     const id = cleanText(raw?.id, 64);
     const prompt = cleanText(raw?.prompt, 500);
-    if (!/^[a-zA-Z0-9_-]+$/.test(id) || !prompt || questionIds.has(id) || !Array.isArray(raw?.options) || raw.options.length < 2 || raw.options.length > 8) return null;
+    if (!/^[a-zA-Z0-9_-]+$/.test(id) || !prompt || questionIds.has(id)) return null;
     questionIds.add(id);
     const optionIds = new Set();
     const options = [];
@@ -52,12 +66,14 @@ export function sanitizeQuestionnaireAnswers(questionnaire, rawAnswers) {
   for (const question of questionnaire.questions) {
     const raw = byId.get(question.id);
     if (!raw) return null;
-    const requestedIds = Array.isArray(raw.optionIds) ? raw.optionIds.map((value) => String(value)) : [];
+    const requestedIds = Array.isArray(raw.optionIds) ? raw.optionIds : [];
+    if (requestedIds.some((id) => typeof id !== "string")) return null;
     if (new Set(requestedIds).size !== requestedIds.length) return null;
     const validIds = requestedIds.filter((id) => question.options.some((option) => option.id === id));
     if (validIds.length !== requestedIds.length || (!question.allowMultiple && validIds.length > 1)) return null;
+    if (raw.customAnswer !== undefined && (typeof raw.customAnswer !== "string" || raw.customAnswer.length > 1000)) return null;
     const customAnswer = cleanText(raw.customAnswer, 1000);
-    if (!question.allowCustomAnswer && customAnswer) return null;
+    if (customAnswer && (!question.allowCustomAnswer || (!question.allowMultiple && validIds.length))) return null;
     if (!validIds.length && !customAnswer) return null;
     answers.push({ questionId: question.id, optionIds: validIds, customAnswer });
   }
@@ -80,33 +96,16 @@ export function dispatchQuestionnaireWebhook(message, channel, submission) {
       return {
         questionId: answer.questionId,
         question: question?.prompt || "",
+        selectedOptionIds: [...answer.optionIds],
         selectedOptions: (answer.optionIds || []).map((id) => question?.options.find((option) => option.id === id)?.label).filter(Boolean),
         customAnswer: answer.customAnswer || "",
       };
     }),
   };
-  const payload = JSON.stringify(event);
-  const timestamp = String(Date.now());
   const secret = decryptAllureSecret(questionnaire.webhookSecretCiphertext);
   if (!secret) {
     console.error(`Questionnaire webhook secret for message ${message._id} could not be decrypted`);
     return;
   }
-  const signature = crypto.createHmac("sha256", secret).update(`${timestamp}.${payload}`).digest("hex");
-  queueMicrotask(async () => {
-    for (let attempt = 1; attempt <= 3; attempt += 1) {
-      try {
-        const response = await fetch(questionnaire.webhookUrl, {
-          method: "POST", redirect: "error",
-          headers: { "content-type": "application/json", "x-echo-event": event.type, "x-echo-delivery": event.id, "x-echo-timestamp": timestamp, "x-echo-signature": `sha256=${signature}` },
-          body: payload, signal: AbortSignal.timeout(8000),
-        });
-        if (response.ok) return;
-        console.warn(`Questionnaire webhook ${event.id} failed with ${response.status} (attempt ${attempt})`);
-      } catch (error) {
-        console.warn(`Questionnaire webhook ${event.id} failed (attempt ${attempt}):`, error?.message || error);
-      }
-      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 250));
-    }
-  });
+  return deliverWebhook(questionnaire.webhookUrl, secret, event, { redirect: "error" });
 }

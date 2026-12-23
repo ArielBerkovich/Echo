@@ -388,10 +388,11 @@ const ChannelView = forwardRef(function ChannelView({
     socket.on("message:retro", onRetro);
 
     const onUpdate = (u) => {
-      if (u.channelId !== channel.id || u.parentId) return; // thread edits handled in panel
+      if (u.channelId !== channel.id) return; // Only messages already in the timeline are updated.
       setMessages((prev) =>
         prev.map((m) => (m.id === u.id ? { ...m, ...u } : m))
       );
+      setPinnedMessages((prev) => prev.map((m) => (m.id === u.id ? { ...m, ...u } : m)));
     };
     socket.on("message:update", onUpdate);
 

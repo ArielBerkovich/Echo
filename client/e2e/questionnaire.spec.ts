@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { requestAsToken, seedWorkspaceFixture, uniqueSuffix } from "./helpers.js";
+import { apiRequestUrl, requestAsToken, seedToken, seedWorkspaceFixture, uniqueSuffix } from "./helpers.js";
 let fixture: Awaited<ReturnType<typeof seedWorkspaceFixture>>;
 const questions = [
   { id: "activity", prompt: "Which activities should we plan?", allowMultiple: true, allowCustomAnswer: true, options: [{ id: "lunch", label: "Team lunch" }, { id: "games", label: "Board games" }] },
@@ -79,14 +79,14 @@ test("rejects a repeated submission", async ({ page }) => {
   const message = await createQuestionnaire(page);
   const answers = questions.map(question => ({ questionId: question.id, optionIds: [question.options[0].id], customAnswer: "" }));
   await requestAsToken(page, fixture.alice.token, `/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`, { method: "POST", body: { answers } });
-  const response = await page.request.post(`http://127.0.0.1:8090/api/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`, {
+  const response = await page.request.post(apiRequestUrl(`/api/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`), {
     headers: { Authorization: `Bearer ${fixture.alice.token}` }, data: { answers },
   });
   expect(response.status()).toBe(409);
 });
 
 test("rejects malformed questionnaire definitions at message creation", async ({ page }) => {
-  const response = await page.request.post(`http://127.0.0.1:8090/api/channels/${fixture.generalChannel.id}/messages`, {
+  const response = await page.request.post(apiRequestUrl(`/api/channels/${fixture.generalChannel.id}/messages`), {
     headers: { Authorization: `Bearer ${fixture.alice.token}` },
     data: { body: "invalid questionnaire", questionnaire: {
       webhookUrl: "http://insecure.example/hook",
@@ -99,7 +99,7 @@ test("rejects malformed questionnaire definitions at message creation", async ({
 
 test("rejects missing, unknown, and over-selected answers without saving", async ({ page }) => {
   const message = await createQuestionnaire(page);
-  const url = `http://127.0.0.1:8090/api/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`;
+  const url = apiRequestUrl(`/api/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`);
   const send = answers => page.request.post(url, {
     headers: { Authorization: `Bearer ${fixture.alice.token}` },
     data: { answers },
@@ -128,10 +128,147 @@ test("lets another participant submit independently and creates a reply for each
   const answers = questions.map(question => ({ questionId: question.id, optionIds: [question.options[0].id], customAnswer: "" }));
   await requestAsToken(page, fixture.alice.token, `/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`, { method: "POST", body: { answers } });
   await requestAsToken(page, fixture.bob.token, `/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`, { method: "POST", body: { answers } });
-  const response = await page.request.get(`http://127.0.0.1:8090/api/channels/${fixture.generalChannel.id}/messages/${message.id}/thread`, {
+  const response = await page.request.get(apiRequestUrl(`/api/channels/${fixture.generalChannel.id}/messages/${message.id}/thread`), {
     headers: { Authorization: `Bearer ${fixture.alice.token}` },
   });
   const thread = await response.json();
   expect(thread.replies).toHaveLength(2);
   expect(thread.replies.map(reply => reply.author.displayName)).toEqual(["Echo Actions", "Echo Actions"]);
+});
+
+test("saves maximum-length answers and posts a bounded reply", async ({ page }) => {
+  const channelId = fixture.generalChannel.id;
+  const definition = Array.from({ length: 10 }, (_, index) => ({
+    id: `q${index}`, prompt: "Q".repeat(500),
+    options: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+  }));
+  const { message } = await requestAsToken(page, fixture.alice.token, `/channels/${channelId}/messages`, {
+    method: "POST", body: { body: "Long questionnaire", questionnaire: {
+      webhookUrl: "https://example.com/hook", webhookSecret: "long-test-secret-123", questions: definition,
+    } },
+  });
+  const answers = definition.map(question => ({ questionId: question.id, customAnswer: "X".repeat(1000) }));
+  const result = await requestAsToken(page, fixture.alice.token, `/channels/${channelId}/messages/${message.id}/questionnaire-submit`, {
+    method: "POST", body: { answers },
+  });
+  expect(result.questionnaire.submissions[0].answers.map(answer => answer.customAnswer)).toEqual(answers.map(answer => answer.customAnswer));
+  const thread = await requestAsToken(page, fixture.alice.token, `/channels/${channelId}/messages/${message.id}/thread`);
+  expect(thread.replies).toHaveLength(1);
+  expect(thread.replies[0].body.length).toBeLessThanOrEqual(4000);
+  expect(thread.replies[0].body).toContain("Full answers are saved");
+});
+
+test("concurrent submissions save only one response and one reply", async ({ page }) => {
+  const message = await createQuestionnaire(page);
+  const url = apiRequestUrl(`/api/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`);
+  const answers = questions.map(question => ({ questionId: question.id, optionIds: [question.options[0].id] }));
+  const send = () => page.request.post(url, { headers: { Authorization: `Bearer ${fixture.alice.token}` }, data: { answers } });
+  const responses = await Promise.all([send(), send()]);
+  expect(responses.map(response => response.status()).sort()).toEqual([200, 409]);
+  const thread = await requestAsToken(page, fixture.alice.token, `/channels/${fixture.generalChannel.id}/messages/${message.id}/thread`);
+  expect(thread.parent.questionnaire.submissions).toHaveLength(1);
+  expect(thread.replies).toHaveLength(1);
+  await page.reload();
+  await expect(page.getByTestId(`message-${message.id}`).getByRole("button", { name: "View your answers" })).toBeVisible();
+});
+
+test("approval and decline buttons are permanent and bot-authored", async ({ page }) => {
+  const channelId = fixture.generalChannel.id;
+  const { message } = await requestAsToken(page, fixture.alice.token, `/channels/${channelId}/messages`, {
+    method: "POST", body: { body: "Permission request", actions: {
+      webhookUrl: "https://example.com/hook", webhookSecret: "long-test-secret-123",
+      items: [{ id: "azure", label: "Azure access" }, { id: "jenkins", label: "Jenkins access" }],
+    } },
+  });
+  expect(message.author.displayName).toBe("Echo Actions");
+  const card = page.getByTestId(`message-${message.id}`);
+  await card.getByRole("button", { name: "Approve: Azure access" }).click();
+  await expect(card.getByRole("button", { name: /Approve: Azure access/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByRole("button", { name: "Decline: Azure access" })).toBeDisabled();
+  await card.getByRole("button", { name: "Decline: Jenkins access" }).click();
+  await expect(card.getByRole("button", { name: /Decline: Jenkins access/ })).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(card.getByRole("button", { name: /Decline: Jenkins access/ })).toBeDisabled();
+});
+
+test("rejects submissions by a non-member of a private channel", async ({ page }) => {
+  const { channel } = await requestAsToken(page, fixture.alice.token, "/channels", {
+    method: "POST", body: { name: `private-${uniqueSuffix()}`, type: "private" },
+  });
+  const { message } = await requestAsToken(page, fixture.alice.token, `/channels/${channel.id}/messages`, {
+    method: "POST", body: { body: "Private questionnaire", questionnaire: {
+      webhookUrl: "https://example.com/hook", webhookSecret: "long-test-secret-123", questions,
+    } },
+  });
+  const answers = questions.map(question => ({ questionId: question.id, optionIds: [question.options[0].id] }));
+  const response = await page.request.post(apiRequestUrl(`/api/channels/${channel.id}/messages/${message.id}/questionnaire-submit`), {
+    headers: { Authorization: `Bearer ${fixture.bob.token}` }, data: { answers },
+  });
+  expect(response.status()).toBe(404);
+  const thread = await requestAsToken(page, fixture.alice.token, `/channels/${channel.id}/messages/${message.id}/thread`);
+  expect(thread.parent.questionnaire.submissions).toHaveLength(0);
+  expect(thread.replies).toHaveLength(0);
+});
+
+test("supports keyboard navigation between question tabs", async ({ page }) => {
+  const message = await createQuestionnaire(page);
+  const { wizard } = await openWizard(page, message.id);
+  const first = wizard.getByRole("tab", { name: /Question 1/ });
+  await first.focus();
+  await first.press("ArrowRight");
+  await expect(wizard.getByRole("tab", { name: /Question 2/ })).toBeFocused();
+  await expect(wizard.getByRole("heading", { name: questions[1].prompt })).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(wizard.getByRole("tab", { name: /Review/ })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(first).toBeFocused();
+});
+
+test("MCP creates and polls a questionnaire with saved answers", async ({ page }) => {
+  async function call(name, args) {
+    const response = await page.request.post(apiRequestUrl("/mcp"), {
+      headers: { Authorization: `Bearer ${fixture.alice.token}`, Accept: "application/json, text/event-stream" },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+    });
+    expect(response.ok()).toBeTruthy();
+    const body = await response.text();
+    const data = body.split("\n").find(line => line.startsWith("data: "));
+    const rpc = JSON.parse(data ? data.slice(6) : body);
+    expect(rpc.result?.isError).not.toBeTruthy();
+    return JSON.parse(rpc.result.content[0].text);
+  }
+  const { message } = await call("echo_send_message", {
+    channel: fixture.generalChannel.name, body: "MCP questionnaire",
+    questionnaire: { webhookUrl: "https://example.com/hook", webhookSecret: "long-test-secret-123", questions },
+  });
+  expect(message.author.displayName).toBe("Echo Actions");
+  const answers = questions.map(question => ({ questionId: question.id, optionIds: [question.options[0].id] }));
+  await requestAsToken(page, fixture.alice.token, `/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`, { method: "POST", body: { answers } });
+  const history = await call("echo_get_channel_messages", { channel: fixture.generalChannel.name });
+  const saved = history.messages.find(item => item.id === message.id);
+  expect(saved.questionnaire.submissions[0].answers).toHaveLength(questions.length);
+  expect(saved.questionnaire.webhookSecret).toBeUndefined();
+  expect(saved.questionnaire.webhookUrl).toBeUndefined();
+});
+
+test("updates another participant's open channel and thread in real time", async ({ page, browser }) => {
+  const message = await createQuestionnaire(page);
+  const answers = questions.map(question => ({ questionId: question.id, optionIds: [question.options[0].id] }));
+  const path = `/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`;
+  await requestAsToken(page, fixture.alice.token, path, { method: "POST", body: { answers } });
+  const card = page.getByTestId(`message-${message.id}`);
+  await card.getByRole("button", { name: /Open thread/ }).click();
+  const context = await browser.newContext();
+  try {
+    const bob = await context.newPage();
+    await seedToken(bob, fixture.bob.token);
+    await bob.goto(new URL(`/channels/${encodeURIComponent(fixture.generalChannel.name)}`, page.url()).toString());
+    await expect(bob.getByTestId(`message-${message.id}`)).toContainText("1 submitted");
+    await requestAsToken(bob, fixture.bob.token, path, { method: "POST", body: { answers } });
+    await expect(card.first()).toContainText("2 submitted");
+    await expect(page.getByTestId("thread-body").getByTestId(`message-${message.id}`)).toContainText("2 submitted");
+    await expect(page.getByText(/Questionnaire response from Bob Builder/)).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });

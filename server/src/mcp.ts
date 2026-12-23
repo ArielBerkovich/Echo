@@ -24,14 +24,14 @@ import {
   leaveChannel,
   listVisibleChannels,
 } from "./services/channelService.js";
-import { sendMessage } from "./services/messageService.js";
+import { sendInteractiveMessage } from "./services/interactiveMessageService.js";
 import { markRead, setThreadFollow, toggleSavedMessage } from "./services/userStateService.js";
 import { listSavedMessages } from "./services/savedMessageService.js";
 import { ensureDmChannel, ensureGroupDmChannel, ensureSelfDmChannel, listDmConversations } from "./services/conversationService.js";
 import { findUserByIdOrUsername, listDirectoryUsers } from "./services/userDirectoryService.js";
 import { isValidObjectId, validObjectId } from "./lib/objectId.js";
-import { ensureActionBot, sanitizeMessageActions } from "./actionRequests.js";
-import { questionnaireError, sanitizeQuestionnaire } from "./questionnaire.js";
+import { messageActionsSchema, sanitizeMessageActions } from "./actionRequests.js";
+import { questionnaireError, questionnaireSchema, sanitizeQuestionnaire } from "./questionnaire.js";
 import { storeBase64Attachment } from "./services/attachmentService.js";
 import {
   cancelScheduledMessage,
@@ -424,20 +424,8 @@ function registerTools(server, user) {
         survey: z.object({ question: z.string(), options: z.array(z.object({ label: z.string() })), allowMultiple: z.boolean().optional() }).optional(),
         retro: z.object({ title: z.string() }).optional(),
         card: z.record(z.unknown()).optional(),
-        actions: z.object({
-          webhookUrl: z.string(),
-          webhookSecret: z.string().min(16).max(256),
-          items: z.array(z.object({ id: z.string().min(1).max(64), label: z.string().min(1).max(100), buttonLabel: z.string().max(32).optional(), declineButtonLabel: z.string().max(32).optional(), details: z.string().max(500).optional() })).min(1).max(5),
-        }).optional(),
-        questionnaire: z.object({
-          webhookUrl: z.string().url(),
-          webhookSecret: z.string().min(16).max(256),
-          questions: z.array(z.object({
-            id: z.string().min(1).max(64), prompt: z.string().min(1).max(500), description: z.string().max(500).optional(),
-            allowMultiple: z.boolean().optional(), allowCustomAnswer: z.boolean().optional(),
-            options: z.array(z.object({ id: z.string().min(1).max(64), label: z.string().min(1).max(200), description: z.string().max(300).optional() })).min(2).max(8),
-          })).min(1).max(10),
-        }).optional(),
+        actions: messageActionsSchema.optional(),
+        questionnaire: questionnaireSchema.optional(),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -463,10 +451,9 @@ function registerTools(server, user) {
       const questionnaire = rawQuestionnaire ? sanitizeQuestionnaire(rawQuestionnaire) : null;
       const files = sanitizeAttachments(attachments);
       if (!String(body || "").trim() && !files.length && !survey && !retro && !card && !actions && !questionnaire) return toolError("Message needs text, an attachment, or structured content");
-      const authorId = actions || questionnaire ? (await ensureActionBot())._id : userId;
-      const result = await sendMessage({
+      const result = await sendInteractiveMessage({
         channel,
-        authorId,
+        authorId: userId,
         body: String(body || "").trim(),
         parentId: parentId || null,
         broadcastToChannel,

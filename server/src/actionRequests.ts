@@ -1,4 +1,6 @@
+import { z } from "zod";
 import crypto from "node:crypto";
+import { deliverWebhook } from "./lib/webhookDelivery.js";
 import { User } from "./models/User.js";
 import { validWebhookUrl } from "./routes/mentionWebhooks.js";
 import { decryptAllureSecret } from "./allure.js";
@@ -13,9 +15,16 @@ export async function ensureActionBot() {
   );
 }
 
+export const messageActionsSchema = z.object({
+  webhookUrl: z.string().max(2048),
+  webhookSecret: z.string().min(16).max(256),
+  items: z.array(z.object({ id: z.string().min(1).max(64), label: z.string().min(1).max(100), buttonLabel: z.string().max(32).optional(), declineButtonLabel: z.string().max(32).optional(), details: z.string().max(500).optional() })).min(1).max(5),
+});
+
 export function sanitizeMessageActions(input) {
-  if (!input || typeof input !== "object" || !Array.isArray(input.items)) return null;
-  if (input.items.length < 1 || input.items.length > 5) return null;
+  const parsed = messageActionsSchema.safeParse(input);
+  if (!parsed.success) return null;
+  input = parsed.data;
   const webhookUrl = String(input.webhookUrl || "").trim();
   const webhookSecret = String(input.webhookSecret || "").trim();
   if (!validWebhookUrl(webhookUrl) || webhookSecret.length < 16 || webhookSecret.length > 256) return null;
@@ -46,30 +55,10 @@ export function dispatchActionWebhook(message, channel, action, response) {
     response: { value: response.value, label: response.label },
     user: { id: String(response.userId), username: response.username, displayName: response.displayName },
   };
-  const payload = JSON.stringify(event);
-  const timestamp = String(Date.now());
   const secret = decryptAllureSecret(message.actions.webhookSecretCiphertext);
   if (!secret) {
     console.error(`Action webhook secret for message ${message._id} could not be decrypted`);
     return;
   }
-  const signature = crypto.createHmac("sha256", secret).update(`${timestamp}.${payload}`).digest("hex");
-  queueMicrotask(async () => {
-    for (let attempt = 1; attempt <= 3; attempt += 1) {
-      try {
-        const result = await fetch(url, {
-          method: "POST",
-          redirect: "error",
-          headers: { "content-type": "application/json", "x-echo-event": event.type, "x-echo-delivery": event.id, "x-echo-timestamp": timestamp, "x-echo-signature": `sha256=${signature}` },
-          body: payload,
-          signal: AbortSignal.timeout(8000),
-        });
-        if (result.ok) return;
-        console.warn(`Action webhook ${event.id} failed with ${result.status} (attempt ${attempt})`);
-      } catch (error) {
-        console.warn(`Action webhook ${event.id} failed (attempt ${attempt}):`, error?.message || error);
-      }
-      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 250));
-    }
-  });
+  return deliverWebhook(url, secret, event, { redirect: "error" });
 }
