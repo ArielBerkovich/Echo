@@ -146,6 +146,16 @@ test("desktop app channels render top-level HTTPS content, enforce membership, a
     created.push(publicChannel.channel.id);
     expect(publicChannel.channel.appUrl).toBe(website);
     expect(publicChannel.channel.readOnly).toBe(false);
+    const star = page.getByTestId("channel-starred-toggle");
+    const starredRow = page.getByTestId("starred-channel-row-" + name);
+    const savedStars = async () => (await (await api(request, owner.token, "/users/vips")).json()).channelIds;
+    await expect(star).toHaveAttribute("aria-pressed", "false");
+    await star.click();
+    await expect(starredRow).toBeVisible();
+    await expect.poll(savedStars).toContain(publicChannel.channel.id);
+    await star.click();
+    await expect(starredRow).toHaveCount(0);
+    await expect.poll(savedStars).not.toContain(publicChannel.channel.id);
     await expect.poll(() => nativeState(app)).toMatchObject({
       title: "App sample", visible: true, isolated: true,
       preferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true },

@@ -1,3 +1,4 @@
+import ChannelStarButton from "./ChannelStarButton.js";
 import {
   Fragment,
   forwardRef,
@@ -9,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { isEditableTarget } from "../lib/keyboardShortcuts.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, getBackendUrl, getToken } from "../api.js";
 import { getSocket } from "../socket.js";
@@ -142,16 +144,24 @@ const ChannelView = forwardRef(function ChannelView({
   const selectedMessages = messages.filter((message) => forwardSelection.has(message.id));
   const selectionMode = shiftHeld || forwardSelection.size > 0;
   useEffect(() => {
-    const updateShiftOnlyState = (event) => {
-      setShiftHeld(!!event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey);
+    const updateShiftOnlyState = (event: KeyboardEvent) => {
+      setShiftHeld(event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey
+        && !isEditableTarget(event.target));
     };
-    const onKeyDown = (event) => updateShiftOnlyState(event);
-    const onKeyUp = (event) => updateShiftOnlyState(event);
+    const onFocusIn = (event: FocusEvent) => {
+      if (isEditableTarget(event.target)) setShiftHeld(false);
+    };
     const onBlur = () => setShiftHeld(false);
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("keydown", updateShiftOnlyState);
+    window.addEventListener("keyup", updateShiftOnlyState);
+    window.addEventListener("focusin", onFocusIn);
     window.addEventListener("blur", onBlur);
-    return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); window.removeEventListener("blur", onBlur); };
+    return () => {
+      window.removeEventListener("keydown", updateShiftOnlyState);
+      window.removeEventListener("keyup", updateShiftOnlyState);
+      window.removeEventListener("focusin", onFocusIn);
+      window.removeEventListener("blur", onBlur);
+    };
   }, []);
   function toggleForwardSelection(message) {
     setForwardSelection((current) => {
@@ -1219,17 +1229,7 @@ const ChannelView = forwardRef(function ChannelView({
         ) : (
           <>
             {isMember && (
-              <button
-                type="button"
-                className={`dm-starred-toggle ${isChannelStarred ? "active" : ""}`}
-                data-testid="channel-starred-toggle"
-                aria-label={isChannelStarred ? `Remove #${channel.name} from Starred` : `Mark #${channel.name} as Starred`}
-                aria-pressed={isChannelStarred}
-                title={isChannelStarred ? t("unstarChannel") : t("starChannel")}
-                onClick={() => onToggleChannelStarred?.(channel.id)}
-              >
-                <StarIcon size={20} strokeWidth={1.9} fill={isChannelStarred ? "currentColor" : "none"} />
-              </button>
+              <ChannelStarButton channel={channel} isChannelStarred={isChannelStarred} onToggleChannelStarred={onToggleChannelStarred} />
             )}
             <button
               className="ch-name ch-name-btn interactive-name"

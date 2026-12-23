@@ -12,10 +12,7 @@ declare global {
       wasUpdated?: boolean;
       saveBackendUrl(value: string): Promise<{ ok: boolean; error?: string }>;
       changeBackendUrl(value: string): Promise<{ ok: boolean; error?: string }>;
-      getFullscreen(): Promise<{ ok: boolean; fullScreen: boolean }>;
-      toggleFullscreen(): Promise<{ ok: boolean; fullScreen: boolean }>;
       openWindowsPath?(value: string): Promise<{ ok: boolean; error?: string }>;
-      onFullscreenChange(handler: (fullScreen: boolean) => void): () => void;
     };
     echoDesktopApps?: {
       open(options: { key: string; url: string; userId: string }): Promise<void>;
