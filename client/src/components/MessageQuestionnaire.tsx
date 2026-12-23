@@ -14,7 +14,7 @@ function hasAnswer(answer) {
   return !!(answer?.optionIds.length || answer?.customAnswer.trim());
 }
 
-function answerSummary(question, answer) {
+function answerSummary(question, answer = emptyAnswer()) {
   const selected = question.options.filter((option) => answer.optionIds.includes(option.id)).map((option) => option.label);
   if (answer.customAnswer.trim()) selected.push(`Other: ${answer.customAnswer.trim()}`);
   return selected.join(", ") || "No answer";
@@ -22,8 +22,7 @@ function answerSummary(question, answer) {
 
 export default function MessageQuestionnaire({ channelId, messageId, questionnaire, currentUserId, canInteract, onQuestionnaireChange }) {
   const [viewingSubmission, setViewingSubmission] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState<number | null>(null);
   const [answers, setAnswers] = useState(() => emptyAnswers(questionnaire.questions || []));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -33,8 +32,9 @@ export default function MessageQuestionnaire({ channelId, messageId, questionnai
   const questions = questionnaire.questions || [];
   const submission = (questionnaire.submissions || []).find(item => item.userId === currentUserId);
   const totalSteps = questions.length;
+  const open = step !== null;
   const isReview = step === totalSteps;
-  const question = questions[step];
+  const question = open ? questions[step] : undefined;
   const answer = question ? answers[question.id] || emptyAnswer() : null;
 
   useEffect(() => {
@@ -82,7 +82,6 @@ export default function MessageQuestionnaire({ channelId, messageId, questionnai
   function openWizard() {
     setAnswers(emptyAnswers(questions));
     navigate(0);
-    setOpen(true);
   }
 
   function changeCustomAnswer(value) {
@@ -106,7 +105,7 @@ export default function MessageQuestionnaire({ channelId, messageId, questionnai
       const payload = questions.map((item) => ({ questionId: item.id, optionIds: answers[item.id]?.optionIds || [], customAnswer: answers[item.id]?.customAnswer || "" }));
       const result = await api.submitQuestionnaire(channelId, messageId, payload);
       if (result.questionnaire) onQuestionnaireChange(result.questionnaire);
-      setOpen(false);
+      setStep(null);
     } catch (submitError) {
       setError(submitError.message || "Could not submit your answers.");
     } finally {
@@ -171,7 +170,7 @@ export default function MessageQuestionnaire({ channelId, messageId, questionnai
               <div>
                 <h2 id={`questionnaire-title-${instanceId}`}>{isReview ? "Review your answers" : question.prompt}</h2>
               </div>
-              <button type="button" className="questionnaire-dismiss" disabled={submitting} onClick={() => setOpen(false)}>Cancel</button>
+              <button type="button" className="questionnaire-dismiss" disabled={submitting} onClick={() => setStep(null)}>Cancel</button>
             </header>
             <div className="questionnaire-dialog-content" role="tabpanel" id={`panel-${instanceId}`} aria-labelledby={`tab-${instanceId}-${step}`}>
               {isReview ? (
@@ -188,7 +187,7 @@ export default function MessageQuestionnaire({ channelId, messageId, questionnai
                         Edit
                       </button>
                       <strong>{item.prompt}</strong>
-                      <p>{answerSummary(item, answers[item.id] || emptyAnswer())}</p>
+                      <p>{answerSummary(item, answers[item.id])}</p>
                     </div>
                   ))}
                 </div>
