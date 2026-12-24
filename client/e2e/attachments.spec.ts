@@ -204,7 +204,9 @@ test("opens a CSV attachment from its compact header and closes on backdrop clic
 
 test("keeps Files available and jumps duplicate filenames to their own messages", async ({ page }) => {
   await page.goto(`/channels/${fixture.projectChannel.id}`);
+  await page.getByTestId("channel-more").click();
   await expect(page.getByTestId("channel-files")).toBeVisible();
+  await page.keyboard.press("Escape");
 
   const name = `duplicate-dragged-${fixture.suffix}.txt`;
   const firstAttachment = (await uploadAsToken(page, fixture.alice.token, {
@@ -235,6 +237,7 @@ test("keeps Files available and jumps duplicate filenames to their own messages"
   });
 
   await page.goto(`/channels/${fixture.generalChannel.id}`);
+  await page.getByTestId("channel-more").click();
   await page.getByTestId("channel-files").click();
   const rows = page.locator(".file-row").filter({ has: page.locator("strong", { hasText: name }) });
   await expect(rows).toHaveCount(2);
@@ -244,6 +247,7 @@ test("keeps Files available and jumps duplicate filenames to their own messages"
   await expect(page).toHaveURL(new RegExp(`message=${first.message.id}`));
   await expect(messageById(page, first.message.id)).toBeVisible();
 
+  await page.getByTestId("channel-more").click();
   await page.getByTestId("channel-files").click();
   const refreshedRows = page.locator(".file-row").filter({ has: page.locator("strong", { hasText: name }) });
   await refreshedRows.nth(0).getByRole("button", { name: `Jump to the message containing ${name}` }).click();
@@ -280,6 +284,7 @@ test("focuses and navigates the files panel search with the keyboard", async ({ 
   ]);
 
   await page.goto(`/channels/${fixture.generalChannel.id}`);
+  await page.getByTestId("channel-more").click();
   await page.getByTestId("channel-files").click();
   const panel = page.getByTestId("files-panel");
   const search = panel.getByRole("textbox", { name: "Search files" });
@@ -297,4 +302,29 @@ test("focuses and navigates the files panel search with the keyboard", async ({ 
   await expect(page).toHaveURL(new RegExp(`message=${embeddedMessage.message.id}`));
   await expect(messageById(page, embeddedMessage.message.id)).toBeVisible();
   expect(prefixMessage.message.id).not.toBe(embeddedMessage.message.id);
+});
+
+test("search removes one filter, keeps context and shows file metadata", async ({ page }) => {
+  const text = uniqueSuffix("file-preview");
+  const { attachments } = await uploadAsToken(page, fixture.alice.token, {
+    name: "Brief.txt", mimeType: "text/plain", buffer: Buffer.from("hello"),
+  });
+  await requestAsToken(page, fixture.alice.token, `/channels/${fixture.projectChannel.id}/messages`, {
+    method: "POST", body: { body: text, attachments },
+  });
+  const base = `${text} in:${fixture.projectChannel.name}`;
+  const filtered = base + " has:image";
+  await page.goto("/search?q=" + encodeURIComponent(filtered));
+  const empty = page.getByTestId("search-results").locator(".empty-state");
+  await expect(empty.getByRole("button", { name: /Search without has: image/ })).toBeVisible();
+  await expect(empty.locator("img")).toHaveCount(0);
+  await empty.getByRole("button").click();
+  const result = page.getByTestId("search-result");
+  await expect(result).toContainText("Brief.txt");
+  await expect(result).toContainText("5 B");
+  await expect(page.getByTestId("search-input")).toHaveValue(base);
+  await page.locator(".search-chip-in").press("Enter");
+  await expect(page.getByTestId("search-input")).toHaveValue(text);
+  await page.goBack();
+  await expect(page.getByTestId("search-input")).toHaveValue(base);
 });

@@ -134,7 +134,9 @@ test.describe("documented keyboard shortcuts", () => {
 
     await page.keyboard.press("Control+k");
     await expect(page.getByTestId("search-action-toggle-channel-starred")).toContainText("Remove channel from favorites");
-    await page.keyboard.press("Escape");
+    await page.getByTestId("search-action-toggle-channel-starred").click();
+    await expect(page.getByTestId("channel-starred-toggle")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByTestId("channel-row-general")).toBeVisible();
 
     await page.keyboard.press("Control+k");
     await page.getByTestId("search-action-view-members").click();
@@ -148,7 +150,7 @@ test.describe("documented keyboard shortcuts", () => {
     await page.keyboard.press("Control+k");
     await page.getByTestId("search-action-view-files").click();
     await expect(page.getByTestId("files-panel")).toBeVisible();
-    await expect(page.getByTestId("channel-files")).toHaveClass(/active/);
+    await expect(page.getByTestId("channel-more")).toHaveClass(/active/);
     await expect(page.getByTestId("files-panel").locator("button[aria-label='Close files']")).toHaveClass(/icon-button-close/);
     await expect(page.getByTestId("files-panel").locator("button[aria-label='Close files'] svg")).toHaveAttribute("width", "18");
     await page.keyboard.press("Escape");
@@ -157,7 +159,7 @@ test.describe("documented keyboard shortcuts", () => {
     await page.keyboard.press("Control+k");
     await page.getByTestId("search-action-view-pinned").click();
     await expect(page.getByTestId("pinned-panel")).toBeVisible();
-    await expect(page.getByTestId("channel-pinned")).toHaveClass(/active/);
+    await expect(page.getByTestId("channel-more")).toHaveClass(/active/);
     await expect(page.getByTestId("pinned-panel").locator("button[aria-label='Close']")).toHaveClass(/icon-button-close/);
     await expect(page.getByTestId("pinned-panel").locator("button[aria-label='Close'] svg")).toHaveAttribute("width", "18");
     await page.keyboard.press("Escape");

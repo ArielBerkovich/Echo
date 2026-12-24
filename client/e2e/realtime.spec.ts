@@ -376,3 +376,43 @@ test("shows a private-channel removal in Activity", async ({ browser, page }) =>
     ).toBeVisible({ timeout: 10_000 });
   });
 });
+
+test("sidebar indicators reconcile direct mentions, mute changes and reads across sessions", async ({ page }) => {
+  const { alice, bob, projectChannel } = fixture;
+  const path = `/channels/${projectChannel.id}`;
+  const post = (body) => requestAsToken(page, bob.token, path + "/messages", { method: "POST", body: { body } });
+  const read = () => requestAsToken(page, alice.token, path + "/read", { method: "POST" });
+  const rule = (rule) => requestAsToken(page, alice.token, "/users/notification-settings", {
+    method: "PUT", body: { conversationId: projectChannel.id, rule },
+  });
+  await read();
+  await page.goto("/channels/" + fixture.generalChannel.id);
+  const row = channelRow(page, projectChannel.name);
+  const muted = row.getByRole("img", { name: "Notifications muted" });
+  const mentions = row.locator(".mention-total");
+  await expect(row).toBeVisible();
+  await rule("mute");
+  try {
+    await expect(muted).toBeVisible();
+    await post("Ordinary unread message");
+    await expect(row.locator(".unread-dot")).toBeVisible();
+    await post(`@${alice.username} and again @${alice.username}`);
+    await expect(mentions).toHaveText("@1");
+    await post(`Another @${alice.username} mention`);
+    await expect(mentions).toHaveText("@2");
+    await expect(row.locator(".unread-dot")).toHaveCount(0);
+    await page.reload();
+    await expect(mentions).toHaveText("@2");
+    await expect(muted).toBeVisible();
+    await read();
+    await expect(row).not.toHaveClass(/unread/);
+    await expect(muted).toBeVisible();
+    await post("Another ordinary message");
+    await expect(row.locator(".unread-dot")).toBeVisible();
+    await row.click();
+    await expect(row).not.toHaveClass(/unread/);
+  } finally {
+    await rule("default");
+  }
+  await expect(muted).toHaveCount(0);
+});

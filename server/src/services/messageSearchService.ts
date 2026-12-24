@@ -81,6 +81,8 @@ export async function searchMessages({ userId, channelId, excludeArchived = fals
         channelType: "$channelInfo.type",
         parentId: 1,
         body: 1,
+        "attachments.name": 1,
+        "attachments.size": 1,
         createdAt: 1,
         authorInfo: 1,
       },

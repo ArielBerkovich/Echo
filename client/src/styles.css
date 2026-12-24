@@ -10732,15 +10732,20 @@ html[data-mode="light"] .image-editor-tool.active { background: var(--active-sof
   color: var(--muted);
   font-size: 12px;
 }
-.pending-att.uploading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 120px;
-  height: 72px;
-  color: var(--muted);
-  font-size: 13px;
+.transfer-status, .retry-transfer {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 5px 8px;
+  color: var(--text);
+  font-size: 12px;
+  background: var(--surface-2);
+  border-radius: 0 0 9px 9px;
 }
+.transfer-status progress { width: 100%; height: 5px; accent-color: var(--accent); }
+.retry-transfer { color: var(--link-color); font-weight: 600; cursor: pointer; }
+.pending-att.is-image:has(.transfer-status, .retry-transfer) img { width: 100%; }
+.attachment-download { flex: none; margin-inline-start: auto; color: var(--muted); }
 .pending-remove {
   position: absolute;
   top: -8px;
@@ -13042,15 +13047,13 @@ html[data-mode="dark"] .new-messages-button:hover {
 .message.menu-open {
   z-index: 80;
 }
-.message.grouped {
-  padding-top: 4px;
-  padding-bottom: 4px;
+/* Adjacent rows share their gap: 1 + 1 within a run, 1 + 18 between speakers. */
+.messages-inner > .message.grouped,
+.messages-inner > .message:has(+ .message) {
+  padding-bottom: 1px;
 }
-/* The first message still has a header, but its bottom edge should join a
-   same-minute run as tightly as the grouped messages that follow it. */
-.message:not(.grouped):has(+ .message.grouped) {
-  padding-bottom: 2px;
-}
+.messages-inner > .message.grouped { padding-top: 1px; }
+.messages-inner > .message + .message:not(.grouped) { padding-top: 18px; }
 .message.grouped .avatar-slot {
   width: 36px;
 }
@@ -16672,30 +16675,15 @@ html[data-mode="dark"] .hljs-class .hljs-title {
   transition: color 140ms ease, transform 140ms ease;
 }
 .channel-header .channel-members-action {
-  display: inline-grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: inline-flex;
   align-items: center;
-  position: relative;
   width: max-content;
-  min-width: 40px;
-  padding: 0 7px;
+  min-width: 30px;
+  padding: 0 6px;
   gap: 4px;
 }
-.channel-header .channel-members-action > svg {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: center;
-  position: static;
-  flex: none;
-  transform: none;
-}
 .channel-members-count {
-  grid-column: 3;
-  grid-row: 1;
-  justify-self: end;
-  position: static;
   flex: none;
-  transform: none;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -19365,3 +19353,98 @@ html[data-theme="calm"] .channel-list::-webkit-scrollbar-track {
   .create-channel-modal .modal-actions { margin-top: 8px; padding-top: 8px; }
   .create-channel-modal .modal-actions > button { padding-block: 8px; }
 }
+
+.conversation-signals {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  flex: none;
+}
+.unread-dot { width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+.mention-total {
+  background: #b42349;
+  color: white;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 19px;
+  font-weight: 700;
+  padding-inline: 6px;
+  direction: ltr;
+}
+
+.conversation-header { container-type: inline-size; }
+.channel-overflow { position: relative; flex: none; }
+@container (max-width: 640px) {
+  .conversation-header .ch-topic { display: none; }
+}
+.channel-overflow-options {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
+  width: max-content;
+  z-index: 5;
+}
+.channel-overflow-options button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 11px;
+  color: var(--text);
+  border-radius: 6px;
+  background: transparent;
+}
+.channel-overflow-options button:hover { background: var(--surface-2); }
+.channel-overflow-options svg { width: 16px; height: 16px; }
+
+.thread-channel {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.thread-body > div > .message:first-child {
+  background: color-mix(in srgb, var(--accent) 7%, var(--conversation-bg));
+  padding-block: 14px;
+}
+.thread-body .compact-root > .message:first-child .body.markdown:not(:focus-within) {
+  max-height: 3lh;
+  overflow: hidden;
+}
+.thread-root-toggle {
+  padding: 6px 0;
+  background: transparent;
+  font-size: 13px;
+  color: var(--link-color);
+}
+.channel-header.results-header { height: auto; min-height: 64px; flex-wrap: wrap; }
+.search-chip { border: 0; cursor: pointer; min-height: 28px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.search-chip:hover { text-decoration: underline; }
+.search-chip-text { overflow-wrap: anywhere; }
+.result-file {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.result-file bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes reaction-confirm {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.12; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reaction.just-added { animation: reaction-confirm 150ms ease-out; }
+  .channel-overflow-options, .channel-view .side-panel, .thread-panel {
+    animation: echo-panel-enter 140ms ease-out;
+  }
+}
+@keyframes echo-panel-enter { from { opacity: 0; } to { opacity: 1; } }

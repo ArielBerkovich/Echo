@@ -47,7 +47,7 @@ function ActiveWorkspaceView({ view, groups, search, browse, feeds, conversation
   if (groups) {
     content = <GroupsPanel {...groups} />;
   } else if (search.query) {
-    content = <SearchResults query={search.query} onJump={search.onJump} onClose={search.onClose} />;
+    content = <SearchResults query={search.query} onSearch={search.onSearchMessages} onJump={search.onJump} onClose={search.onClose} />;
   } else if (view === "calendar") {
     content = <Calendar key={feeds.user.id} userId={feeds.user.id} users={feeds.users} nonWorkingDays={feeds.workspace?.calendarNonWorkingDays} />;
   } else if (view === "browse") {

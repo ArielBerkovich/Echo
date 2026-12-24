@@ -292,7 +292,11 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   const [activeIdx, setActiveIdx] = useState(0);
   const activeMentionItemRef = useRef(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const [showFormatting, setShowFormatting] = useState(true);
+  const [showFormatting, setShowFormatting] = useState(() => readString("echo.composer.formatting") === "true");
+  function toggleFormatting() {
+    setShowFormatting(!showFormatting);
+    writeString("echo.composer.formatting", String(!showFormatting));
+  }
   const [linkDraft, setLinkDraft] = useState(null); // { text, url } for the link dialog
   // Guards sends that @-mention non-members of a private channel.
   const { gate, mentionModal } = useMentionGate({ channel, users, onChannelUpdated });
@@ -403,6 +407,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     draggingFiles,
     fileInputRef,
     stageFiles,
+    retryUpload,
     onPickFiles,
     removePending,
     clearAttachments,
@@ -419,7 +424,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     draftKey: showAttachments && !editing ? draftKey : null,
     editKey: editing?.id,
   });
-  const busy = uploading || submitting;
+  const busy = uploading || submitting || pending.some((item) => item.failedFile);
   const [imageToEdit, setImageToEdit] = useState(null);
   const replacePendingRef = useRef(replacePending);
   useLayoutEffect(() => {
@@ -1883,7 +1888,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
       {showAttachments && (pending.length > 0 || uploading) && (
         <div className="composer-attachments">
           {pending.map((a) => (
-            <div className={`pending-att ${a.isImage ? "is-image" : "is-file"}`} key={a.key}>
+            <div className={`pending-att ${a.uploading ? "uploading" : ""} ${a.isImage ? "is-image" : "is-file"}`} key={a.key}>
               {a.isImage ? (
                 <PendingImage attachment={a} onEdit={() => setImageToEdit(a)} editLabel={t("editImage")} />
               ) : (
@@ -1893,12 +1898,18 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
                   <span className="pending-file-meta">{formatSize(a.size)}</span>
                 </div>
               )}
-              <button type="button" className="chip-remove pending-remove" title={t("remove")} onClick={() => removePending(a.key)}>
+              {a.uploading && (
+                <div className="transfer-status">
+                  <span>{t("uploading")} {a.progress != null && `${a.progress}%`}</span>
+                  <progress max={100} value={a.progress} aria-label={`${t("uploading")} ${a.name}`} />
+                </div>
+              )}
+              {a.failedFile && <button type="button" className="retry-transfer" aria-label={`${t("tryAgain")} · ${a.name}`} onClick={() => retryUpload(a)}>{t("tryAgain")}</button>}
+              <button type="button" className="chip-remove pending-remove" title={t("remove")} aria-label={`${t("remove")} · ${a.name}`} onClick={() => removePending(a.key)}>
                 <X size={13} strokeWidth={2.4} aria-hidden="true" />
               </button>
             </div>
           ))}
-          {uploading && <div className="pending-att uploading">{t("uploading")}</div>}
         </div>
       )}
 
@@ -2054,19 +2065,11 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
             type="button"
             className={`icon-btn aa ${showFormatting ? "active" : ""}`}
             data-testid="composer-formatting"
+            aria-label={t("formatting")}
+            aria-expanded={showFormatting}
             title={t("formatting")}
             onMouseDown={keepFocus}
-            onClick={(event) => {
-              // Keyboard activation is handled in onKeyDown so it cannot be
-              // toggled twice by the browser's synthetic click.
-              if (event.detail !== 0) setShowFormatting((v) => !v);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                setShowFormatting((v) => !v);
-              }
-            }}
+            onClick={toggleFormatting}
           >
             Aa
           </button>
@@ -2146,7 +2149,7 @@ function PendingImage({ attachment, onEdit, editLabel }) {
   return (
     <>
       <img src={src || undefined} alt={attachment.name} />
-      <button type="button" className="pending-image-edit" disabled={attachment.uploading} onClick={onEdit} title={editLabel} aria-label={editLabel}>
+      <button type="button" className="pending-image-edit" disabled={attachment.uploading || !!attachment.failedFile} onClick={onEdit} title={editLabel} aria-label={editLabel}>
         <Pencil size={13} strokeWidth={2.3} aria-hidden="true" />
       </button>
     </>

@@ -306,10 +306,12 @@ test("toggles reactions and pins messages", async ({ page }) => {
   await page.getByTestId(/-actions$/).getByTitle("More message actions").click();
   await page.getByRole("menuitem", { name: "Pin message" }).click();
   await expect(page.getByRole("status")).toHaveText("Message pinned");
-  await page.getByRole("button", { name: "Pinned messages" }).click();
+  await page.getByTestId("channel-more").click();
+  await page.getByTestId("channel-pinned").click();
   const pinned = page.locator(".pinned-item").filter({ hasText: `API formatting test ${fixture.suffix}` });
   await expect(pinned).toBeVisible();
-  await page.getByRole("button", { name: "Pinned messages" }).click();
+  await page.getByTestId("channel-more").click();
+  await page.getByTestId("channel-pinned").click();
   await message.hover();
   await page.getByTestId(/-actions$/).getByTitle("More message actions").click();
   await page.getByRole("menuitem", { name: "Unpin message" }).click();
@@ -874,7 +876,8 @@ test("pins a message from inside a thread", async ({ page }) => {
   await page.getByTestId(/-actions$/).getByTitle("More message actions").click();
   await page.getByRole("menuitem", { name: "Pin message" }).click();
 
-  await page.getByRole("button", { name: "Pinned messages" }).click();
+  await page.getByTestId("channel-more").click();
+  await page.getByTestId("channel-pinned").click();
   await expect(page.locator(".pinned-item").filter({ hasText: fixture.messages.threadReply.body })).toBeVisible();
 });
 

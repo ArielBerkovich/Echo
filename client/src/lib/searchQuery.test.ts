@@ -22,6 +22,11 @@ describe("parseSearchQuery", () => {
     });
   });
 
+  it("recognizes the optional spaces used in displayed labels", () => {
+    assert.deepEqual(parseSearchQuery("review in: #design from: @Or Vazna has: file"),
+      parseSearchQuery("review in:#design from:@Or Vazna has:file"));
+  });
+
   it("handles filter-only queries and trims extra whitespace", () => {
     assert.deepEqual(parseSearchQuery("   in:random   "), {
       text: "",

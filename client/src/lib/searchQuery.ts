@@ -5,7 +5,7 @@ export function parseSearchQuery(raw) {
   let text = ` ${raw} `;
   const filters = [];
 
-  const inM = text.match(/(?:^|\s)in:#?(\S+)/i);
+  const inM = text.match(/(?:^|\s)in:\s*#?(\S+)/i);
   if (inM) {
     filters.push({ type: "in", value: inM[1] });
     text = text.replace(inM[0], " ");
@@ -17,7 +17,7 @@ export function parseSearchQuery(raw) {
     filters.push({ type: "from", value: fromM[1].trim() });
     text = text.replace(fromM[0], " ");
   }
-  const hasM = text.match(/(?:^|\s)has:(\w+)/i);
+  const hasM = text.match(/(?:^|\s)has:\s*(\w+)/i);
   if (hasM) {
     filters.push({ type: "has", value: hasM[1].toLowerCase() });
     text = text.replace(hasM[0], " ");

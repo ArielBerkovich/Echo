@@ -131,6 +131,11 @@ function Message({
   const [linkAction, setLinkAction] = useState(null);
   const [actionsPosition, setActionsPosition] = useState(null);
   const messageRef = useRef(null);
+  // Only animate newly selected reactions, never the existing history on mount.
+  const previousReactions = useRef(m.reactions);
+  useEffect(() => {
+    previousReactions.current = m.reactions;
+  }, [m.reactions]);
   const actionsRef = useRef(null);
   const menuRef = useRef(null);
   const menuTriggerRef = useRef(null);
@@ -667,12 +672,15 @@ function Message({
               <div className="reactions" aria-label={t("messageReactions")}>
                 {m.reactions.map((r) => {
                   const mine = r.users.includes(currentUserId);
+                  const justAdded = mine && !previousReactions.current?.some(
+                    (previous) => previous.emoji === r.emoji && previous.users.includes(currentUserId)
+                  );
                   const tip = reactionTip(r.users, usersById, currentUserId, r.emoji, t);
                   return (
                     <button
                       type="button"
                       key={r.emoji}
-                      className={`reaction ${mine ? "mine" : ""}`}
+                      className={`reaction ${mine ? "mine" : ""} ${justAdded ? "just-added" : ""}`}
                       data-testid={`message-${mid}-reaction-${String(r.emoji).replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`}
                       aria-label={`${tip}. ${mine ? t("remove") : t("add")} this reaction`}
                       aria-pressed={mine}

@@ -74,9 +74,6 @@ export async function listDmConversations({ userId, vips = [], includeMetadata =
   }).populate("members");
 
   const ids = dms.map((channel) => channel._id);
-  const reads = await Read.find({ user: userId, channel: { $in: ids }, thread: null });
-  const readMap = new Map(reads.map((read) => [read.channel.toString(), read.lastReadAt]));
-
   const [lasts, counts] = ids.length
     ? await Promise.all([
         Message.aggregate([
@@ -84,14 +81,11 @@ export async function listDmConversations({ userId, vips = [], includeMetadata =
           { $sort: { createdAt: -1 } },
           { $group: { _id: "$channel", body: { $first: "$body" }, createdAt: { $first: "$createdAt" }, author: { $first: "$author" } } },
         ]),
-        Message.aggregate([
-          { $match: { $or: ids.map((id) => ({ channel: id, author: { $ne: userId }, createdAt: { $gt: readMap.get(id.toString()) || new Date(0) } })) } },
-          { $group: { _id: "$channel", unread: { $sum: 1 } } },
-        ]),
+        unreadByConversation(ids, userId),
       ])
-    : [[], []];
+    : [[], new Map()];
   const lastMap = new Map(lasts.map((last) => [last._id.toString(), last]));
-  const countMap = new Map(counts.map((count) => [count._id.toString(), count.unread]));
+
 
   const conversations = dms.map((channel) => {
     const isSelf = channel.name?.startsWith("dm-self-");
@@ -110,10 +104,39 @@ export async function listDmConversations({ userId, vips = [], includeMetadata =
       lastAt: last?.createdAt || channel.createdAt,
       lastBody: last?.body || null,
       lastFromMe: last ? String(last.author) === String(userId) : false,
-      unread: countMap.get(channel._id.toString()) || 0,
+      ...counts.get(channel._id.toString()),
     };
   });
 
   conversations.sort((left, right) => new Date(right.lastAt).getTime() - new Date(left.lastAt).getTime());
   return { channels: [], conversations };
+}
+
+// The sidebar uses the same read boundary for the dot and the direct mention
+// count. A message counts once even if the recipient was tagged repeatedly.
+export async function unreadByConversation(ids, userId) {
+  const result = new Map(ids.map((id) => [String(id), { unread: 0, unreadMentions: 0 }]));
+  if (!ids.length) return result;
+  const reads = await Read.find({ user: userId, channel: { $in: ids }, thread: null })
+    .select("channel lastReadAt").lean();
+  const boundaries = new Map(reads.map((read) => [String(read.channel), read.lastReadAt]));
+  const counts = await Message.aggregate([
+    { $match: {
+      kind: { $ne: "system" },
+      author: { $ne: userId },
+      $or: ids.map((channel) => ({
+        channel,
+        createdAt: { $gt: boundaries.get(String(channel)) || new Date(0) },
+      })),
+    } },
+    { $group: {
+      _id: "$channel",
+      unread: { $sum: 1 },
+      unreadMentions: { $sum: { $cond: [{ $in: [userId, { $ifNull: ["$mentionedUserIds", []] }] }, 1, 0] } },
+    } },
+  ]);
+  for (const { _id, unread, unreadMentions } of counts) {
+    result.set(String(_id), { unread, unreadMentions });
+  }
+  return result;
 }

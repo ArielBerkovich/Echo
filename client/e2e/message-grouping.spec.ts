@@ -42,6 +42,9 @@ test("shows sender details only on the first quick message in a channel", async 
   await expect(firstMessage.getByTestId(`message-${first.message.id}-avatar`)).toBeVisible();
   await expect(firstMessage.getByTestId(`message-${first.message.id}-author`)).toBeVisible();
   await expect(secondMessage).toHaveClass(/grouped/);
+  await expect(firstMessage).toHaveCSS("padding-top", "18px");
+  await expect(firstMessage).toHaveCSS("padding-bottom", "1px");
+  await expect(secondMessage).toHaveCSS("padding-top", "1px");
   await expect(secondMessage.getByTestId(`message-${second.message.id}-avatar`)).toHaveCount(0);
   await expect(secondMessage.getByTestId(`message-${second.message.id}-author`)).toHaveCount(0);
 });
@@ -67,4 +70,43 @@ test("shows complete date metadata on every thread message", async ({ page }) =>
   await expect(secondReplyMessage.getByTestId(`message-${secondReply.message.id}-author`)).toBeVisible();
   await expect(firstReplyMessage.locator(".time")).toContainText("Today");
   await expect(secondReplyMessage.locator(".time")).toContainText("Today");
+});
+
+test("long thread parents expand without truncating the timeline", async ({ page }) => {
+  const root = await createMessage(page, "A long message with multiple lines of text. ".repeat(12));
+  await createMessage(page, "A reply", root.message.id);
+  await page.goto(`/channels/${fixture.projectChannel.name}`);
+  await page.getByTestId(`message-${root.message.id}-reply-count`).click();
+  const panel = page.getByTestId("thread-panel");
+  const body = messageById(panel, root.message.id).getByTestId("message-body");
+  const clipped = () => body.evaluate((el) => el.scrollHeight > el.clientHeight);
+  await expect.poll(clipped).toBe(true);
+  await panel.getByRole("button", { name: "Show full message" }).click();
+  await expect.poll(clipped).toBe(false);
+  await panel.getByRole("button", { name: "Show less" }).click();
+  await expect.poll(clipped).toBe(true);
+});
+
+test("reaction feedback respects reduced motion and does not replay on reload", async ({ page }) => {
+  const { message } = await createMessage(page, "Reaction motion");
+  await page.goto(`/channels/${fixture.projectChannel.name}`);
+  const target = messageById(page, message.id);
+  await expect(target).toBeVisible();
+  await page.evaluate(() => {
+    document.addEventListener("animationstart", (event) => {
+      if (event.animationName === "reaction-confirm") document.body.dataset.confirmed = "true";
+    });
+  });
+  const react = (emoji) => requestAsToken(page, fixture.alice.token,
+    `/channels/${fixture.projectChannel.id}/messages/${message.id}/reactions`,
+    { method: "POST", body: { emoji } });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await react("👍");
+  await expect(page.locator("body")).toHaveAttribute("data-confirmed", "true");
+  await page.reload();
+  await expect(target.locator(".reaction.mine")).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await react("🎉");
+  await expect(target.locator(".reaction.mine")).toHaveCount(2);
+  await expect(target.locator(".reaction.mine").last()).toHaveCSS("animation-name", "none");
 });

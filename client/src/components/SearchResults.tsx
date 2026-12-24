@@ -5,7 +5,8 @@ import Avatar from "./Avatar.js";
 import { formatDateTime } from "../lib/time.js";
 import { parseSearchQuery, filterChipLabel } from "../lib/searchQuery.js";
 import { queryKeys } from "../lib/queryClient.js";
-import { HashIcon, PaperclipIcon, UserRoundIcon } from "lucide-react";
+import { formatSize } from "../lib/format.js";
+import { SearchX, X, HashIcon, PaperclipIcon, UserRoundIcon } from "lucide-react";
 import { useI18n } from "../lib/i18n.js";
 
 const SNIPPET_MAX = 240;
@@ -16,13 +17,17 @@ const FILTER_ICONS = {
   has: PaperclipIcon,
 };
 
-function SearchFilterChip({ filter }) {
+function SearchFilterChip({ filter, onRemove }) {
+  const { t } = useI18n();
   const Icon = FILTER_ICONS[filter.type];
   return (
-    <span className={`search-chip search-chip-${filter.type}`}>
+    <button type="button" onClick={onRemove}
+      aria-label={t("removeSearchFilter").replace("{filter}", filterChipLabel(filter))}
+      className={`search-chip search-chip-${filter.type}`}>
       <Icon className="search-chip-icon" size={13} strokeWidth={2} aria-hidden="true" />
       {filterChipLabel(filter)}
-    </span>
+      <X size={13} aria-hidden="true" />
+    </button>
   );
 }
 
@@ -63,13 +68,21 @@ function snippet(body, query) {
 }
 
 // Dedicated results pane for full-text message search (triggered on Enter).
-export default function SearchResults({ query, onJump, onClose }) {
+export default function SearchResults({ query, onSearch, onJump, onClose }) {
   const { t } = useI18n();
   const [activeIndex, setActiveIndex] = useState(0);
   const paneRef = useRef(null);
   const resultRefs = useRef([]);
   const parsed = useMemo(() => parseSearchQuery(query), [query]);
+  const suggestedFilter = parsed.filters.find((f) => f.type === "has") ?? parsed.filters.at(-1);
+  function removeFilter(filter) {
+    const remaining = parsed.filters.filter((f) => f !== filter);
+    const next = [parsed.text, ...remaining.map((f) => `${f.type}:${f.value}`)].filter(Boolean).join(" ");
+    if (next) onSearch(next);
+    else onClose();
+  }
   const {
+    refetch,
     data,
     error,
     fetchNextPage,
@@ -85,7 +98,7 @@ export default function SearchResults({ query, onJump, onClose }) {
     staleTime: 0,
     getNextPageParam: (lastPage, pages) => lastPage.hasMore ? pages.length : undefined,
   });
-  const results = data?.pages.flatMap((page) => page.results || []) || [];
+  const results = useMemo(() => data?.pages.flatMap((page) => page.results || []) || [], [data]);
   const resultIndex = useMemo(
     () => new Map(results.map((result, index) => [result.id, index])),
     [results]
@@ -114,7 +127,6 @@ export default function SearchResults({ query, onJump, onClose }) {
 
   useEffect(() => {
     setActiveIndex(0);
-    resultRefs.current = [];
     paneRef.current?.focus();
   }, [query]);
 
@@ -128,7 +140,7 @@ export default function SearchResults({ query, onJump, onClose }) {
       onClose();
       return;
     }
-    if (!results.length) return;
+    if (!results.length || event.target.closest("button:not(.search-result)")) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setActiveIndex((index) => {
@@ -137,7 +149,7 @@ export default function SearchResults({ query, onJump, onClose }) {
       });
       return;
     }
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && results[activeIndex]) {
       event.preventDefault();
       onJump(results[activeIndex]);
     }
@@ -153,11 +165,11 @@ export default function SearchResults({ query, onJump, onClose }) {
       aria-label={t("searchResults")}
     >
       <div className="channel-main">
-        <header className="channel-header" data-testid="search-results-header">
+        <header className="channel-header results-header" data-testid="search-results-header">
           <span className="ch-name">{t("search")}</span>
           <div className="search-chips">
             {parsed.filters.map((f) => (
-              <SearchFilterChip key={f.type} filter={f} />
+              <SearchFilterChip key={f.type} filter={f} onRemove={() => removeFilter(f)} />
             ))}
             {parsed.text && <span className="search-chip-text">“{parsed.text}”</span>}
           </div>
@@ -175,12 +187,17 @@ export default function SearchResults({ query, onJump, onClose }) {
           {loading ? (
             <div className="empty-state"><p>{t("searching")}</p></div>
           ) : error ? (
-            <div className="empty-state"><h3>{t("searchFailed")}</h3><p>{error.message}</p></div>
+            <div className="empty-state"><h3>{t("searchFailed")}</h3><p>{error.message}</p><button className="btn-primary" onClick={() => refetch()}>{t("tryAgain")}</button></div>
           ) : results.length === 0 ? (
             <div className="empty-state">
+              <SearchX size={36} strokeWidth={1.5} aria-hidden="true" />
               <h3>{t("noMessagesFound")}</h3>
               <p>{t("searchNoMatch").replace("{query}", `\u2068${query}\u2069`)}</p>
-              <p className="search-empty-hint">{t("searchSyntaxHint")} <code>in:channel</code>, <code>from:@user</code>, {t("or")} <code>has:file</code>.</p>
+              {suggestedFilter && (parsed.text || parsed.filters.length > 1) ? (
+                <button className="btn-primary" onClick={() => removeFilter(suggestedFilter)}>
+                  {t("removeSearchFilter").replace("{filter}", filterChipLabel(suggestedFilter))}
+                </button>
+              ) : <p className="search-empty-hint">{t("searchSyntaxHint")} <code>in:channel</code>, <code>from:@user</code>, {t("or")} <code>has:file</code>.</p>}
             </div>
           ) : (
             <>
@@ -218,6 +235,12 @@ export default function SearchResults({ query, onJump, onClose }) {
                             dir="auto"
                             dangerouslySetInnerHTML={{ __html: snippet(r.body, parsed.text) }}
                           />
+                          {r.attachments?.map((file, i) => (
+                            <span key={i} className="result-file">
+                              <PaperclipIcon size={14} aria-hidden="true" />
+                              <bdi>{file.name}</bdi> · {formatSize(file.size)}
+                            </span>
+                          ))}
                         </div>
                       </button>
                     );

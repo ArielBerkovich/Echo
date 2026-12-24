@@ -499,6 +499,7 @@ test("keeps LTR list text beside the marker", async ({ page }) => {
   await openProjectChannel(page);
 
   const composer = page.getByTestId("composer-editor");
+  await page.getByTestId("composer-formatting").click();
   await page.getByTitle("Bulleted list").click();
   await composer.type("English list item");
   await expect.poll(() => composer.locator("ul").evaluate((element) => getComputedStyle(element).direction)).toBe("ltr");
@@ -523,6 +524,7 @@ for (const listType of [
     await openProjectChannel(page);
 
     const composer = page.getByTestId("composer-editor");
+    await page.getByTestId("composer-formatting").click();
     await page.getByTitle(listType.title[listCase.interfaceDirection === "rtl" ? "he" : "en"]).click();
     await composer.type(listCase.text);
 

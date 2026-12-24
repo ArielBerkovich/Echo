@@ -63,24 +63,15 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null, e
 
   useEffect(() => localStore.clear, [localStore]);
 
-  const stageFiles = useCallback(async (files) => {
-    if (!files.length) return;
-    store.setError(null);
-    onErrorRef.current?.(null);
-    const available = MAX_MESSAGE_ATTACHMENTS - store.get().length;
-    if (files.length > available) {
-      onErrorRef.current?.(`A message can have up to ${MAX_MESSAGE_ATTACHMENTS} attachments`);
-      return;
-    }
-    const sizeError = uploadSizeError(files);
-    if (sizeError) return onErrorRef.current?.(sizeError);
-
-    const staged = files.map(createPendingAttachment);
-    store.update((previous) => [...previous, ...staged]);
+  const upload = useCallback(async (files, staged) => {
+    const ids = new Map(staged.map((item, index) => [item.tempId, index]));
     try {
       const [dimensions, { attachments }] = await Promise.all([
         Promise.all(files.map(readImageSize)),
-        api.uploadFiles(files),
+        api.uploadFiles(files, (progress) => {
+          store.update((previous) => previous.map((item) =>
+            ids.has(item.tempId) ? { ...item, progress } : item));
+        }),
       ]);
       if (!Array.isArray(attachments) || attachments.length !== staged.length || attachments.some((attachment) => !attachment?.key)) {
         throw new Error("Upload returned incomplete attachments");
@@ -97,10 +88,39 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null, e
       ]));
       store.update((previous) => previous.map((attachment) => uploaded.get(attachment.tempId) || attachment));
     } catch (error) {
-      const failedIds = new Set(staged.map(({ tempId }) => tempId));
-      if (store.remove(({ tempId }) => failedIds.has(tempId))) store.setError(error.message);
+      if (!store.get().some((item) => ids.has(item.tempId))) return;
+      store.update((previous) => previous.map((item) => {
+        const index = ids.get(item.tempId);
+        return index === undefined ? item : { ...item, uploading: false, failedFile: files[index] };
+      }));
+      store.setError(error.message);
     }
   }, [store]);
+
+  const stageFiles = useCallback(async (files) => {
+    if (!files.length) return;
+    store.setError(null);
+    onErrorRef.current?.(null);
+    const available = MAX_MESSAGE_ATTACHMENTS - store.get().length;
+    if (files.length > available) {
+      onErrorRef.current?.(`A message can have up to ${MAX_MESSAGE_ATTACHMENTS} attachments`);
+      return;
+    }
+    const sizeError = uploadSizeError(files);
+    if (sizeError) return onErrorRef.current?.(sizeError);
+
+    const staged = files.map(createPendingAttachment);
+    store.update((previous) => [...previous, ...staged]);
+    await upload(files, staged);
+  }, [store, upload]);
+
+  function retryUpload(attachment) {
+    if (!attachment.failedFile || !store.get().includes(attachment)) return;
+    const next = { ...attachment, failedFile: null, uploading: true, progress: 0 };
+    store.update((previous) => previous.map((item) => item === attachment ? next : item));
+    onErrorRef.current?.(null);
+    return upload([attachment.failedFile], [next]);
+  }
 
   useEffect(() => {
     if (!captureScreenDrops) {
@@ -161,7 +181,9 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null, e
   }, [stageFiles]);
 
   const removePending = useCallback((key) => {
+    const failed = store.get().some((item) => item.key === key && item.failedFile);
     store.remove((attachment) => attachment.key === key);
+    if (failed && !store.get().some((item) => item.failedFile)) onErrorRef.current?.(null);
   }, [store]);
 
   const replacePending = useCallback((attachments = []) => {
@@ -229,6 +251,7 @@ export function useAttachments({ captureScreenDrops, onError, draftKey = null, e
     draggingFiles,
     fileInputRef,
     stageFiles,
+    retryUpload,
     onPickFiles,
     removePending,
     clearAttachments: store.clear,

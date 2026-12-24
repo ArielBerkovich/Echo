@@ -6,7 +6,7 @@ import { Channel } from "../models/Channel.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { signToken, signApiToken } from "../auth.js";
 import { setFileCategory, FILE_CATEGORY } from "../storage.js";
-import { emitAll, syncUserSockets } from "../realtime.js";
+import { emitAll, emitToUser, syncUserSockets } from "../realtime.js";
 import { passwordProblem } from "../password.js";
 import { aliasesByUserId } from "../lib/userAliases.js";
 import { sanitizeAttachments, attachmentLimitError, sanitizeSurvey, surveyError } from "../deliver.js";
@@ -70,6 +70,7 @@ usersRouter.put("/notification-settings", async (req, res) => {
     req.user.conversationNotifications = rules;
   }
   await req.user.save();
+  emitToUser(String(req.user._id), "notification-settings:changed", {});
   const conversations = Object.fromEntries(req.user.conversationNotifications || []);
   const channels = await Channel.find({ _id: { $in: Object.keys(conversations) } }).populate("members", "displayName");
   const labels = Object.fromEntries(channels.map((channel) => {
