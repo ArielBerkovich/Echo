@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { channelRow, requestAsToken, seedWorkspaceFixture } from "./helpers.js";
+import { channelRow, deferred, requestAsToken, seedWorkspaceFixture } from "./helpers.js";
 
 test("a remote schedule change refreshes the banner but ordinary messages do not", async ({ page }) => {
   const { alice, bob, projectChannel } = await seedWorkspaceFixture(page);
@@ -73,4 +73,24 @@ test("brief hover skips channel history while sustained hover prefetches", async
   await expect.poll(() => requests).toBe(1);
   await row.click();
   await expect(page.getByTestId("channel-title")).toContainText(projectChannel.name);
+});
+
+test("late group results preserve the person selected with the keyboard", async ({ page }) => {
+  const { projectChannel } = await seedWorkspaceFixture(page);
+  const pending = deferred();
+  await page.route("**/api/groups?view=mentions", async route => {
+    await pending.promise;
+    await route.fulfill({ json: { groups: [{ id: "g1", provider: "echo", name: "Late Group", handle: "late" }] } });
+  });
+  await page.goto("/channels/" + projectChannel.name);
+  const editor = page.getByTestId("composer-editor");
+  await editor.pressSequentially("@");
+  await expect(page.locator(".mention-item").nth(1)).toBeVisible();
+  await editor.press("ArrowDown");
+  const selected = await page.locator(".mention-item.active .mi-name").innerText();
+  pending.resolve();
+  await expect(page.locator(".mention-item").getByText("Late Group")).toBeVisible();
+  expect(await page.locator(".mention-item.active .mi-name").innerText()).toBe(selected);
+  await editor.press("Enter");
+  await expect(editor.locator("[data-user-mention]")).toHaveCount(1);
 });

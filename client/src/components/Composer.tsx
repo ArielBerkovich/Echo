@@ -299,7 +299,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     queryFn: async () => (await api.getWorkspace()).workspace || {},
   });
   const workItemsEnabled = !!workspaceSettings?.azureWorkItems?.enabled;
-  const [activeIdx, setActiveIdx] = useState(0);
+  const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
   const activeMentionItemRef = useRef(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [showFormatting, setShowFormatting] = useState(() => readString(formattingStorageKey) === "true");
@@ -686,6 +686,10 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     return [...specials, ...groupSuggestions, ...people];
   }, [mention, users, channels, catalogChannels, isDm, groups, workItemPreview]);
 
+  // Group and channel results can arrive after the user navigated the list.
+  // Keep their selection on the same recipient even when rows move.
+  const activeIdx = activeSuggestionId === null ? 0 : suggestions.findIndex(item => item.id === activeSuggestionId);
+
   useLayoutEffect(() => {
     if (!mention || !editor) {
       setMentionPopupPosition(null);
@@ -928,7 +932,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
       from: from - match[2].length - 1,
       to: from,
     });
-    setActiveIdx(0);
+    setActiveSuggestionId(null);
   }
 
   function handlePaste(e) {
@@ -1144,15 +1148,22 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     if (emojiOpen && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
       setEmojiOpen(false);
     }
+    if (mention && activeIdx === -1 && (e.key === "Enter" || e.key === "Tab")) {
+      // A live update removed the selected row. Do not insert a different
+      // recipient or send the draft on this keystroke.
+      e.preventDefault();
+      setActiveSuggestionId(null);
+      return;
+    }
     if (mention && suggestions.length) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setActiveIdx((i) => (i + 1) % suggestions.length);
+        setActiveSuggestionId(suggestions[(activeIdx + 1) % suggestions.length].id);
         return;
       }
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        setActiveIdx((i) => (i - 1 + suggestions.length) % suggestions.length);
+        setActiveSuggestionId(suggestions[(Math.max(0, activeIdx) - 1 + suggestions.length) % suggestions.length].id);
         return;
       }
       if (e.key === "Enter" || e.key === "Tab") {
@@ -1863,7 +1874,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
                 type="button"
                 key={u.id}
                 className={`mention-item ${idx === activeIdx ? "active" : ""}`}
-                onMouseEnter={() => setActiveIdx(idx)}
+                onMouseEnter={() => setActiveSuggestionId(u.id)}
                 onPointerDown={keepFocus}
                 onMouseDown={keepFocus}
                 onClick={() => applyMention(u)}
