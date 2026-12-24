@@ -340,6 +340,7 @@ test("keeps an English quote created in the Hebrew composer left-to-right", asyn
   await page.getByTestId(`dm-row-${slug(fixture.bob.displayName)}`).locator(".dm-open").click();
 
   const composer = page.getByTestId("composer-editor");
+  await page.getByTestId("composer-formatting").click();
   await composer.click();
   const quoteButton = page.getByTestId("composer-blockquote");
   await expect(quoteButton).toBeVisible();
@@ -450,6 +451,7 @@ test("anchors RTL quote and list structures on the right", async ({ page }) => {
   await openProjectChannel(page);
 
   const composer = page.getByTestId("composer-editor");
+  await page.getByTestId("composer-formatting").click();
   const quoteButton = page.getByTitle("ציטוט");
   await expect(quoteButton).toBeVisible();
   await quoteButton.click();
@@ -553,6 +555,7 @@ test("anchors an empty Hebrew composer and mention popup to the RTL side", async
   await openProjectChannel(page);
 
   const composer = page.getByTestId("composer-editor");
+  await page.getByTestId("composer-formatting").click();
   await composer.fill("123 !?");
   await expect.poll(() => composer.locator("p").evaluate((element) => ({
     direction: getComputedStyle(element).direction,
