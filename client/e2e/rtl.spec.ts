@@ -341,7 +341,9 @@ test("keeps an English quote created in the Hebrew composer left-to-right", asyn
 
   const composer = page.getByTestId("composer-editor");
   await composer.click();
-  await page.getByTestId("composer-blockquote").click();
+  const quoteButton = page.getByTestId("composer-blockquote");
+  await expect(quoteButton).toBeVisible();
+  await quoteButton.click();
   await page.keyboard.type("Several English words");
   await page.keyboard.press("Enter");
 
@@ -448,7 +450,9 @@ test("anchors RTL quote and list structures on the right", async ({ page }) => {
   await openProjectChannel(page);
 
   const composer = page.getByTestId("composer-editor");
-  await page.getByTitle("ציטוט").click();
+  const quoteButton = page.getByTitle("ציטוט");
+  await expect(quoteButton).toBeVisible();
+  await quoteButton.click();
   await expect.poll(() => composer.locator("blockquote").evaluate((element) => ({
     direction: getComputedStyle(element).direction,
     borderRight: getComputedStyle(element).borderRightWidth,
@@ -472,11 +476,15 @@ test("anchors RTL quote and list structures on the right", async ({ page }) => {
   }))).toEqual({ direction: "rtl", textAlign: "right" });
 
   await composer.fill("");
-  await page.getByTitle("רשימת תבליטים").click();
+  const bulletButton = page.getByTitle("רשימת תבליטים");
+  await expect(bulletButton).toBeVisible();
+  await bulletButton.click();
   await expect.poll(() => composer.locator("ul").evaluate((element) => getComputedStyle(element).direction)).toBe("rtl");
 
   await composer.fill("");
-  await page.getByTitle("רשימה ממוספרת").click();
+  const numberedListButton = page.getByTitle("רשימה ממוספרת");
+  await expect(numberedListButton).toBeVisible();
+  await numberedListButton.click();
   await expect.poll(() => composer.locator("ol").evaluate((element) => getComputedStyle(element).direction)).toBe("rtl");
 
   await page.reload();
@@ -552,7 +560,9 @@ test("anchors an empty Hebrew composer and mention popup to the RTL side", async
   }))).toEqual({ direction: "rtl", textAlign: "start" });
 
   await composer.fill("");
-  await page.getByTitle("רשימת תבליטים").click();
+  const bulletButton = page.getByTitle("רשימת תבליטים");
+  await expect(bulletButton).toBeVisible();
+  await bulletButton.click();
   await composer.type("טקסט עברי");
   await expect.poll(() => composer.locator("li p").evaluate((element) => ({
     direction: getComputedStyle(element).direction,

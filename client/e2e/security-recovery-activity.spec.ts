@@ -113,10 +113,11 @@ test("recovers failed uploads without losing the draft or duplicating the eventu
   await page.getByTestId("composer-attachments").setInputFiles(file);
   await expect(page.locator(".channel-view .error")).toContainText("Something went wrong on our end");
   await expect(editor).toHaveText(body);
-  await expect(page.locator(".pending-att")).toHaveCount(0);
+  const failedAttachment = page.locator('.pending-att img[alt="retry.png"]');
+  await expect(failedAttachment).toBeVisible();
+  await expect(page.getByRole("button", { name: /Try again.*retry\.png/ })).toBeVisible();
 
-  await page.getByTestId("composer-attachments").setInputFiles(file);
-  await expect(page.locator('.pending-att img[alt="retry.png"]')).toBeVisible();
+  await page.getByRole("button", { name: /Try again.*retry\.png/ }).click();
   await expect(page.locator(".pending-att.uploading")).toHaveCount(0);
   await page.getByTestId("composer-send").click();
   await expect(messageByText(page, body)).toHaveCount(1);
