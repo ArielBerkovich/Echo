@@ -14,6 +14,33 @@ export type WhatsNewRelease = {
 // Keep release notes in the renderer so they work for air-gapped deployments
 // and always match the desktop binary that shipped them.
 const RELEASES: Record<string, WhatsNewRelease> = {
+  "0.71.0": {
+    id: "0.71.0",
+    title: "What's new in 0.71.0",
+    summary: "Catch up on unread messages, refine searches, and read conversations more comfortably across screen sizes.",
+    items: [
+      {
+        title: "Sidebar indicators",
+        description: "See direct mentions separately from other unread messages.",
+        category: "Improved",
+      },
+      {
+        title: "Unread messages in background tabs",
+        description: "Messages stay unread while your Echo tab is hidden.",
+        category: "Fixed",
+      },
+      {
+        title: "Remove a search filter",
+        description: "When a search returns no results, remove one filter and keep the rest of your query.",
+        category: "New",
+      },
+      {
+        title: "Workspace sizing",
+        description: "Message spacing and layout adapt to laptop screens and larger displays.",
+        category: "Improved",
+      },
+    ],
+  },
   "0.70.0": {
     id: "0.70.0",
     title: "What's new in 0.70.0",
