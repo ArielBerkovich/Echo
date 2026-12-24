@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  deferred,
   dmRow,
   railItem,
   openLocalAuth,
@@ -23,7 +24,7 @@ test.beforeEach(async ({ page }) => {
   fixture = await seedWorkspaceFixture(page);
 });
 
-async function createScrollableChannel(page, prefix) {
+async function createScrollableChannel(page, prefix, count = 28) {
   const channelName = `${prefix}-${fixture.suffix}`;
   const created = await requestAsToken(page, fixture.alice.token, "/channels", {
     method: "POST",
@@ -33,7 +34,7 @@ async function createScrollableChannel(page, prefix) {
     method: "POST",
     body: { userId: fixture.bob.id },
   });
-  for (let index = 0; index < 28; index += 1) {
+  for (let index = 0; index < count; index += 1) {
     await requestAsToken(page, fixture.bob.token, "/messages/upsert", {
       method: "POST",
       body: {
@@ -1207,6 +1208,45 @@ test("shows a compact scroll-to-latest control only when away from the bottom", 
     el.dispatchEvent(new Event("scroll", { bubbles: true }));
   });
   await expect(button).toHaveCount(0);
+});
+
+test("loading earlier history keeps the reading position stable during live updates", async ({ page }) => {
+  const { channel, channelName } = await createScrollableChannel(page, "scroll-pending", 60);
+  const pending = deferred();
+  await page.route("**/channels/" + channel.id + "/messages?before=*", async route => {
+    await pending.promise;
+    await route.continue();
+  });
+  await page.goto("/channels/" + channelName);
+  const scroller = page.getByTestId("messages");
+  await expect(page.getByText("scroll-pending seed 59", { exact: false })).toBeVisible();
+  await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(150);
+  const height = await scroller.evaluate(el => {
+    el.scrollTop = 100;
+    return el.scrollHeight;
+  });
+  const loader = scroller.locator(".older-loader");
+  const anchor = scroller.locator(".message").filter({ hasText: "scroll-pending seed 15 " });
+  // Measure layout independently of the row's entrance animation.
+  const position = () => anchor.evaluate(el => el.offsetTop - el.closest(".messages").scrollTop);
+  let readingTop;
+  try {
+    await expect(loader).toBeAttached();
+    expect(await scroller.evaluate(el => el.scrollHeight)).toBe(height);
+    await scroller.evaluate(el => { el.scrollTop = 70; });
+    readingTop = await position();
+    const body = "New while loading " + fixture.suffix;
+    await requestAsToken(page, fixture.bob.token, "/messages/upsert", {
+      method: "POST", body: { channelId: channel.id, body },
+    });
+    await expect(scroller.getByText(body, { exact: true })).toBeVisible();
+  } finally {
+    pending.resolve();
+  }
+  await expect(loader).toHaveCount(0);
+  await expect(scroller.getByText("scroll-pending seed 0 ", { exact: false })).toBeAttached();
+  const finalTop = await position();
+  expect(Math.abs(finalTop - readingTop)).toBeLessThanOrEqual(2);
 });
 
 test("scroll-to-latest reports unread count and returns to the live edge", async ({ page }) => {
