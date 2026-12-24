@@ -5,6 +5,7 @@ import { formatDate, formatDateTime, formatDayDivider, formatThreadDate, formatT
 
 describe("time formatting helpers", () => {
   it("return empty strings for invalid dates where helpers explicitly guard", () => {
+    assert.equal(formatTime("not-a-date"), "");
     assert.equal(formatDayDivider("not-a-date"), "");
     assert.equal(relativeTime("not-a-date"), "");
   });
@@ -14,6 +15,26 @@ describe("time formatting helpers", () => {
     assert.equal(formatTime(evening), "21:34");
     assert.match(formatDateTime(evening), /Jun 4, 21:34/);
     assert.match(formatDate(evening), /2026/);
+  });
+
+  it("matches local clock formatting across language changes and midnight", () => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "document");
+    try {
+      for (const [language, locale] of [["en", "en-US"], ["he", "he-IL"], ["en", "en-US"]]) {
+        Object.defineProperty(globalThis, "document", {
+          configurable: true, value: { documentElement: { dataset: { language } } },
+        });
+        for (const hour of [0, 1, 12, 23]) {
+          const date = new Date(2026, 5, 4, hour, 5);
+          assert.equal(formatTime(date.toISOString()), date.toLocaleTimeString(locale, {
+            hour: "2-digit", minute: "2-digit", hour12: false,
+          }));
+        }
+      }
+    } finally {
+      if (previous) Object.defineProperty(globalThis, "document", previous);
+      else Reflect.deleteProperty(globalThis, "document");
+    }
   });
 
   it("detects calendar-day boundaries", () => {

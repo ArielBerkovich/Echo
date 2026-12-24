@@ -106,22 +106,31 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Never leak the password hash to clients.
-userSchema.methods.toPublicJSON = function () {
+// Database inputs for publicUser. Some are private, so always serialize explicitly.
+export const PUBLIC_USER_FIELDS = [
+  "username", "displayName", "avatarUrlOverride", "avatarKey", "isAdmin", "deprecated", "hidden",
+  "echoPasswordEnabled", "authOrigin", "rhssoSubject", "mustResetPassword", "onboarded", "birthday", "birthYear",
+].join(" ");
+
+export function publicUser(user) {
   return {
-    id: this._id.toString(),
-    username: this.username,
-    displayName: this.displayName,
-    avatarUrl: this.avatarUrlOverride || (this.avatarKey ? `/api/files/${this.avatarKey}` : null),
-    isAdmin: !!this.isAdmin,
-    deprecated: !!this.deprecated,
-    hidden: !!this.hidden,
-    canChangePassword: canUseEchoPassword(this),
-    mustResetPassword: !!this.mustResetPassword,
-    onboarded: !!this.onboarded,
-    birthday: this.isAdmin ? null : (this.birthday ?? null),
-    birthYear: this.isAdmin ? null : (this.birthYear ?? null),
+    id: user._id.toString(),
+    username: user.username,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrlOverride || (user.avatarKey ? `/api/files/${user.avatarKey}` : null),
+    isAdmin: !!user.isAdmin,
+    deprecated: !!user.deprecated,
+    hidden: !!user.hidden,
+    canChangePassword: canUseEchoPassword(user),
+    mustResetPassword: !!user.mustResetPassword,
+    onboarded: !!user.onboarded,
+    birthday: user.isAdmin ? null : (user.birthday ?? null),
+    birthYear: user.isAdmin ? null : (user.birthYear ?? null),
   };
+}
+
+userSchema.methods.toPublicJSON = function () {
+  return publicUser(this);
 };
 
 userSchema.methods.toSelfJSON = function () {

@@ -3,13 +3,30 @@ import mongoose from "mongoose";
 import { Channel } from "../models/Channel.js";
 import { Message } from "../models/Message.js";
 import { ActivityEvent } from "../models/ActivityEvent.js";
-import { User } from "../models/User.js";
+import { PUBLIC_USER_FIELDS, User } from "../models/User.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { ActivityRead } from "../models/ActivityRead.js";
 import { emitToUser } from "../realtime.js";
 
 export const activityRouter = Router();
 activityRouter.use(requireAuth);
+
+// Broadcasts require membership even in a public channel. Keep the full
+// member lists in MongoDB and return only the viewer's membership flag.
+async function activityChannels(userId: mongoose.Types.ObjectId) {
+  const visible = await Channel.aggregate([
+    { $match: { isArchived: { $ne: true }, $or: [{ type: "public" }, { members: userId }] } },
+    { $project: {
+      name: 1, type: 1,
+      joined: { $in: [userId, { $ifNull: ["$members", []] }] },
+    } },
+  ]);
+  return {
+    visible,
+    visibleChanIds: visible.map(channel => channel._id),
+    memberChanIds: visible.filter(channel => channel.joined).map(channel => channel._id),
+  };
+}
 
 // Acknowledge only the exact activity versions the client actually displayed.
 activityRouter.post("/read", async (req, res) => {
@@ -40,14 +57,7 @@ activityRouter.post("/read", async (req, res) => {
 activityRouter.delete("/", async (req, res) => {
   const me = req.user;
   const since = new Date(Date.now() - ACTIVITY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
-  const visible = await Channel.find(
-    { isArchived: { $ne: true }, $or: [{ type: "public" }, { members: me._id }] },
-    { _id: 1, members: 1 }
-  );
-  const visibleChanIds = visible.map((channel) => channel._id);
-  const memberChanIds = visible
-    .filter((channel) => channel.members.some((member) => member.equals(me._id)))
-    .map((channel) => channel._id);
+  const { visibleChanIds, memberChanIds } = await activityChannels(me._id);
   const messages = await Message.find(
     {
       author: { $ne: me._id },
@@ -60,7 +70,7 @@ activityRouter.delete("/", async (req, res) => {
       ],
     },
     { _id: 1 }
-  );
+  ).lean();
   const dismissedIds = messages.map((message) => `message:${message._id.toString()}`);
   const updates = [
     ActivityEvent.deleteMany({ recipient: me._id }),
@@ -105,15 +115,8 @@ activityRouter.get("/", async (req, res) => {
 async function getActivityItems(me) {
   const since = new Date(Date.now() - ACTIVITY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
-  const visible = await Channel.find(
-    { isArchived: { $ne: true }, $or: [{ type: "public" }, { members: me._id }] },
-    { _id: 1, name: 1, type: 1, members: 1 }
-  );
+  const { visible, visibleChanIds, memberChanIds } = await activityChannels(me._id);
   const chanMap = new Map(visible.map((c) => [c._id.toString(), c]));
-  const memberChanIds = visible
-    .filter((c) => c.members.some((m) => m.equals(me._id)))
-    .map((c) => c._id);
-  const visibleChanIds = visible.map((c) => c._id);
   const dismissedMessageIds = (me.dismissedActivityIds || [])
     .filter((key) => key.startsWith("message:"))
     .map((key) => key.slice("message:".length))
@@ -132,7 +135,7 @@ async function getActivityItems(me) {
   })
     .sort({ createdAt: -1 })
     .limit(200)
-    .populate("author");
+    .populate("author", PUBLIC_USER_FIELDS);
 
   // Preserve historical read state using the frozen pre-upgrade markers.
   // New channel/thread read timestamps never clear activity implicitly.
@@ -196,7 +199,7 @@ async function getActivityItems(me) {
   const events = await ActivityEvent.find({ recipient: me._id, createdAt: { $gte: since } })
     .sort({ createdAt: -1 })
     .limit(100)
-    .populate("actor");
+    .populate("actor", PUBLIC_USER_FIELDS);
   // A removal from a private channel means the channel is no longer in the
   // normal visible set, but the removal event itself must remain readable.
   const eventChannelIds = events
@@ -206,14 +209,14 @@ async function getActivityItems(me) {
   if (eventChannelIds.length) {
     const eventChannels = await Channel.find(
       { _id: { $in: eventChannelIds } },
-      { _id: 1, name: 1, type: 1, members: 1 }
-    );
+      { _id: 1, name: 1, type: 1 }
+    ).lean();
     for (const c of eventChannels) chanMap.set(c._id.toString(), c);
   }
   const reactedMsgs = await Message.find(
     { _id: { $in: events.filter((e) => e.type === "reaction").map((e) => e.message) } },
     { body: 1, channel: 1, parentId: 1 }
-  );
+  ).lean();
   const reactedMap = new Map(reactedMsgs.map((m) => [m._id.toString(), m]));
   const seenAt = me.activityReadBaseline.seenAt ? new Date(me.activityReadBaseline.seenAt) : null;
   const eventItems = events

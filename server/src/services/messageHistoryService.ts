@@ -1,3 +1,4 @@
+import { PUBLIC_USER_FIELDS } from "../models/User.js";
 import { Message } from "../models/Message.js";
 
 export type MessageHistoryActor = string | { toString(): string };
@@ -21,18 +22,18 @@ export async function queryChannelHistory({ channelId, limit, before, around, fo
 
   let docs;
   if (around) {
-    const target = await Message.findOne({ _id: around, ...base });
+    const target = await Message.findOne({ _id: around, ...base }).select("createdAt").lean();
     if (!target) return null;
     const half = Math.floor(limit / 2);
     const [olderOrEqual, newer] = await Promise.all([
       Message.find({ ...base, createdAt: { $lte: target.createdAt } })
         .sort({ createdAt: -1 })
         .limit(half + 1)
-        .populate("author"),
+        .populate("author", PUBLIC_USER_FIELDS),
       Message.find({ ...base, createdAt: { $gt: target.createdAt } })
         .sort({ createdAt: -1 })
         .limit(half)
-        .populate("author"),
+        .populate("author", PUBLIC_USER_FIELDS),
     ]);
     docs = [...newer, ...olderOrEqual];
   } else {
@@ -41,7 +42,7 @@ export async function queryChannelHistory({ channelId, limit, before, around, fo
     docs = await Message.find(query)
       .sort({ createdAt: -1 })
       .limit(limit)
-      .populate("author");
+      .populate("author", PUBLIC_USER_FIELDS);
   }
 
   if (!includeReplyStats) return { docs, statMap: new Map() };

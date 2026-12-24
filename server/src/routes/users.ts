@@ -1,7 +1,7 @@
 import { claimAnnualCelebration, parseCalendarDay, readCelebrationClaim } from "../lib/annualCelebration.js";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { ageOnDate, canUseEchoPassword, isBirthDate, isBirthday, organizationTenureYears } from "../models/User.js";
+import { PUBLIC_USER_FIELDS, publicUser, ageOnDate, canUseEchoPassword, isBirthDate, isBirthday, organizationTenureYears } from "../models/User.js";
 import { Channel } from "../models/Channel.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { signToken, signApiToken } from "../auth.js";
@@ -102,19 +102,19 @@ usersRouter.get("/", async (req, res) => {
   const page = Number(pageText);
   const limit = Math.max(1, Math.min(Number(limitText) || 100, 200));
   const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
-  const docs = await listDirectoryUsers({ skip: page * limit, limit: limit + 1, query });
+  const docs = await listDirectoryUsers({ skip: page * limit, limit: limit + 1, query }).select(PUBLIC_USER_FIELDS).lean();
   const hasMore = docs.length > limit;
   const users = docs.slice(0, limit);
   // Keep the signed-in user discoverable even when a large directory pushes
   // them past the autocomplete limit.
   if (page === 0 && !query && !users.some((user) => user._id.equals(req.user._id))) {
-    const currentUser = await findUserById(req.user._id);
+    const currentUser = await findUserById(req.user._id).select(PUBLIC_USER_FIELDS).lean();
     if (currentUser && currentUser.username !== "system") users.push(currentUser);
   }
   const aliases = await aliasesByUserId(users.map((u) => u._id));
   res.json({
     users: users.map((u) => ({
-      ...u.toPublicJSON(),
+      ...publicUser(u),
       aliases: aliases.get(u._id.toString()) || [],
     })),
     page,
