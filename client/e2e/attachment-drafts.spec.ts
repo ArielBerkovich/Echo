@@ -463,8 +463,12 @@ test.describe("attachment drafts", () => {
 
       await channelRow(page, "general").click();
       await expect(page.getByTestId("channel-error")).toContainText(SERVER_ERROR);
-      await expect(composer.pending).toHaveCount(0);
+      await expect(composer.pending).toHaveCount(1);
       await expect(composer.send).toBeDisabled();
+      await composer.pending.getByRole("button", { name: /Try again/ }).click();
+      await expect(composer.send).toBeEnabled();
+      await expect(composer.files).toHaveText(textFile.name);
+      await expect(page.getByTestId("channel-error")).toHaveCount(0);
     });
 
     test("reports a failed upload when its thread is reopened", async ({ page }) => {
@@ -497,6 +501,8 @@ test.describe("attachment drafts", () => {
       threadLoad.release();
       await expect(messageById(panel, fixture.messages.threadReply.id)).toBeVisible();
       await expect(panel.locator(".error")).toContainText(SERVER_ERROR);
+      await expect(thread.pending.getByRole("button", { name: /Try again/ })).toBeVisible();
+      await thread.remove.click();
       await expect(thread.pending).toHaveCount(0);
     });
   });
@@ -572,7 +578,9 @@ test.describe("attachment drafts", () => {
       await composer.send.click();
       await expect.poll(retry.attempts).toBe(1);
       await channelRow(page, fixture.projectChannel.name).click();
+      await expect(page.getByTestId("channel-title")).toContainText(fixture.projectChannel.name);
       await channelRow(page, "general").click();
+      await expect(page.getByTestId("channel-title")).toContainText("general");
       await expect(composer.editor).toHaveText(draft);
       await expect(composer.files).toHaveText(textFile.name);
       await expect(composer.send).toBeDisabled();
@@ -586,7 +594,9 @@ test.describe("attachment drafts", () => {
       await expect(messageByText(page, draft)).toHaveCount(1);
       await expect(messageByText(page, draft)).toContainText(textFile.name);
       await channelRow(page, fixture.projectChannel.name).click();
+      await expect(page.getByTestId("channel-title")).toContainText(fixture.projectChannel.name);
       await channelRow(page, "general").click();
+      await expect(page.getByTestId("channel-title")).toContainText("general");
       await expect(composer.send).toBeDisabled();
       await expect(composer.files).toHaveText(textFile.name);
       retry.acknowledgeRetry();

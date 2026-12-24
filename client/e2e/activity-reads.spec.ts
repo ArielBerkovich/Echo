@@ -275,3 +275,40 @@ test("channel notices become read when viewed and lost access removes message ac
   await page.goto("/activity");
   await expect.poll(async () => (await getNotices()).find((item) => item.kind === "channel_remove")?.unread).toBe(false);
 });
+
+test("sidebar follows edits and deletions of unread messages", async ({ page }) => {
+  await page.goto("/channels/general");
+  const row = page.getByTestId(`channel-row-${channel.name}`);
+  await expect(row).toBeVisible();
+  const source = await message(page, "Ordinary update");
+  await expect(row.locator(".unread-dot")).toBeVisible();
+  const edit = (body) => socketAction(page, fixture.bob.token, "message:edit", { messageId: source.id, body });
+  await edit(`Update for @${fixture.alice.username}`);
+  await expect(row.locator(".mention-total")).toHaveText("@1");
+  await edit("Updated without a mention");
+  await expect(row.locator(".unread-dot")).toBeVisible();
+  await socketAction(page, fixture.bob.token, "message:delete", { messageId: source.id });
+  await expect(row).not.toHaveClass(/unread/);
+});
+
+test("a hidden channel stays unread until the tab becomes visible", async ({ page }) => {
+  const path = `/channels/${channel.name}`;
+  const row = page.getByTestId(`channel-row-${channel.name}`);
+  await page.goto(path);
+  await expect(page.getByTestId("channel-title")).toContainText(channel.name);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await message(page);
+  await expect(row.locator(".mention-total")).toHaveText("@1");
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(row).not.toHaveClass(/unread/);
+  await expect.poll(async () => {
+    const { channels } = await requestAsToken(page, fixture.alice.token, "/channels");
+    return channels.find((c) => c.id === channel.id).unreadMentions;
+  }).toBe(0);
+});

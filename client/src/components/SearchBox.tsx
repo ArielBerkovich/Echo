@@ -118,7 +118,7 @@ const SearchBox = forwardRef(function SearchBox(
     onQuickAction,
     onSearchMessages,
     activeConversationId = null,
-    hasMessageSearch = false,
+    submittedQuery = null,
     variant = "default",
   },
   ref
@@ -139,7 +139,14 @@ const SearchBox = forwardRef(function SearchBox(
     })[action.id] || action.label,
   })), [t]);
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(submittedQuery || "");
+  const hasMessageSearch = !!submittedQuery;
+  useEffect(() => {
+    if (!submittedQuery) return;
+    setQuery(submittedQuery);
+    setCaret(submittedQuery.length);
+    setOpen(false);
+  }, [submittedQuery]);
   const [caret, setCaret] = useState(0);
   const [activeIdx, setActiveIdx] = useState(0);
   const [remoteChannels, setRemoteChannels] = useState([]);

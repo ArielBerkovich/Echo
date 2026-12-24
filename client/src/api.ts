@@ -228,11 +228,28 @@ async function download(path, errorLabel) {
 
 // Multipart upload (kept separate from `request` so the browser sets the
 // multipart boundary itself — don't add a Content-Type header here).
-async function uploadFiles(files) {
+async function uploadFiles(files, onProgress = null) {
   const form = new FormData();
   for (const f of files) form.append("files", f);
 
-  return requestMultipart("/uploads", form, "Upload");
+  if (!onProgress) return requestMultipart("/uploads", form, "Upload");
+
+  // Fetch does not provide upload progress. One multipart request covers the batch.
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", apiUrl("/uploads"));
+    xhr.withCredentials = true;
+    for (const [name, value] of Object.entries(authHeaders())) xhr.setRequestHeader(name, String(value));
+    xhr.upload.onprogress = ({ loaded, total, lengthComputable }) => {
+      if (lengthComputable && total) onProgress(Math.floor(loaded * 100 / total));
+    };
+    xhr.onerror = xhr.onabort = () => reject(unreachableError());
+    xhr.onload = () => {
+      const response = new Response(xhr.responseText || null, { status: xhr.status });
+      parseResponse(response, "Upload", "/uploads").then(resolve, reject);
+    };
+    xhr.send(form);
+  });
 }
 
 // Register a custom emoji (multipart: name + image/GIF file).

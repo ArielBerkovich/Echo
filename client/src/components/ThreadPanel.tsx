@@ -378,6 +378,23 @@ export default function ThreadPanel({
   }
 
   const messages = [rootMsg, ...replies];
+  const [expandedRoot, setExpandedRoot] = useState(null);
+  const [longRoot, setLongRoot] = useState(false);
+  useLayoutEffect(() => {
+    const body = bodyInnerRef.current?.querySelector(":scope > .message:first-child .body.markdown");
+    if (!body || rootDeleted || rootMsg.card || body.querySelector("button, input, textarea, select")) {
+      setLongRoot(false);
+      return;
+    }
+    // Measure rendered text so line wrapping, zoom and panel width are respected.
+    const measure = () => setLongRoot(body.scrollHeight > 3 * parseFloat(getComputedStyle(body).lineHeight) + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    if (body.firstElementChild) observer.observe(body.firstElementChild);
+    return () => observer.disconnect();
+  }, [root.id, rootMsg.body, rootMsg.card, rootDeleted]);
+  const collapsed = longRoot && expandedRoot !== root.id;
 
   return (
     <aside
@@ -393,6 +410,7 @@ export default function ThreadPanel({
       <header className="thread-header" data-testid="thread-header">
         <div className="thread-heading">
           <span className="thread-title">{t("thread")}</span>
+          {channel.type !== "dm" && <bdi className="thread-channel">#{channel.name}</bdi>}
         </div>
         <div className="thread-header-actions">
           {onBackToSummary && <button type="button" className="thread-summary-return" data-testid="thread-back-to-summary" onClick={onBackToSummary}>
@@ -417,7 +435,7 @@ export default function ThreadPanel({
 
       <div className="thread-messages-shell">
       <div ref={scrollerRef} className="thread-body" data-testid="thread-body" onScroll={onBodyScroll} onMouseLeave={() => { if (!menuFor) setActionsFor(null); }}>
-        <div ref={bodyInnerRef}>
+        <div ref={bodyInnerRef} className={collapsed ? "compact-root" : undefined}>
           {messages.map((m, index) => {
             // Threads show complete metadata for every message, including replies.
             return (
@@ -489,6 +507,12 @@ export default function ThreadPanel({
                 canPin={canPin}
                 canQuote={channel.type === "dm"}
               />}
+              {index === 0 && longRoot && (
+                <button type="button" className="thread-root-toggle" aria-expanded={!collapsed}
+                  onClick={() => setExpandedRoot(collapsed ? root.id : null)}>
+                  {t(collapsed ? "expandParent" : "collapseParent")}
+                </button>
+              )}
               {index === 0 && (
                 <div className="thread-divider" data-testid="thread-reply-count">
                   <span dir={direction}>{replies.length === 1 ? t("oneReply") : t("replyCount").replace("{count}", String(replies.length))}</span>

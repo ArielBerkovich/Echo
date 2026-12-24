@@ -1,6 +1,9 @@
 import HonorsNameMarker from "./HonorsNameMarker.js";
 import { useMemo, useState } from "react";
-import { CheckCircle2Icon, ChevronDownIcon, HashIcon, ListFilterIcon, LockKeyholeIcon, MailOpenIcon, MessageCircleIcon, SquarePenIcon, StarIcon } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../api.js";
+import { queryKeys } from "../lib/queryClient.js";
+import { BellOffIcon, CheckCircle2Icon, ChevronDownIcon, HashIcon, ListFilterIcon, LockKeyholeIcon, MailOpenIcon, MessageCircleIcon, SquarePenIcon, StarIcon } from "lucide-react";
 import Avatar, { GroupAvatar } from "./Avatar.js";
 import BirthdayStatus from "./BirthdayStatus.js";
 import { relativeTime } from "../lib/time.js";
@@ -125,6 +128,24 @@ export default function Sidebar({
   customEmojis = [],
 }) {
   const { t } = useI18n();
+  const { data: settings } = useQuery({ queryKey: queryKeys.notificationSettings, queryFn: api.getNotificationSettings });
+  function indicators(conversation, showUnread = true) {
+    const { id, unread, unreadMentions } = conversation;
+    const muted = settings?.conversations?.[id] === "mute";
+    if (!muted && !(showUnread && unread)) return null;
+    return (
+      <span className="conversation-signals">
+        {muted && <BellOffIcon size={14} role="img" aria-label={t("notificationsMuted")} />}
+        {showUnread && unread > 0 && (
+          <span role="img" aria-label={t("unreadCount").replace("{count}", unread) +
+            (unreadMentions ? ", " + t("directMentionCount").replace("{count}", unreadMentions) : "")}
+            className={unreadMentions ? "mention-total" : "unread-dot"}>
+            {unreadMentions ? `@${unreadMentions > 99 ? "99+" : unreadMentions}` : null}
+          </span>
+        )}
+      </span>
+    );
+  }
   const dmsOnly = mode === "dms";
   const filterKey = dmsOnly ? "dms" : "home";
   const [filters, setFilters] = useState({ home: "", dms: "" });
@@ -199,6 +220,7 @@ export default function Sidebar({
             {people.length === 1 && <BirthdayStatus birthday={people[0].birthday} iconOnly />}
               {people.length === 1 && <HonorsNameMarker userId={people[0].id} />}
           </span>
+          {indicators(conv)}
         </button>
         <button
           className={`dm-remove ${isStarred ? "reserved" : ""}`}
@@ -242,7 +264,7 @@ export default function Sidebar({
           onFocus={() => onPrefetchChannel?.(c.id)}
         >
           <span className="ch-mark">{c.type === "app" ? "▣" : c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
-          <span className="ci-name">{c.name}</span>
+          <span className="ci-name">{c.name}</span>{indicators(c)}
         </button>
       ))}
       {showStarred && starredDms.map(renderDmRow)}
@@ -366,7 +388,8 @@ export default function Sidebar({
                         {people.length === 1 && <BirthdayStatus birthday={people[0].birthday} iconOnly />}
               {people.length === 1 && <HonorsNameMarker userId={people[0].id} />}
                       </span>
-                      {unread && <span className="unread-badge">{conv.unread > 99 ? "99+" : conv.unread}</span>}
+                      {indicators(conv, !!conv.unreadMentions)}
+                      {unread && !conv.unreadMentions && <span className="unread-badge" aria-label={t("unreadCount").replace("{count}", conv.unread)}>{conv.unread > 99 ? "99+" : conv.unread}</span>}
                       <span className="dm-time">{relativeTime(conv.lastAt)}</span>
                     </div>
                     <div className="dm-preview" dir="auto">
@@ -419,7 +442,7 @@ export default function Sidebar({
                 onFocus={() => onPrefetchChannel?.(c.id)}
               >
                 <span className="ch-mark">{c.type === "app" ? "▣" : c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
-                <span className="ci-name">{c.name}</span>
+                <span className="ci-name">{c.name}</span>{indicators(c)}
               </button>
             ))}
           {showChannels && shownChannels.length === 0 && (

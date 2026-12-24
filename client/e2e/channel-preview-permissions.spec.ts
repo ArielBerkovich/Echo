@@ -82,9 +82,11 @@ test("public channel previews are read-only until the user joins", async ({ page
     await expect(bobPage.getByTestId("members-panel")).toContainText(channelMembers[0].displayName);
     await bobPage.getByRole("button", { name: "Close members" }).click();
 
+    await bobPage.getByTestId("channel-more").click();
     await bobPage.getByTestId("channel-pinned").click();
     await expect(bobPage.getByTestId("pinned-panel")).toBeVisible();
     await expect(bobPage.getByTestId(`pinned-${root.id}-unpin`)).toHaveCount(0);
+    await bobPage.getByTestId("channel-more").click();
     await bobPage.getByTestId("channel-pinned").click();
 
     await bobPage.getByTestId(`message-${root.id}-reply-count`).click();

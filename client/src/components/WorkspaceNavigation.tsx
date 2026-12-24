@@ -161,7 +161,7 @@ export default function WorkspaceNavigation({
             onQuickAction={search.onQuickAction}
             onSearchMessages={search.onSearchMessages}
             activeConversationId={search.activeConversationId}
-            hasMessageSearch={search.hasMessageSearch}
+            submittedQuery={search.submittedQuery}
           />
           <div className="workspace-search-tools">
             <button

@@ -279,6 +279,7 @@ test("keeps composer dialogs and popovers on the chat palette across themes", as
   await expectNeutralAccent(displayNameDialog);
   await page.keyboard.press("Escape");
 
+  await page.getByTestId("composer-formatting").click();
   await page.getByTestId("composer-link").click();
   const linkModal = page.locator(".modal.link-modal");
   await expect(linkModal).toBeVisible();
@@ -660,6 +661,7 @@ test("turns existing composer text into a list item", async ({ page }) => {
   await page.goto("/");
   const editor = page.getByTestId("composer-editor").first();
   await editor.fill("Regular text");
+  await page.getByTestId("composer-formatting").click();
   await page.getByTitle("Bulleted list").first().click();
   await page.keyboard.type("List item");
   await expect(editor.locator(":scope > p")).toHaveCount(0);

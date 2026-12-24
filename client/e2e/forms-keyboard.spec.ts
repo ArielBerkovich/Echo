@@ -112,7 +112,8 @@ test.describe("post-login forms are keyboard operable", () => {
 
   test("Escape closes a modal before the channel panel behind it", async ({ page }) => {
     await page.goto(`/channels/${encodeURIComponent(fixture.generalChannel.name)}`);
-    await page.getByRole("button", { name: "Pinned messages" }).click();
+    await page.getByTestId("channel-more").click();
+    await page.getByTestId("channel-pinned").click();
     const pinned = page.getByTestId("pinned-panel");
     await expect(pinned).toBeVisible();
 

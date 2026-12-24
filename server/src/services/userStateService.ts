@@ -29,9 +29,10 @@ export async function markRead({ userId, channelId, threadId = null }: {
   const thread = threadId || null;
   await Read.updateOne(
     { user: userId, channel: channelId, thread },
-    { $set: { lastReadAt: new Date() } },
+    { $max: { lastReadAt: new Date() } },
     { upsert: true },
   );
+  if (!thread) emitToUser(String(userId), "conversation:read", { channelId: String(channelId) });
   return { thread };
 }
 

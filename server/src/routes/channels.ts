@@ -1,3 +1,4 @@
+import { unreadByConversation } from "../services/conversationService.js";
 import { getAISettings } from "../services/aiSettings.js";
 import { summarizeThreadDiscussion } from "../services/threadSummaryService.js";
 import { Router } from "express";
@@ -52,23 +53,9 @@ async function logSystem(channelId, authorId, body) {
   return msg;
 }
 
-// Attach an `unread` count (messages from others since the user last read) to
-// each channel doc, returning plain public objects.
 async function withUnread(channels, userId) {
-  if (channels.length === 0) return [];
-  const ids = channels.map((c) => c._id);
-  const reads = await Read.find({ user: userId, channel: { $in: ids }, thread: null });
-  const readMap = new Map(reads.map((r) => [r.channel.toString(), r.lastReadAt]));
-
-  // One aggregation for all channels: count messages from others newer than
-  // each channel's last-read time (instead of a countDocuments per channel).
-  const counts = await Message.aggregate([
-    { $match: { kind: { $ne: "system" }, $or: ids.map((id) => ({ channel: id, author: { $ne: userId }, createdAt: { $gt: readMap.get(id.toString()) || new Date(0) } })) } },
-    { $group: { _id: "$channel", unread: { $sum: 1 } } },
-  ]);
-  const countMap = new Map(counts.map((c) => [c._id.toString(), c.unread]));
-
-  return channels.map((c) => ({ ...c.toPublicJSON(), unread: countMap.get(c._id.toString()) || 0 }));
+  const counts = await unreadByConversation(channels.map((channel) => channel._id), userId);
+  return channels.map((channel) => ({ ...channel.toPublicJSON(), ...counts.get(String(channel._id)) }));
 }
 import { config } from "../config.js";
 import { requireAuth } from "../middleware/requireAuth.js";

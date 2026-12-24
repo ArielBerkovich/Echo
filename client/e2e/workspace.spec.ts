@@ -514,7 +514,7 @@ test("keeps channel header actions inside the header when pinned panel is open",
   await page.getByText(fixture.projectChannel.name, { exact: true }).click();
   await expect(page.getByTestId("channel-topic")).toHaveCSS("text-align", "left");
 
-  for (const testId of ["channel-pinned", "channel-files", "channel-search", "channel-members"]) {
+  for (const testId of ["channel-search", "channel-more"]) {
     const action = page.getByTestId(testId);
     const buttonBox = await action.boundingBox();
     const iconBox = await action.locator("svg").boundingBox();
@@ -524,23 +524,27 @@ test("keeps channel header actions inside the header when pinned panel is open",
     expect(iconBox.y + iconBox.height / 2).toBeCloseTo(buttonBox.y + buttonBox.height / 2, 0);
   }
 
-  await page.getByTestId("channel-files").hover();
-  const filesTooltip = page.locator(".echo-tooltip");
-  await expect(filesTooltip).toBeVisible();
-  const filesButtonBox = await page.getByTestId("channel-files").boundingBox();
-  const filesTooltipBox = await filesTooltip.boundingBox();
-  expect(filesTooltipBox.x + filesTooltipBox.width / 2).toBeCloseTo(filesButtonBox.x + filesButtonBox.width / 2, 0);
-  expect(filesTooltipBox.y + filesTooltipBox.height).toBeLessThanOrEqual(filesButtonBox.y);
-  await page.mouse.move(0, 0);
+  const search = await page.getByTestId("channel-search").locator("svg").boundingBox();
+  const members = await page.getByTestId("channel-members").locator("svg").boundingBox();
+  expect(members.x - search.x - search.width).toBeLessThanOrEqual(16);
+  const more = page.getByTestId("channel-more");
+  await expect(more).toHaveAccessibleName("More channel actions");
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("channel-files")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("channel-files")).toBeHidden();
+  await expect(more).toBeFocused();
 
-  await page.getByRole("button", { name: "Pinned messages" }).click();
+  await page.getByTestId("channel-more").click();
+  await page.getByTestId("channel-pinned").click();
 
   await expect(page.getByTestId("pinned-panel")).toBeVisible();
   const header = await page.getByTestId("channel-header").boundingBox();
   const pinnedHeader = await page.getByTestId("pinned-panel").locator(".panel-header").boundingBox();
   expect(pinnedHeader.y).toBe(header.y);
   expect(pinnedHeader.height).toBe(header.height);
-  const lastRoutineAction = await page.getByTestId("channel-members").boundingBox();
+  const lastRoutineAction = await page.getByTestId("channel-more").boundingBox();
   const bounds = {
     headerRight: header.x + header.width,
     lastActionRight: lastRoutineAction.x + lastRoutineAction.width,
@@ -559,6 +563,7 @@ test("keeps channel header actions inside the header when pinned panel is open",
   expect(membersHeader.height).toBe(header.height);
   await page.getByTestId("members-panel").getByRole("button", { name: "Close members" }).click();
 
+  await page.getByTestId("channel-more").click();
   await page.getByTestId("channel-files").click();
   await expect(page.getByTestId("files-panel")).toBeVisible();
   const filesHeader = await page.getByTestId("files-panel").locator(".panel-header").boundingBox();
@@ -577,7 +582,7 @@ test("aligns thread chrome with the conversation and labels replies clearly", as
 
   const thread = page.getByTestId("thread-panel");
   await expect(thread).toBeVisible();
-  await expect(thread.getByTestId("thread-context")).toHaveCount(0);
+  await expect(thread.locator(".thread-channel")).toHaveText("#" + fixture.projectChannel.name);
   await expect(thread.getByTestId("composer-editor")).toHaveAttribute(
     "data-placeholder",
     "Reply to thread…"
@@ -750,6 +755,7 @@ test("pastes multiple lines into the active code block", async ({ page }) => {
   await page.goto("/");
   const editor = page.getByTestId("composer-editor");
   await editor.click();
+  await page.getByTestId("composer-formatting").click();
   await page.getByTitle("Code block").click();
   await page.keyboard.type("const first = 1;");
   await page.evaluate((text) => {
@@ -793,6 +799,7 @@ test("pastes raw Markdown into a Markdown section and renders it when sent", asy
   await page.goto("/");
   const marker = `Markdown section ${Date.now()}`;
   const source = `# ${marker}\n\n<name> and **bold** with <u>underline</u>`;
+  await page.getByTestId("composer-formatting").click();
   await page.getByTestId("composer-markdown-section").click();
   const section = page.getByTestId("composer-editor").locator("pre[data-markdown-section]");
   await expect(section).toBeVisible();
@@ -980,6 +987,7 @@ test("uses Enter for new list items and Shift+Enter for list line breaks", async
   await expect(editor).toBeVisible();
 
   await editor.click();
+  await page.getByTestId("composer-formatting").click();
   await page.getByTitle("Bulleted list").click();
   await page.keyboard.type("List item one");
   await page.keyboard.press("Enter");
@@ -1002,6 +1010,7 @@ test("turns the current composer line into a list item", async ({ page }) => {
   const editor = page.getByTestId("composer-editor");
   await expect(editor).toBeVisible();
 
+  await page.getByTestId("composer-formatting").click();
   for (const [title, listSelector] of [["Ordered list", "ol"], ["Bulleted list", "ul"]]) {
     await editor.fill("Regular text");
     await page.getByTitle(title).click();
@@ -1026,6 +1035,7 @@ test("starts a list on the new line after a manual line break", async ({ page })
   const editor = page.getByTestId("composer-editor");
   await expect(editor).toBeVisible();
 
+  await page.getByTestId("composer-formatting").click();
   for (const [title, listSelector] of [["Ordered list", "ol"], ["Bulleted list", "ul"]]) {
     await editor.fill("Plain text");
     await editor.press("Shift+Enter");
@@ -1097,6 +1107,7 @@ test("uses Shift+Enter for code newlines and Enter to exit the block", async ({ 
   await expect(editor).toBeVisible();
 
   await editor.click();
+  await page.getByTestId("composer-formatting").click();
   await page.getByTitle("Code block").click();
   await page.keyboard.type("const value = 1;");
   await page.keyboard.down("Shift");
@@ -1117,6 +1128,13 @@ test("updates composer formatting buttons immediately", async ({ page }) => {
   const editor = page.getByTestId("composer-editor");
   await editor.click();
 
+  const toggle = page.getByTestId("composer-formatting");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await editor.click();
   for (const testId of ["composer-bold", "composer-italic", "composer-strikethrough", "composer-blockquote", "composer-code", "composer-code-block"]) {
     const button = page.getByTestId(testId);
     await button.click();
@@ -1131,6 +1149,7 @@ test("uses an empty quoted line to exit a blockquote", async ({ page }) => {
 
   const editor = page.getByTestId("composer-editor");
   await editor.click();
+  await page.getByTestId("composer-formatting").click();
   await page.getByTitle("Blockquote").click();
   await page.keyboard.type("Quoted text");
   await page.keyboard.press("Enter");

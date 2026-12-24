@@ -158,6 +158,7 @@ export function useRealtime({
       retryDelay = 1000;
       hasConnected = true;
       if (needsRecovery) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.notificationSettings });
         needsRecovery = false;
         recover();
       } else {
@@ -334,7 +335,14 @@ export function useRealtime({
     const mentionRe = new RegExp(`@${escaped}\\b`, "i");
     const socket = getSocket();
 
+    // Replayed socket deliveries must not increment counts or notify twice.
+    const recentMessages = new Set<string>();
     const onMessage = (msg) => {
+      if (msg.id) {
+        if (recentMessages.has(msg.id)) return;
+        recentMessages.add(msg.id);
+        if (recentMessages.size > 512) recentMessages.delete(recentMessages.values().next().value);
+      }
       const mine = msg.author?.id === user.id;
       const active = activeRef.current;
       const viewingHere = !!active && msg.channelId === active.id && !document.hidden;
@@ -359,10 +367,16 @@ export function useRealtime({
         return { ...history, messages };
       });
 
+      const newUnread = msg.kind !== "system" && !mine && !viewingHere;
+      const mentionDelta = msg.mentionedUserIds?.includes(user.id) ? 1 : 0;
       // Channel sidebar: bump unread locally (no refetch).
-      if (inChannels && msg.kind !== "system" && !mine && !viewingHere) {
+      if (inChannels && newUnread) {
         setChannels((prev) =>
-          prev.map((c) => (c.id === msg.channelId ? { ...c, unread: (c.unread || 0) + 1 } : c))
+          prev.map((c) => (c.id === msg.channelId ? {
+            ...c,
+            unread: (c.unread || 0) + 1,
+            unreadMentions: (c.unreadMentions || 0) + mentionDelta,
+          } : c))
         );
       }
 
@@ -377,7 +391,8 @@ export function useRealtime({
             lastAt: msg.createdAt,
             lastBody: msg.body,
             lastFromMe: mine,
-            unread: mine || viewingHere ? d.unread || 0 : (d.unread || 0) + 1,
+            unread: (d.unread || 0) + Number(newUnread),
+            unreadMentions: (d.unreadMentions || 0) + (newUnread ? mentionDelta : 0),
           };
           return [updated, ...prev.filter((_, idx) => idx !== i)];
         });
@@ -460,6 +475,23 @@ export function useRealtime({
     };
     socket.on("message:new", onMessage);
 
+    // Edits, deletes and reads on another device can change historical counts.
+    // Coalesce bursts and skip conversations without an outstanding badge.
+    let channelsTimer, dmsTimer;
+    const reconcileUnread = ({ channelId }) => {
+      if (!channelsTimer && channelsRef.current.some((c) => c.id === channelId && c.unread)) {
+        channelsTimer = setTimeout(() => { channelsTimer = null; refreshChannels(); }, 150);
+      }
+      if (!dmsTimer && dmsRef.current.some((d) => d.id === channelId && d.unread)) {
+        dmsTimer = setTimeout(() => { dmsTimer = null; refreshDms(); }, 150);
+      }
+    };
+    const refreshRules = () => queryClient.invalidateQueries({ queryKey: queryKeys.notificationSettings });
+    socket.on("message:update", reconcileUnread);
+    socket.on("message:deleted", reconcileUnread);
+    socket.on("conversation:read", reconcileUnread);
+    socket.on("notification-settings:changed", refreshRules);
+
     const onHonorsAward = ({ award } = {}) => {
       if (!award?.medal) return;
       const artwork = `data:image/svg+xml,${encodeURIComponent(award.medal.artwork || "")}`;
@@ -510,6 +542,12 @@ export function useRealtime({
 
     return () => {
       socket.off("message:new", onMessage);
+      clearTimeout(channelsTimer);
+      clearTimeout(dmsTimer);
+      socket.off("message:update", reconcileUnread);
+      socket.off("message:deleted", reconcileUnread);
+      socket.off("conversation:read", reconcileUnread);
+      socket.off("notification-settings:changed", refreshRules);
       socket.off("honors:award", onHonorsAward);
       socket.off("honors:recipients-changed", refreshHonorsRecipients);
       socket.off("honors:revoked", onHonorsRevoked);

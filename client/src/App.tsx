@@ -211,6 +211,11 @@ export default function App() {
   }, [workspace?.name]);
   const markReadAtRef = useRef({}); // channelId -> last markRead time (throttle)
   const markReadTimerRef = useRef({}); // channelId -> trailing markRead timer
+  useEffect(() => () => {
+    Object.values(markReadTimerRef.current).forEach(clearTimeout);
+    markReadTimerRef.current = {};
+    markReadAtRef.current = {};
+  }, [user?.id]);
   const restoredRef = useRef(false); // have we restored the saved location yet?
   const restoredUserRef = useRef(null);
   const navDuringRestoreRef = useRef(false); // user navigated before the initial restore finished
@@ -590,7 +595,7 @@ export default function App() {
   } =
     useRealtime({
       user,
-      activeChannel,
+      activeChannel: !searchQuery && (view === "home" || view === "dms") ? activeChannel : null,
       channels,
       dms,
       starredIds,
@@ -708,25 +713,30 @@ export default function App() {
   // Mark a conversation read: clear its unread locally (no refetch) and persist
   // the read marker, throttled so a busy channel doesn't write on every message.
   async function handleRead(channelId) {
-    setChannels((prev) => prev.map((c) => (c.id === channelId && c.unread ? { ...c, unread: 0 } : c)));
-    setDms((prev) => prev.map((d) => (d.id === channelId && d.unread ? { ...d, unread: 0 } : d)));
+    setChannels((prev) => prev.map((c) => (c.id === channelId && c.unread ? { ...c, unread: 0, unreadMentions: 0 } : c)));
+    setDms((prev) => prev.map((d) => (d.id === channelId && d.unread ? { ...d, unread: 0, unreadMentions: 0 } : d)));
+    async function persistRead() {
+      markReadTimerRef.current[channelId] = null;
+      markReadAtRef.current[channelId] = Date.now();
+      try {
+        await api.markRead(channelId);
+      } catch {
+        // Reconcile an optimistic clear if the server did not record the read.
+        refreshChannels();
+        refreshDms();
+      }
+    }
+    clearTimeout(markReadTimerRef.current[channelId]);
     const now = Date.now();
     const elapsed = now - (markReadAtRef.current[channelId] || 0);
     if (elapsed < 1500) {
-      clearTimeout(markReadTimerRef.current[channelId]);
       markReadTimerRef.current[channelId] = setTimeout(() => {
-        markReadTimerRef.current[channelId] = null;
-        markReadAtRef.current[channelId] = Date.now();
-        api.markRead(channelId).catch(() => {});
+        // Don't clear newer messages that arrived after the tab was hidden.
+        if (!document.hidden) void persistRead();
       }, 1500 - elapsed);
       return;
     }
-    markReadAtRef.current[channelId] = now;
-    try {
-      await api.markRead(channelId);
-    } catch {
-      /* ignore */
-    }
+    await persistRead();
   }
 
   // Restore the user's last view + conversation (or fall back to the first
@@ -1789,7 +1799,7 @@ export default function App() {
               onQuickAction: handleQuickAction,
               onSearchMessages: handleSearchMessages,
               activeConversationId: activeChannel?.id || null,
-              hasMessageSearch: Boolean(searchQuery),
+              submittedQuery: searchQuery,
             }}
           />
           </AppErrorBoundary>

@@ -109,6 +109,7 @@ searchRouter.get("/messages", async (req, res) => {
         onboarded: !!author.onboarded,
       } : null,
       body: m.body,
+      attachments: (m.attachments || []).map(({ name, size }) => ({ name, size })),
       createdAt: m.createdAt,
     };
   });

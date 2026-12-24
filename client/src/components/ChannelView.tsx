@@ -37,7 +37,7 @@ import { shouldGroupWithPreviousMessage } from "../lib/messageGrouping.js";
 import { appendReplyParticipant } from "../lib/replyParticipants.js";
 import { formatSize } from "../lib/format.js";
 import { useMarkdownRenderer } from "../lib/useMarkdownRenderer.js";
-import { ChevronsDownIcon, DownloadIcon, FileIcon, FileTextIcon, MessageSquareTextIcon, PaperclipIcon, SearchIcon, StarIcon, UserPlusIcon, UsersRoundIcon } from "lucide-react";
+import { MoreHorizontal, ChevronsDownIcon, DownloadIcon, FileIcon, FileTextIcon, MessageSquareTextIcon, PaperclipIcon, SearchIcon, StarIcon, UserPlusIcon, UsersRoundIcon } from "lucide-react";
 import { queryKeys } from "../lib/queryClient.js";
 import { useI18n } from "../lib/i18n.js";
 import ConversationNotificationButton from "./NotificationPreferences.js";
@@ -221,6 +221,15 @@ const ChannelView = forwardRef(function ChannelView({
   const jumpingRef = useRef(false); // a jump scroll is in flight — pause scroll-up pagination
   const jumpSettleRef = useRef(null); // timer that re-enables pagination after a jump lands
   const latestScrollFrameRef = useRef(null);
+  useEffect(() => {
+    if (!historyReady || !isMember) return;
+    const onVisibility = () => {
+      if (!document.hidden) onRead?.(channel.id);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [channel.id, historyReady, isMember, onRead]);
+
   const unreadScrollAppliedRef = useRef(false); // did we already anchor the current unread divider?
   const suppressGrowFollowRef = useRef(true); // while true, don't auto-follow until initial positioning settles
 
@@ -300,7 +309,7 @@ const ChannelView = forwardRef(function ChannelView({
           : null;
         setFirstUnreadId(firstUnread ? firstUnread.id : null);
         // Mark read only after we've captured the unread boundary.
-        onRead?.(channel.id);
+        if (!document.hidden && isMember) onRead?.(channel.id);
       })
       .catch((err) => !cancelled && setError(err.message))
       .finally(() => {
@@ -316,7 +325,6 @@ const ChannelView = forwardRef(function ChannelView({
     // whole session — they joined them on connect — so unread/notifications
     // keep working after navigating away. Only previews of non-member channels
     // get un-subscribed when closed.
-    const isPreview = channel.type !== "dm" && !(channel.members || []).includes(user.id);
 
     const updateTimelineForIncomingMessage = (msg) => {
       const scroller = scrollerRef.current;
@@ -374,7 +382,7 @@ const ChannelView = forwardRef(function ChannelView({
       // however, the conversation itself was being viewed and must not become
       // unread when we navigate away after a reply arrives.
       if ((!msg.parentId || msg.broadcastToChannel || channel.type === "dm") && msg.author?.id !== user.id) {
-        onRead?.(channel.id);
+        if (!document.hidden) onRead?.(channel.id);
       }
     };
     socket.on("message:new", onNew);
@@ -474,7 +482,7 @@ const ChannelView = forwardRef(function ChannelView({
 
     return () => {
       cancelled = true;
-      if (isPreview) socket.emit("channel:leave", channel.id);
+      if (!isMember) socket.emit("channel:leave", channel.id);
       socket.off("message:new", onNew);
       socket.off("message:reaction", onReaction);
       socket.off("message:survey", onSurvey);
@@ -505,6 +513,7 @@ const ChannelView = forwardRef(function ChannelView({
         if (cancelled) return;
         setMessages(messages);
         onCacheMessages?.(channel.id, messages);
+        if (!document.hidden && isMember) onRead?.(channel.id);
         setError(null);
       })
       .catch((error) => {
@@ -1160,7 +1169,7 @@ const ChannelView = forwardRef(function ChannelView({
           </button>
         </div>
       )}
-      <header className="channel-header" data-testid="channel-header">
+      <header className="channel-header conversation-header" data-testid="channel-header">
         {isDm ? (
           <>
             {(canToggleStarred || canToggleGroupDmStarred) && (
@@ -1249,24 +1258,6 @@ const ChannelView = forwardRef(function ChannelView({
             <div className="header-actions">
               {isMember && <ConversationNotificationButton channel={channel} onToast={onToast} />}
               <ChannelOptionButton
-                active={showPinned}
-                data-testid="channel-pinned"
-                onClick={openPinnedPanel}
-                title={t("viewPinnedMessages")}
-                label={t("viewPinnedMessages")}
-                aria-controls="pinned-panel"
-                icon={<PinIcon />}
-              />
-              <ChannelOptionButton
-                active={showFiles}
-                data-testid="channel-files"
-                title={t("viewFiles")}
-                label={`Files in #${channel.name}`}
-                aria-controls="conversation-files-panel"
-                onClick={openFilesPanel}
-                icon={<PaperclipIcon size={16} strokeWidth={1.8} />}
-              />
-              <ChannelOptionButton
                 className="channel-search-action"
                 data-testid="channel-search"
                 title={t("searchThisChannel")}
@@ -1286,6 +1277,7 @@ const ChannelView = forwardRef(function ChannelView({
                 onClick={openMembersPanel}
                 icon={<><UsersRoundIcon size={16} strokeWidth={1.8} /><span className="channel-members-count">{channelMemberCount}</span></>}
               />
+              <ChannelOverflow key={channel.id} onPins={openPinnedPanel} onFiles={openFilesPanel} active={showPinned || showFiles} />
             </div>
           </>
         )}
@@ -1894,5 +1886,43 @@ function FilesPanel({ files, loading, error, conversationLabel, onRetry, onClose
           ))}
       </div>
     </aside>
+  );
+}
+
+function ChannelOverflow({ onPins, onFiles, active }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event) => {
+      if (!ref.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open]);
+  return (
+    <div ref={ref} className="channel-overflow"
+      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+      onKeyDown={(e) => {
+        if (open && e.key === "Escape") {
+          e.stopPropagation();
+          setOpen(false);
+          ref.current?.querySelector("button")?.focus();
+        }
+      }}>
+      <ChannelOptionButton data-testid="channel-more" label={t("moreChannelActions")} title={t("moreChannelActions")}
+        active={active || open} aria-expanded={open} aria-controls={open ? "channel-options" : undefined} aria-pressed={undefined}
+        icon={<MoreHorizontal size={18} />} onClick={(event) => {
+          event.currentTarget.focus();
+          setOpen(!open);
+        }} />
+      {open && <div id="channel-options" className="channel-overflow-options">
+        <button type="button" data-testid="channel-pinned" aria-controls="pinned-panel"
+          onClick={() => { setOpen(false); onPins(); }}><PinIcon />{t("viewPinnedMessages")}</button>
+        <button type="button" data-testid="channel-files" aria-controls="conversation-files-panel"
+          onClick={() => { setOpen(false); onFiles(); }}><PaperclipIcon size={16} />{t("viewFiles")}</button>
+      </div>}
+    </div>
   );
 }

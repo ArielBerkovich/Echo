@@ -263,9 +263,12 @@ export function LightboxImage({ src, name, sender, onClose }) {
 
 function FileAttachment({ a }) {
   const src = useAuthUrl(a.url);
+  const { t } = useI18n();
+  const type = a.name?.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase() || a.contentType;
   return (
     <a
       className="att-file"
+      aria-label={`${t("downloadFile")} · ${a.name} · ${formatSize(a.size)}`}
       data-testid={`file-attachment-${a.key}`}
       href={src ? `${src}` : undefined}
       onClick={(e) => {
@@ -278,13 +281,16 @@ function FileAttachment({ a }) {
         link.click();
       }}
     >
-          <span className="att-file-icon">
+      <span className="att-file-icon">
         <FileIcon size={20} strokeWidth={1.5} />
       </span>
       <span className="att-file-info">
         <span className="att-file-name">{a.name}</span>
-        <span className="att-file-meta">{formatSize(a.size)}</span>
+        <span className="att-file-meta">
+          {[type, formatSize(a.size)].filter(Boolean).join(" · ")}
+        </span>
       </span>
+      <DownloadIcon className="attachment-download" size={17} aria-hidden="true" />
     </a>
   );
 }
