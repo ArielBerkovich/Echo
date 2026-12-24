@@ -42,7 +42,7 @@ test("shows sender details only on the first quick message in a channel", async 
   await expect(firstMessage.getByTestId(`message-${first.message.id}-avatar`)).toBeVisible();
   await expect(firstMessage.getByTestId(`message-${first.message.id}-author`)).toBeVisible();
   await expect(secondMessage).toHaveClass(/grouped/);
-  await expect(firstMessage).toHaveCSS("padding-top", "18px");
+  await expect(firstMessage).toHaveCSS("padding-top", "16px");
   await expect(firstMessage).toHaveCSS("padding-bottom", "1px");
   await expect(secondMessage).toHaveCSS("padding-top", "1px");
   await expect(secondMessage.getByTestId(`message-${second.message.id}-avatar`)).toHaveCount(0);

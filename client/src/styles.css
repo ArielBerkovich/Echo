@@ -16388,7 +16388,7 @@ html[data-mode="dark"] .hljs-class .hljs-title {
    flexible so the added navigation space does not create horizontal overflow. */
 @media (min-width: 1600px) {
   .workspace-frame {
-    grid-template-columns: 88px clamp(280px, 18vw, 340px) minmax(0, 1fr);
+    grid-template-columns: 88px clamp(288px, 18vw, 400px) minmax(0, 1fr);
   }
 
   .workspace-frame:has(.app-nav.no-sidebar) {
@@ -19448,3 +19448,131 @@ html[data-theme="calm"] .channel-list::-webkit-scrollbar-track {
   }
 }
 @keyframes echo-panel-enter { from { opacity: 0; } to { opacity: 1; } }
+
+/* Scale the reading surface with available desktop space. Keep narrow
+   windows compact and cap the scale on ultrawide displays. */
+@media (min-width: 1200px) {
+  .workspace-frame {
+    --workspace-scale: 1;
+    --reading-size: calc(clamp(16px, 7px + 0.74vw, 23px) * var(--workspace-scale));
+    --navigation-size: calc(clamp(15px, 10px + 0.42vw, 20px) * var(--workspace-scale));
+    --speaker-size: calc(clamp(36px, 20px + 1.25vw, 52px) * var(--workspace-scale));
+  }
+
+  .workspace-frame .message .body,
+  .workspace-frame .activity-item .body,
+  .workspace-frame .search-result .body,
+  .workspace-frame .composer-editor {
+    font-size: var(--reading-size);
+    line-height: 1.5;
+  }
+
+  /* Constrain prose without shrinking tables, code or interactive cards. */
+  .message .body.markdown > p {
+    max-inline-size: 85ch;
+  }
+
+  .workspace-frame .message .author,
+  .workspace-frame .channel-item,
+  .workspace-frame .dm-rich .dm-name {
+    font-size: var(--navigation-size);
+  }
+
+  .workspace-frame .message .time,
+  .workspace-frame .section-label {
+    font-size: clamp(12px, 7px + 0.36vw, 16px);
+  }
+
+  .workspace-frame .message .avatar-slot {
+    width: var(--speaker-size);
+  }
+
+  /* Avatar supplies inline defaults shared with smaller surfaces. */
+  .workspace-frame .message .avatar-slot .avatar {
+    width: var(--speaker-size) !important;
+    height: var(--speaker-size) !important;
+    font-size: calc(var(--speaker-size) * 0.4) !important;
+  }
+}
+
+@media (1200px <= width < 1600px) {
+  .workspace-frame {
+    --workspace-scale: 0.9;
+    grid-template-columns: 68px clamp(234px, 17.5vw, 260px) minmax(0, 1fr);
+  }
+
+  .workspace-frame .channel-header .ch-name {
+    font-size: 18px;
+  }
+
+  .workspace-frame .channel-item {
+    padding-block: 8px;
+  }
+
+  .messages-inner > .message + .message:not(.grouped) {
+    padding-top: 16px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .workspace-frame .channel-header .ch-name {
+    font-size: clamp(22px, 12px + 0.65vw, 28px);
+  }
+
+  .channel-header .header-actions button > svg,
+  .composer-actions .icon-btn > svg {
+    width: clamp(18px, 10px + 0.5vw, 23px);
+    height: auto;
+  }
+
+  .workspace-frame .composer-actions .aa {
+    font-size: var(--navigation-size);
+  }
+}
+
+/* Grow the workspace from Full HD to QHD, then hold at QHD sizes. */
+@media (min-width: 1920px) {
+  .workspace-frame {
+    --wide-step: clamp(0px, 0.625vw - 12px, 4px);
+    --reading-size: calc(23.32px + 1.87 * var(--wide-step));
+    --navigation-size: calc(19.8px + 1.65 * var(--wide-step));
+    --speaker-size: calc(48.4px + 5.5 * var(--wide-step));
+    --search-height: calc(54px + 4 * var(--wide-step));
+    grid-template-rows: var(--search-height) minmax(0, 1fr);
+    grid-template-columns: 88px min(18vw, 460px) minmax(0, 1fr);
+  }
+
+  .workspace-search { height: var(--search-height); }
+  .workspace-search .search-box-field { height: calc(var(--search-height) - 14px); }
+  .workspace-search .search-input-wrap,
+  .workspace-search .search-placeholder,
+  .workspace-search .search-box-field input.search-input,
+  .workspace-search .search-highlight {
+    font-size: calc(18px + var(--wide-step));
+    height: calc(22px + 2 * var(--wide-step));
+    line-height: calc(22px + 2 * var(--wide-step));
+  }
+
+  .workspace-frame .channel-header .ch-name { font-size: calc(24.5px + 2 * var(--wide-step)); }
+  .workspace-frame .message .time,
+  .workspace-frame .section-label { font-size: calc(14px + 1.25 * var(--wide-step)); }
+  .workspace-frame .channel-item { padding-block: calc(14px + var(--wide-step)); }
+  .workspace-frame .dm-item .dm-name { font-size: var(--navigation-size); }
+  .workspace-frame .sidebar-header .brand-sm { font-size: calc(20px + 1.5 * var(--wide-step)); }
+  .workspace-frame .message { gap: calc(12px + var(--wide-step)); }
+  .messages-inner > .message + .message:not(.grouped) {
+    padding-top: calc(19.8px + 1.65 * var(--wide-step));
+  }
+
+  .rail-top { width: calc(58px + 3 * var(--wide-step)); }
+  .rail-item {
+    width: calc(46px + 3 * var(--wide-step));
+    min-height: calc(46px + 3 * var(--wide-step));
+  }
+  .rail-icon svg {
+    width: calc(23px + 2 * var(--wide-step));
+    height: calc(23px + 2 * var(--wide-step));
+  }
+  .channel-header .header-actions button > svg,
+  .composer-actions .icon-btn > svg { width: calc(20px + 1.5 * var(--wide-step)); }
+}
