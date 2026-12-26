@@ -723,12 +723,8 @@ const ChannelView = forwardRef(function ChannelView({
   function loadOlder() {
     if (loadingOlderRef.current || !hasMoreOlderRef.current || messages.length === 0) return;
     const oldest = messages[0];
-    const scroller = scrollerRef.current;
     loadingOlderRef.current = true;
     setLoadingOlder(true);
-    pendingPrependRef.current = scroller
-      ? { prevHeight: scroller.scrollHeight, prevTop: scroller.scrollTop }
-      : null;
     api
       .getMessages(channel.id, { before: oldest.createdAt })
       .then(({ messages: older }) => {
@@ -737,11 +733,21 @@ const ChannelView = forwardRef(function ChannelView({
           pendingPrependRef.current = null;
           return;
         }
+        // Capture the current viewport only when history arrives. While the
+        // request is pending, live messages and user scrolling are independent.
+        const scroller = scrollerRef.current;
+        const position = scroller
+          ? { prevHeight: scroller.scrollHeight, prevTop: scroller.scrollTop }
+          : null;
         setMessages((prev) => {
           const have = new Set(prev.map((m) => m.id));
           const fresh = older.filter((m) => !have.has(m.id));
-          if (fresh.length === 0) hasMoreOlderRef.current = false;
-          const next = fresh.length ? [...fresh, ...prev] : prev;
+          if (!fresh.length) {
+            hasMoreOlderRef.current = false;
+            return prev;
+          }
+          pendingPrependRef.current = position;
+          const next = [...fresh, ...prev];
           onCacheMessages?.(channel.id, next);
           return next;
         });

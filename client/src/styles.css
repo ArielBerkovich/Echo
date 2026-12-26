@@ -6522,8 +6522,11 @@ html[data-interface-direction="rtl"] .composer-editor p.is-editor-empty:first-ch
 
 /* "Loading earlier messages…" indicator at the top during scroll-up paging */
 .older-loader {
+  /* Use the scroller's top gutter without shifting the reading position. */
+  position: absolute;
+  inset: 0 0 auto;
   text-align: center;
-  padding: 8px 0;
+  pointer-events: none;
   font-size: 12.5px;
   color: var(--muted);
 }
