@@ -1270,16 +1270,20 @@ test("keeps a multiline English quote reply outside the quote block", async ({ p
   await page.getByTestId(`message-${message.message.id}`).hover();
   await page.getByTestId(`message-${message.message.id}-quote`).click();
 
-  const composer = page.getByTestId("composer");
-  await composer.pressSequentially("first English line");
-  await composer.press("Enter");
-  await composer.pressSequentially("second English line");
+  const editor = page.getByTestId("composer-editor");
+  const quote = editor.locator("blockquote");
+  await expect(quote).toContainText("מאת Bob Builder:");
+  await expect(quote).toContainText(body);
+  await editor.pressSequentially("first English line");
+  await editor.press("Shift+Enter");
+  await editor.pressSequentially("second English line");
 
-  const quote = page.locator("blockquote").filter({ hasText: "מאת Bob Builder:" });
-  await expect(quote).toHaveCount(1);
   await expect(quote).not.toContainText("first English line");
   await expect(quote).not.toContainText("second English line");
-  await expect(page.getByText("second English line", { exact: true })).toBeVisible();
+  await expect(editor.locator("blockquote + p")).toHaveText(
+    /first English line\nsecond English line/,
+    { useInnerText: true },
+  );
 });
 
 test("translates the Hebrew channel creation dialog", async ({ page }) => {
