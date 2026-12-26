@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { User } from "../models/User.js";
+import { PUBLIC_USER_FIELDS, publicUser, User } from "../models/User.js";
 import { listDirectoryUsers } from "./userDirectoryService.js";
 
 test("directory search applies bounded pagination and an escaped term filter", async () => {
@@ -31,4 +31,27 @@ test("directory search applies bounded pagination and an escaped term filter", a
   } finally {
     User.find = originalFind;
   }
+});
+
+test("projected directory records preserve public profiles and exclude private fields", () => {
+  const user = new User({
+    username: "alex", displayName: "Alex", passwordHash: "private", rhssoSubject: "private",
+    birthday: "02-29", birthYear: 2000, avatarKey: "avatar.png", hidden: true, deprecated: true,
+    mustResetPassword: true, onboarded: true,
+  });
+  const projected = () => Object.fromEntries(["_id", ...PUBLIC_USER_FIELDS.split(" ")].map(key => [key, user.get(key)]));
+  assert.equal("passwordHash" in projected(), false);
+  const profile = publicUser(projected());
+  assert.deepEqual(profile, user.toPublicJSON());
+  assert.equal(profile.canChangePassword, false);
+  assert.equal(profile.avatarUrl, "/api/files/avatar.png");
+  assert.equal("rhssoSubject" in profile, false);
+  user.isAdmin = true;
+  user.echoPasswordEnabled = true;
+  user.avatarUrlOverride = "/service.png";
+  const admin = publicUser(projected());
+  assert.equal(admin.canChangePassword, true);
+  assert.equal(admin.birthday, null);
+  assert.equal(admin.birthYear, null);
+  assert.equal(admin.avatarUrl, "/service.png");
 });

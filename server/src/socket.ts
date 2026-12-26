@@ -10,6 +10,7 @@ import { setIO } from "./realtime.js";
 import { sanitizeAttachments, attachmentLimitError, sanitizeSurvey, surveyError, sanitizeRetro, retroError, updateRetro } from "./deliver.js";
 import { cardError, sanitizeCard } from "./lib/messageCard.js";
 import { buildMessageActivityMetadata } from "./lib/messageActivity.js";
+import { isValidObjectId } from "./lib/objectId.js";
 import { roomFor, userRoom } from "./lib/rooms.js";
 import { activeConnections, recordSocketError } from "./metrics.js";
 import { deleteMessage, editMessage, reactToMessage, toggleMessagePin, voteInSurvey } from "./services/messageActionService.js";
@@ -173,12 +174,16 @@ export function attachSocket(httpServer) {
 
     // Relay an ephemeral typing signal to everyone else in the channel.
     onSocketEvent("typing", async ({ channelId, typing } = {}) => {
-      if (!channelId) return;
-      const channel = await Channel.findById(channelId).catch(() => {
+      if (!isValidObjectId(channelId)) return;
+      const allowed = await Channel.exists({
+        _id: channelId,
+        isArchived: { $ne: true },
+        $or: [{ type: "public" }, { members: socket.user._id }],
+      }).catch(() => {
         recordSocketError("typing");
         return null;
       });
-      if (!channel || channel.isArchived || !canAccess(channel, socket.user._id)) return;
+      if (!allowed) return;
       socket.to(roomFor(channelId)).emit("typing", {
         channelId,
         typing: !!typing,

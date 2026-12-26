@@ -574,6 +574,7 @@ export default function ThreadPanel({
         key={`thread-${root.id}`}
         channel={channel}
         parentId={root.id}
+        formattingStorageKey="echo.composer.thread.formatting"
         alsoSendToChannel={alsoSendToChannel}
         onAlsoSendToChannelChange={setAlsoSendToChannel}
         onSent={() => {

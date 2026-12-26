@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { Channel } from "./models/Channel.js";
+import { Message } from "./models/Message.js";
+import { ThreadFollow } from "./models/ThreadFollow.js";
+import { getIO, setIO } from "./realtime.js";
 import { roomFor, userRoom } from "./lib/rooms.js";
-import { attachmentLimitError, sanitizeAttachments, sanitizeSurvey, surveyError, MAX_SURVEY_OPTION_CHARACTERS } from "./deliver.js";
+import { deliverMessage, attachmentLimitError, sanitizeAttachments, sanitizeSurvey, surveyError, MAX_SURVEY_OPTION_CHARACTERS } from "./deliver.js";
 
 describe("room helpers", () => {
   it("build channel and user room names", () => {
@@ -105,4 +109,23 @@ describe("surveys", () => {
     );
     assert.equal(surveyError({ question: "Pick one", options: [{ label: "A" }, { label: "x".repeat(MAX_SURVEY_OPTION_CHARACTERS) }] }), null);
   });
+});
+
+it("publishes one activity bump to distinct recipients and never broadcasts an empty list", async (t) => {
+  const previous = getIO();
+  t.after(() => setIO(previous));
+  const bumps = [];
+  setIO({ to: rooms => ({ emit(event) { if (event === "activity:bump") bumps.push(rooms); } }) });
+  t.mock.method(Channel, "exists", async () => false);
+  t.mock.method(ThreadFollow, "updateOne", async () => ({}));
+  t.mock.method(Message, "create", async () => ({
+    _id: "msg", populate: async () => {}, toPublicJSON: () => ({}),
+  }));
+  const recipients = Array.from({ length: 1010 }, (_, i) => String(i));
+  const channel = { _id: "channel", type: "public", members: ["sender", ...recipients, "1"] };
+  await deliverMessage({ channel, authorId: "sender", body: "@everyone hello" });
+  assert.deepEqual(bumps, [recipients.map(userRoom)]);
+  await deliverMessage({ channel, authorId: "sender", body: "ordinary message" });
+  await deliverMessage({ channel: { ...channel, members: ["sender"] }, authorId: "sender", body: "@everyone" });
+  assert.equal(bumps.length, 1);
 });

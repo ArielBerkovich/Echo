@@ -346,7 +346,9 @@ export function createRenderer(knownUsernames, me, customEmojis = [], channels =
     const workItems = new Map((options.workItems || []).map((item) => [String(item.id), item]));
     const pathLabel = options.windowsPathLabel;
     const cacheKey = resolvedChannels.size || workItems.size || pathLabel ? `${source}\u0000${JSON.stringify([...resolvedChannels])}\u0000${JSON.stringify([...workItems])}\u0000${pathLabel || ""}` : source;
-    const cached = renderedCache.get(cacheKey);
+    // Localized date tokens depend on the current language and device time zone.
+    const cacheable = !source.includes("⟦datetime:");
+    const cached = cacheable ? renderedCache.get(cacheKey) : undefined;
     if (cached !== undefined) return cached;
     activeResolvedChannels = resolvedChannels;
     activeWorkItems = workItems;
@@ -384,6 +386,7 @@ export function createRenderer(knownUsernames, me, customEmojis = [], channels =
       return isMessageLink ? `<a${attrs}>` : `<a target="_blank" rel="noopener noreferrer"${attrs}>`;
     });
     const rendered = wrapEmojis(linksOpenSafely).trim();
+    if (!cacheable) return rendered;
     if (renderedCache.size >= RENDER_CACHE_LIMIT) {
       renderedCache.delete(renderedCache.keys().next().value);
     }
