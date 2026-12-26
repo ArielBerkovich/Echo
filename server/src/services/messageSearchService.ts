@@ -34,6 +34,9 @@ export async function searchMessages({ userId, channelId, excludeArchived = fals
   }
   return Message.aggregate([
     { $match: filter },
+    // Stream newest candidates through the access check until the page fills.
+    // Keep skip and limit after unwind so invisible messages never consume slots.
+    { $sort: { createdAt: -1, _id: -1 } },
     {
       $lookup: {
         from: Channel.collection.name,
@@ -48,7 +51,6 @@ export async function searchMessages({ userId, channelId, excludeArchived = fals
       },
     },
     { $unwind: "$channelInfo" },
-    { $sort: { createdAt: -1, _id: -1 } },
     { $skip: skip },
     { $limit: limit },
     {

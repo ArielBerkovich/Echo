@@ -935,6 +935,33 @@ test("restores the last channel after visiting Saved and Activity", async ({ pag
   await expect(page.getByTestId("channel-title")).toContainText(fixture.projectChannel.name);
 });
 
+test("coalesces scroll writes and flushes the latest position on page hide", async ({ page }) => {
+  const { channel, channelName } = await createScrollableChannel(page, "scroll-save");
+  await page.goto("/channels/" + channelName);
+  const scroller = page.getByTestId("messages");
+  await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(300);
+  const result = await scroller.evaluate((el, { key, id }) => {
+    const original = Storage.prototype.setItem;
+    const writes = [];
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key) writes.push(JSON.parse(value)[id].scrollTop);
+      original.call(this, name, value);
+    };
+    try {
+      for (let top = 300; top > 180; top--) {
+        el.scrollTop = top;
+        el.dispatchEvent(new Event("scroll", { bubbles: true }));
+      }
+      const immediate = writes.length;
+      window.dispatchEvent(new Event("pagehide"));
+      return { immediate, writes };
+    } finally {
+      Storage.prototype.setItem = original;
+    }
+  }, { key: "echo.scroll." + fixture.alice.id, id: channel.id });
+  expect(result).toEqual({ immediate: 0, writes: [181] });
+});
+
 test("keeps a DM scroll position when switching conversations and refreshing", async ({ page }) => {
   const charlie = await registerUser(page, {
     username: `scroll.dm${Date.now()}`,
