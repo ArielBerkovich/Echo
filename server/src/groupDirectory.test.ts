@@ -41,3 +41,20 @@ test("listGroups pages group rows and fetches memberships in one batch", async (
     User.findById = originalUserFindById;
   }
 });
+
+test("mention lookup pages active group tags without loading members", async (t) => {
+  t.mock.method(Group, "find", (filter) => {
+    assert.deepEqual(filter, { archivedAt: null, deletedAt: null });
+    return {
+      sort(order) { assert.deepEqual(order, { name: 1, _id: 1 }); return this; },
+      skip(n) { assert.equal(n, 2); return this; },
+      limit(n) { assert.equal(n, 2); return this; },
+      select(fields) { assert.equal(fields, "name handle"); return this; },
+      async lean() { return [{ _id: "g", name: "Alpha", handle: "alpha" }, { _id: "next" }]; },
+    };
+  });
+  t.mock.method(GroupMembership, "find", () => assert.fail("should not fetch memberships"));
+  assert.deepEqual(await listGroups("viewer", { skip: 2, limit: 1, mentionsOnly: true }), {
+    hasMore: true, groups: [{ id: "g", name: "Alpha", handle: "alpha", provider: "echo" }],
+  });
+});

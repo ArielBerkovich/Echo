@@ -352,6 +352,7 @@ export const api = {
   },
   setUserHidden: (userId, hidden) => request(`/admin/users/${encodeURIComponent(userId)}/hidden`, { method: "PATCH", body: { hidden } }),
   setUserDeprecated: (userId, deprecated) => request(`/admin/users/${encodeURIComponent(userId)}/deprecated`, { method: "PATCH", body: { deprecated } }),
+  listMentionGroups: () => request("/groups?view=mentions"),
   listGroups: ({ page = 0, limit = 100 } = {}) =>
     request(`/groups?page=${page}&limit=${limit}`),
   getGroup: (groupId, legacyId) => request(`/groups/${encodeURIComponent(legacyId || groupId)}`),

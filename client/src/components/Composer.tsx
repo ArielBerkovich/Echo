@@ -8,6 +8,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import { api } from "../api.js";
+import { queryKeys } from "../lib/queryClient.js";
 import { languageDirection } from "../lib/languages.js";
 import { getSocket } from "../socket.js";
 import { htmlToMarkdown } from "../htmlToMarkdown.js";
@@ -68,12 +69,21 @@ function quoteContainerDirection(text, fallback = "ltr") {
   return RTL_TEXT_RE.test(text || "") ? "rtl" : firstStrongDirection(text, fallback);
 }
 
+const directionTokens = "[data-user-mention], [data-group-mention], [data-channel-mention], [data-custom-emoji]";
+
 function directionText(element) {
   if (!element) return "";
-  const clone = element.cloneNode(true);
-  clone.querySelectorAll("[data-user-mention], [data-group-mention], [data-channel-mention], [data-custom-emoji]")
-    .forEach((token) => token.remove());
-  return clone.textContent || "";
+  if (!element.querySelector(directionTokens)) return element.textContent || "";
+  // Skip atomic tokens without cloning the editor or mutating its live DOM.
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (node.nodeType === window.Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+      return (node as Element).matches(directionTokens) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+    },
+  });
+  let text = "";
+  while (walker.nextNode()) text += walker.currentNode.nodeValue;
+  return text;
 }
 
 function editorDirection(currentEditor) {
@@ -272,6 +282,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   const draftKey = showAttachments || !isThread ? draftStorageKey(channel.id, parentId) : null;
   const [mention, setMention] = useState(null); // { trigger, query, from, to } or null
   const composerRef = useRef(null);
+  const directionRevision = useRef(0);
   const composerMountedRef = useRef(false);
   useLayoutEffect(() => {
     composerMountedRef.current = true;
@@ -281,7 +292,6 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   }, []);
   const mentionPopupRef = useRef(null);
   const [mentionPopupPosition, setMentionPopupPosition] = useState(null);
-  const [groups, setGroups] = useState([]);
   const [catalogChannels, setCatalogChannels] = useState([]);
   const [workItemPreview, setWorkItemPreview] = useState(null);
   const { data: workspaceSettings } = useQuery({
@@ -289,7 +299,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     queryFn: async () => (await api.getWorkspace()).workspace || {},
   });
   const workItemsEnabled = !!workspaceSettings?.azureWorkItems?.enabled;
-  const [activeIdx, setActiveIdx] = useState(0);
+  const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
   const activeMentionItemRef = useRef(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [showFormatting, setShowFormatting] = useState(() => readString(formattingStorageKey) === "true");
@@ -448,17 +458,12 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
         ? `${t("message")} ב־\u2066#${channel.name}\u2069`
         : `${t("message")} #${channel.name}`);
 
-  // Groups are loaded only for the mention picker and only once per composer
-  // lifetime. The server returns only active Echo-owned groups.
-  useEffect(() => {
-    let cancelled = false;
-    api.listGroups().then(({ groups }) => {
-      if (!cancelled) setGroups(Array.isArray(groups) ? groups : []);
-    }).catch(() => {
-      if (!cancelled) setGroups([]);
-    });
-    return () => { cancelled = true; };
-  }, []);
+  // Share the lightweight directory across channel and thread pickers.
+  const { data: groups = [] } = useQuery({
+    queryKey: queryKeys.mentionGroups,
+    queryFn: async () => (await api.listMentionGroups()).groups || [],
+    enabled: !isDm && mention?.trigger === "@",
+  });
   const editor = useEditor({
     editable: !disabled,
     // Rich text is created through the toolbar. Raw Markdown shortcuts such
@@ -616,24 +621,40 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   }
   // Stop signalling when the composer unmounts (e.g. switching channels).
   useEffect(() => stopTyping, []);
-  // Load pending scheduled messages for this channel (for the banner + manager).
+  // A local mutation and its socket notification can arrive together.
+  // Combine them and ignore responses superseded by a newer schedule.
+  const scheduleRefresh = useRef<(() => void) | null>(null);
   function refreshScheduled() {
-    api
-      .listScheduled(targetChannelId)
-      .then(({ scheduled }) => setScheduledMsgs(scheduled))
-      .catch(() => {});
+    scheduleRefresh.current?.();
   }
-  useEffect(() => {
-    if (!isThread && showSchedule && !disabled) refreshScheduled(); // scheduling is a channel-level feature
-  }, [targetChannelId, isThread, showSchedule, disabled]);
   useEffect(() => {
     if (isThread || !showSchedule || disabled) return;
     const socket = getSocket();
-    const onNew = (msg) => {
-      if (msg.channelId === targetChannelId) refreshScheduled();
+    let timer: number | undefined;
+    let revision = 0;
+    const refresh = () => {
+      const current = ++revision;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        api.listScheduled(targetChannelId).then(({ scheduled }) => {
+          if (current === revision) setScheduledMsgs(scheduled);
+        }).catch(() => {});
+      }, 50);
     };
-    socket.on("message:new", onNew);
-    return () => socket.off("message:new", onNew);
+    const onChange = ({ channelId }) => {
+      if (channelId === targetChannelId) refresh();
+    };
+    scheduleRefresh.current = refresh;
+    socket.on("scheduled:changed", onChange);
+    socket.on("connect", refresh);
+    refresh();
+    return () => {
+      revision++;
+      window.clearTimeout(timer);
+      scheduleRefresh.current = null;
+      socket.off("scheduled:changed", onChange);
+      socket.off("connect", refresh);
+    };
   }, [targetChannelId, isThread, showSchedule, disabled]);
 
   const suggestions = useMemo(() => {
@@ -664,6 +685,10 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     const people = peopleSearchSuggestions(users, q);
     return [...specials, ...groupSuggestions, ...people];
   }, [mention, users, channels, catalogChannels, isDm, groups, workItemPreview]);
+
+  // Group and channel results can arrive after the user navigated the list.
+  // Keep their selection on the same recipient even when rows move.
+  const activeIdx = activeSuggestionId === null ? 0 : suggestions.findIndex(item => item.id === activeSuggestionId);
 
   useLayoutEffect(() => {
     if (!mention || !editor) {
@@ -839,15 +864,22 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
       });
     };
     applyDirections();
+    // Input, selection and layout callbacks can all run for one keystroke.
+    // Only the latest callback needs to recheck the resulting editor DOM.
+    const revision = ++directionRevision.current;
+    const recheck = () => {
+      if (revision === directionRevision.current) applyDirections();
+    };
     // Tiptap may finish replacing the paragraph DOM after onUpdate returns;
     // Repeat on successive frames because Tiptap can replace the paragraph
     // after the update callback, especially after an atomic mention insertion.
     requestAnimationFrame(() => {
+      if (revision !== directionRevision.current) return;
       applyDirections();
-      requestAnimationFrame(applyDirections);
+      requestAnimationFrame(recheck);
     });
-    window.setTimeout(applyDirections, 0);
-    window.setTimeout(applyDirections, 50);
+    window.setTimeout(recheck, 0);
+    window.setTimeout(recheck, 50);
   }
 
   function readEditorState(currentEditor) {
@@ -900,7 +932,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
       from: from - match[2].length - 1,
       to: from,
     });
-    setActiveIdx(0);
+    setActiveSuggestionId(null);
   }
 
   function handlePaste(e) {
@@ -1116,15 +1148,22 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     if (emojiOpen && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
       setEmojiOpen(false);
     }
+    if (mention && activeIdx === -1 && (e.key === "Enter" || e.key === "Tab")) {
+      // A live update removed the selected row. Do not insert a different
+      // recipient or send the draft on this keystroke.
+      e.preventDefault();
+      setActiveSuggestionId(null);
+      return;
+    }
     if (mention && suggestions.length) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setActiveIdx((i) => (i + 1) % suggestions.length);
+        setActiveSuggestionId(suggestions[(activeIdx + 1) % suggestions.length].id);
         return;
       }
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        setActiveIdx((i) => (i - 1 + suggestions.length) % suggestions.length);
+        setActiveSuggestionId(suggestions[(Math.max(0, activeIdx) - 1 + suggestions.length) % suggestions.length].id);
         return;
       }
       if (e.key === "Enter" || e.key === "Tab") {
@@ -1835,7 +1874,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
                 type="button"
                 key={u.id}
                 className={`mention-item ${idx === activeIdx ? "active" : ""}`}
-                onMouseEnter={() => setActiveIdx(idx)}
+                onMouseEnter={() => setActiveSuggestionId(u.id)}
                 onPointerDown={keepFocus}
                 onMouseDown={keepFocus}
                 onClick={() => applyMention(u)}

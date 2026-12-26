@@ -158,6 +158,7 @@ export function useRealtime({
       retryDelay = 1000;
       hasConnected = true;
       if (needsRecovery) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.mentionGroups });
         void queryClient.invalidateQueries({ queryKey: queryKeys.notificationSettings });
         needsRecovery = false;
         recover();
@@ -301,6 +302,10 @@ export function useRealtime({
       refreshChannels();
       void queryClient.invalidateQueries({ queryKey: ["channels", "catalog"] });
     };
+    const onGroupsChanged = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mentionGroups });
+    };
+    socket.on("groups:changed", onGroupsChanged);
     socket.on("emoji:new", onEmoji);
     socket.on("user:new", onNewUser);
     socket.on("user:update", onUserUpdate);
@@ -313,6 +318,7 @@ export function useRealtime({
     socket.on("starred:update", onStarredUpdate);
     socket.on("workspace:update", onWorkspaceUpdate);
     return () => {
+      socket.off("groups:changed", onGroupsChanged);
       socket.off("emoji:new", onEmoji);
       socket.off("user:new", onNewUser);
       socket.off("user:update", onUserUpdate);

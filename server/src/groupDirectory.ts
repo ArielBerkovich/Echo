@@ -12,11 +12,21 @@ export async function groupSummary(group, userId) {
   return { ...group.toPublicJSON(), memberCount: members.length, members, currentUserId: String(userId), isMember: memberships.some((item) => String(item.user?._id) === String(userId)), currentUserRole: memberships.find((item) => String(item.user?._id) === String(userId))?.role || null, canDelete: !!viewer?.isAdmin || String(group.owner) === String(userId) };
 }
 
-export async function listGroups(userId, { skip = 0, limit = 100 } = {}) {
-  const docs = await Group.find({ archivedAt: null, deletedAt: null })
+export async function listGroups(userId, { skip = 0, limit = 100, mentionsOnly = false } = {}) {
+  const query = Group.find({ archivedAt: null, deletedAt: null })
     .sort({ name: 1, _id: 1 })
     .skip(skip)
     .limit(limit + 1);
+  if (mentionsOnly) {
+    const rows = await query.select("name handle").lean();
+    return {
+      hasMore: rows.length > limit,
+      groups: rows.slice(0, limit).map(({ _id, name, handle }) => ({
+        id: String(_id), provider: GROUP_PROVIDER, name, handle,
+      })),
+    };
+  }
+  const docs = await query;
   const hasMore = docs.length > limit;
   const groups = docs.slice(0, limit);
   if (!groups.length) return { groups: [], hasMore };

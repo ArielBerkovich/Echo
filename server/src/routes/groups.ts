@@ -1,3 +1,4 @@
+import { emitAll } from "../realtime.js";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -39,7 +40,7 @@ groupsRouter.get("/", async (req, res) => {
   const page = Number(pageText);
   const requestedLimit = Number(limitText);
   const limit = Math.max(1, Math.min(requestedLimit || 100, 100));
-  const result = await listGroups(req.user._id, { skip: page * limit, limit });
+  const result = await listGroups(req.user._id, { skip: page * limit, limit, mentionsOnly: req.query.view === "mentions" });
   res.json({ ...result, page, limit });
 });
 
@@ -60,6 +61,7 @@ groupsRouter.post("/", async (req, res) => {
       { group: group._id, user: req.user._id, role: "owner" },
       ...memberIds.filter((id) => String(id) !== String(req.user._id)).map((id) => ({ group: group._id, user: objectId(id), role: "member" })),
     ]);
+    emitAll("groups:changed", {});
     res.status(201).json({ group: await groupSummary(group, req.user._id) });
   } catch (error) {
     if (error?.code === 11000) return res.status(409).json({ error: error.keyPattern?.name ? "a group with that name already exists" : "that group handle is already in use" });
@@ -86,6 +88,7 @@ groupsRouter.patch("/:groupId", async (req, res) => {
   try {
     if (await Group.exists(groupNameMatch(group.name, group._id))) return res.status(409).json({ error: "a group with that name already exists" });
     await group.save();
+    emitAll("groups:changed", {});
   } catch (error) {
     if (error?.code === 11000) return res.status(409).json({ error: error.keyPattern?.name ? "a group with that name already exists" : "that group handle is already in use" });
     throw error;
@@ -99,6 +102,7 @@ groupsRouter.delete("/:groupId", async (req, res) => {
   if (!group.owner.equals(req.user._id) && !req.user.isAdmin) return res.status(403).json({ error: "group owner or admin only" });
   group.deletedAt = new Date(); group.archivedBy = req.user._id; await group.save();
   await GroupMembership.deleteMany({ group: group._id });
+  emitAll("groups:changed", {});
   res.json({ ok: true });
 });
 
@@ -129,6 +133,7 @@ async function removeMember(req, res, self) {
   if (count === 1) {
     group.deletedAt = new Date(); group.archivedBy = req.user._id; await group.save();
     await GroupMembership.deleteMany({ group: group._id });
+    emitAll("groups:changed", {});
     return res.json({ deleted: true });
   }
   if (target.role === "owner") {
