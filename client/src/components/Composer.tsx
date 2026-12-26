@@ -616,24 +616,40 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   }
   // Stop signalling when the composer unmounts (e.g. switching channels).
   useEffect(() => stopTyping, []);
-  // Load pending scheduled messages for this channel (for the banner + manager).
+  // A local mutation and its socket notification can arrive together.
+  // Combine them and ignore responses superseded by a newer schedule.
+  const scheduleRefresh = useRef<(() => void) | null>(null);
   function refreshScheduled() {
-    api
-      .listScheduled(targetChannelId)
-      .then(({ scheduled }) => setScheduledMsgs(scheduled))
-      .catch(() => {});
+    scheduleRefresh.current?.();
   }
-  useEffect(() => {
-    if (!isThread && showSchedule && !disabled) refreshScheduled(); // scheduling is a channel-level feature
-  }, [targetChannelId, isThread, showSchedule, disabled]);
   useEffect(() => {
     if (isThread || !showSchedule || disabled) return;
     const socket = getSocket();
-    const onNew = (msg) => {
-      if (msg.channelId === targetChannelId) refreshScheduled();
+    let timer: number | undefined;
+    let revision = 0;
+    const refresh = () => {
+      const current = ++revision;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        api.listScheduled(targetChannelId).then(({ scheduled }) => {
+          if (current === revision) setScheduledMsgs(scheduled);
+        }).catch(() => {});
+      }, 50);
     };
-    socket.on("message:new", onNew);
-    return () => socket.off("message:new", onNew);
+    const onChange = ({ channelId }) => {
+      if (channelId === targetChannelId) refresh();
+    };
+    scheduleRefresh.current = refresh;
+    socket.on("scheduled:changed", onChange);
+    socket.on("connect", refresh);
+    refresh();
+    return () => {
+      revision++;
+      window.clearTimeout(timer);
+      scheduleRefresh.current = null;
+      socket.off("scheduled:changed", onChange);
+      socket.off("connect", refresh);
+    };
   }, [targetChannelId, isThread, showSchedule, disabled]);
 
   const suggestions = useMemo(() => {

@@ -1,4 +1,9 @@
 import { ScheduledMessage } from "../models/ScheduledMessage.js";
+import { emitToUser } from "../realtime.js";
+
+export function notifyScheduleChanged(message) {
+  emitToUser(String(message.author), "scheduled:changed", { channelId: String(message.channel) });
+}
 
 export type ScheduledMessageActor = string | { toString(): string };
 
@@ -10,7 +15,7 @@ export async function createScheduledMessage({ channelId, authorId, body, parent
   attachments?: unknown[];
   scheduledFor: Date;
 }) {
-  return ScheduledMessage.create({
+  const message = await ScheduledMessage.create({
     channel: channelId,
     author: authorId,
     body,
@@ -18,6 +23,8 @@ export async function createScheduledMessage({ channelId, authorId, body, parent
     attachments,
     scheduledFor,
   });
+  notifyScheduleChanged(message);
+  return message;
 }
 
 export async function listScheduledMessages({ authorId, channelId, pendingOnly = false }: {
@@ -49,6 +56,7 @@ export async function updateScheduledMessage({ messageId, authorId, body, schedu
   message.nextAttemptAt = null;
   message.lastError = "";
   await message.save();
+  notifyScheduleChanged(message);
   return message;
 }
 
@@ -63,6 +71,8 @@ export async function cancelScheduledMessage({ messageId, authorId }: {
   messageId: ScheduledMessageActor;
   authorId: ScheduledMessageActor;
 }) {
-  const result = await ScheduledMessage.deleteOne({ _id: messageId, author: authorId });
-  return result.deletedCount > 0;
+  const removed = await ScheduledMessage.findOneAndDelete({ _id: messageId, author: authorId })
+    .select("author channel").lean();
+  if (removed) notifyScheduleChanged(removed);
+  return !!removed;
 }

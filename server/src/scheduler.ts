@@ -1,5 +1,6 @@
 import { ScheduledMessage } from "./models/ScheduledMessage.js";
 import { canPostToChannel, Channel } from "./models/Channel.js";
+import { notifyScheduleChanged } from "./services/scheduledMessageService.js";
 import { sendMessage } from "./services/messageService.js";
 import { retryPendingAzureDevOpsEvents } from "./azureDevOps.js";
 import { notifyAllureReports } from "./routes/allure.js";
@@ -30,7 +31,8 @@ async function dispatchDue() {
       canPostToChannel(channel, sm.author);
     // Drop messages that can no longer be delivered (channel gone / left).
     if (!canSend) {
-      await ScheduledMessage.deleteOne({ _id: sm._id, dispatchLeaseUntil: leaseUntil });
+      const removed = await ScheduledMessage.deleteOne({ _id: sm._id, dispatchLeaseUntil: leaseUntil });
+      if (removed.deletedCount) notifyScheduleChanged(sm);
       continue;
     }
     try {
@@ -42,15 +44,17 @@ async function dispatchDue() {
         attachments: sm.attachments,
         idempotencyKey: scheduledIdempotencyKey(sm._id),
       });
-      await ScheduledMessage.deleteOne({ _id: sm._id, dispatchLeaseUntil: leaseUntil });
+      const removed = await ScheduledMessage.deleteOne({ _id: sm._id, dispatchLeaseUntil: leaseUntil });
+      if (removed.deletedCount) notifyScheduleChanged(sm);
     } catch (err) {
       // Transient failure — leave it queued and retry on the next tick.
       const retry = scheduledFailureUpdate(sm.attemptCount || 0, err, now);
       console.error(`scheduled dispatch failed (attempt ${retry.attemptCount}, ${retry.status}):`, err.message);
-      await ScheduledMessage.updateOne(
+      const result = await ScheduledMessage.updateOne(
         { _id: sm._id, dispatchLeaseUntil: leaseUntil },
         { $set: { dispatchLeaseUntil: null, ...retry } }
-      ).catch(() => {});
+      ).catch(() => null);
+      if (result?.modifiedCount && retry.status === "failed") notifyScheduleChanged(sm);
     }
   }
 }

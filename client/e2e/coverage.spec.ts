@@ -677,11 +677,16 @@ test("makes custom scheduling clear and submits the selected local date and time
   await modal.getByRole("button", { name: "Schedule" }).click();
   const response = await responsePromise;
   expect(response.status()).toBe(201);
-  const request = response.request().postDataJSON();
-  const expected = await page.evaluate(() => new Date("2099-12-31T14:35").toISOString());
-  expect(request.scheduledFor).toBe(expected);
-  expect(request.body).toBe(body);
-  await expect(page.locator(".scheduled-banner")).toContainText("1 scheduled message");
+  const { scheduled } = await response.json();
+  try {
+    const request = response.request().postDataJSON();
+    const expected = await page.evaluate(() => new Date("2099-12-31T14:35").toISOString());
+    expect(request.scheduledFor).toBe(expected);
+    expect(request.body).toBe(body);
+    await expect(page.locator(".scheduled-banner")).toContainText("1 scheduled message");
+  } finally {
+    await requestAsToken(page, fixture.alice.token, "/scheduled/" + scheduled.id, { method: "DELETE" });
+  }
 });
 
 test("shows invalid schedule times inside the schedule dialog", async ({ page }) => {
