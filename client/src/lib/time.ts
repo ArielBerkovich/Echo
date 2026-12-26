@@ -3,7 +3,20 @@ import { languageConfig, languageLocale } from "./languages.js";
 // Shared date/time formatting helpers. All are forgiving: a bad/missing input
 // yields an empty string rather than throwing.
 
-const TIME = { hour: "2-digit", minute: "2-digit", hour12: false };
+const TIME = { hour: "2-digit", minute: "2-digit", hour12: false } as const;
+let clock: Intl.DateTimeFormat | undefined;
+let clockLocale: string | undefined;
+
+function clockTime(date: Date) {
+  const locale = interfaceLocale();
+  if (!clock || clockLocale !== locale) {
+    // Format local clock components in UTC so a cached formatter never
+    // holds onto an old device time zone after travel or a settings change.
+    clock = new Intl.DateTimeFormat(locale, { ...TIME, timeZone: "UTC" });
+    clockLocale = locale;
+  }
+  return clock.format(Date.UTC(2000, 0, 1, date.getHours(), date.getMinutes()));
+}
 
 // Dates are part of Echo's interface, so they follow the language selected in
 // Echo rather than whichever language the browser happens to be using.
@@ -28,7 +41,7 @@ function relativeLabels() {
 // "21:42" — used for message timestamps.
 export function formatTime(iso) {
   try {
-    return new Date(iso).toLocaleTimeString(interfaceLocale(), TIME);
+    return clockTime(new Date(iso));
   } catch {
     return "";
   }
@@ -115,7 +128,7 @@ export function relativeTime(iso) {
   if (Number.isNaN(diff)) return "";
   if (diff < 60) return relativeLabels().now;
   if (diff < 3600) return relativeLabels().minutesAgo(Math.floor(diff / 60));
-  if (diff < 86400) return d.toLocaleTimeString(interfaceLocale(), TIME);
+  if (diff < 86400) return clockTime(d);
   if (diff < 172800) return relativeLabels().yesterday;
   return d.toLocaleDateString(interfaceLocale(), { month: "short", day: "numeric" });
 }

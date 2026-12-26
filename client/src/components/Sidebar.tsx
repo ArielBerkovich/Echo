@@ -1,5 +1,5 @@
 import HonorsNameMarker from "./HonorsNameMarker.js";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api.js";
 import { queryKeys } from "../lib/queryClient.js";
@@ -129,6 +129,30 @@ export default function Sidebar({
 }) {
   const { t } = useI18n();
   const { data: settings } = useQuery({ queryKey: queryKeys.notificationSettings, queryFn: api.getNotificationSettings });
+  const hoverTimer = useRef<number | undefined>(undefined);
+  function cancelHover() {
+    window.clearTimeout(hoverTimer.current);
+  }
+  useEffect(() => cancelHover, []);
+
+  function channelActions(channel) {
+    return {
+      onMouseEnter() {
+        cancelHover();
+        hoverTimer.current = window.setTimeout(() => onPrefetchChannel?.(channel.id), 100);
+      },
+      onMouseLeave: cancelHover,
+      onFocus() {
+        cancelHover();
+        onPrefetchChannel?.(channel.id);
+      },
+      onClick() {
+        cancelHover();
+        onSelect(channel);
+      },
+    };
+  }
+
   function indicators(conversation, showUnread = true) {
     const { id, unread, unreadMentions } = conversation;
     const muted = settings?.conversations?.[id] === "mute";
@@ -259,9 +283,7 @@ export default function Sidebar({
           className={`channel-item channel-row starred-channel-row ${!browsingChannels && activeChannel?.id === c.id ? "active" : ""} ${c.unread ? "unread" : ""}`}
           data-testid={`starred-channel-row-${slug(c.name)}`}
           aria-current={!browsingChannels && activeChannel?.id === c.id ? "page" : undefined}
-          onClick={() => onSelect(c)}
-          onMouseEnter={() => onPrefetchChannel?.(c.id)}
-          onFocus={() => onPrefetchChannel?.(c.id)}
+          {...channelActions(c)}
         >
           <span className="ch-mark">{c.type === "app" ? "▣" : c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
           <span className="ci-name">{c.name}</span>{indicators(c)}
@@ -437,9 +459,7 @@ export default function Sidebar({
                 className={`channel-item channel-row ${!browsingChannels && activeChannel?.id === c.id ? "active" : ""} ${c.unread ? "unread" : ""}`}
                 data-testid={`channel-row-${slug(c.name)}`}
                 aria-current={!browsingChannels && activeChannel?.id === c.id ? "page" : undefined}
-                onClick={() => onSelect(c)}
-                onMouseEnter={() => onPrefetchChannel?.(c.id)}
-                onFocus={() => onPrefetchChannel?.(c.id)}
+                {...channelActions(c)}
               >
                 <span className="ch-mark">{c.type === "app" ? "▣" : c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
                 <span className="ci-name">{c.name}</span>{indicators(c)}

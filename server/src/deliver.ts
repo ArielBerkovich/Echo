@@ -255,7 +255,9 @@ export async function deliverMessage({ channel, authorId, body, activityBody = b
     }
     if (activityMetadata.threadRootAuthor) notify.add(activityMetadata.threadRootAuthor.toString());
     notify.delete(authorId.toString()); // not your own message
-    for (const uid of notify) io?.to(userRoom(uid)).emit("activity:bump");
+    // A union of rooms publishes one adapter event. An empty room list
+    // would broadcast globally, so never emit without recipients.
+    if (notify.size) io?.to(Array.from(notify, userRoom)).emit("activity:bump");
   }
 
   return payload;

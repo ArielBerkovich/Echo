@@ -1122,6 +1122,37 @@ test("uses Shift+Enter for code newlines and Enter to exit the block", async ({ 
   await expect(editor.locator("p").filter({ hasText: "After code" })).toHaveText("After code");
 });
 
+test("thread formatting starts hidden and persists independently of channel formatting", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await channelRow(page, fixture.projectChannel.name).click();
+  const channelToggle = page.getByTestId("composer-formatting").first();
+  const thread = page.getByTestId("thread-panel");
+  const threadToggle = thread.getByTestId("composer-formatting");
+  async function openThread() {
+    await messageById(page, fixture.messages.threadRoot.id).hover();
+    await page.getByTestId(/-actions$/).getByTitle("Reply in thread").click();
+    await expect(thread).toBeVisible();
+  }
+
+  await channelToggle.click();
+  await expect(channelToggle).toHaveAttribute("aria-expanded", "true");
+  await openThread();
+  await expect(threadToggle).toHaveAttribute("aria-expanded", "false");
+  await threadToggle.click();
+  await expect(thread.getByTestId("composer-bold")).toBeVisible();
+  await channelToggle.click();
+  await expect(threadToggle).toHaveAttribute("aria-expanded", "true");
+  // Let the thread write last, then remount both composers.
+  await threadToggle.click();
+  await threadToggle.click();
+  await thread.getByTestId("thread-close").click();
+  await page.reload();
+  await expect(channelToggle).toHaveAttribute("aria-expanded", "false");
+  await openThread();
+  await expect(threadToggle).toHaveAttribute("aria-expanded", "true");
+});
+
 test("updates composer formatting buttons immediately", async ({ page }) => {
   await page.goto("/");
 

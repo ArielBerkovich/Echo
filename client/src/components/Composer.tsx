@@ -261,7 +261,7 @@ async function findMentionChannels(query) {
   return channels || [];
 }
 
-const Composer = forwardRef(function Composer({ channel, sendChannel = null, parentId = null, alsoSendToChannel = false, onAlsoSendToChannelChange, users = [], channels = [], onFindChannels = findMentionChannels, customEmojis = [], onAddCustomEmoji, onError, onToast, onChannelUpdated, onSent, onSend, initialContent = null, sendDisabled = false, allowEmptySend = false, sendAriaLabel, sendTitle, sendTestId, onDraftChange, onEditSave, onEditCancel, editing = null, placeholder: customPlaceholder, mode = "light", captureScreenDrops = false, showSchedule = true, showSend = true, showAttachments = true, submitOnEnter = false, disabled = false }, ref) {
+const Composer = forwardRef(function Composer({ channel, sendChannel = null, parentId = null, formattingStorageKey = "echo.composer.formatting", alsoSendToChannel = false, onAlsoSendToChannelChange, users = [], channels = [], onFindChannels = findMentionChannels, customEmojis = [], onAddCustomEmoji, onError, onToast, onChannelUpdated, onSent, onSend, initialContent = null, sendDisabled = false, allowEmptySend = false, sendAriaLabel, sendTitle, sendTestId, onDraftChange, onEditSave, onEditCancel, editing = null, placeholder: customPlaceholder, mode = "light", captureScreenDrops = false, showSchedule = true, showSend = true, showAttachments = true, submitOnEnter = false, disabled = false }, ref) {
   const { language, t } = useI18n();
   const direction = languageDirection(language);
   // Keep custom-emoji blob URLs alive for the full composer lifetime. The
@@ -292,10 +292,10 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
   const [activeIdx, setActiveIdx] = useState(0);
   const activeMentionItemRef = useRef(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const [showFormatting, setShowFormatting] = useState(() => readString("echo.composer.formatting") === "true");
+  const [showFormatting, setShowFormatting] = useState(() => readString(formattingStorageKey) === "true");
   function toggleFormatting() {
     setShowFormatting(!showFormatting);
-    writeString("echo.composer.formatting", String(!showFormatting));
+    writeString(formattingStorageKey, String(!showFormatting));
   }
   const [linkDraft, setLinkDraft] = useState(null); // { text, url } for the link dialog
   // Guards sends that @-mention non-members of a private channel.

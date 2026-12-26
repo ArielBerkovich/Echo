@@ -8,34 +8,26 @@ const EMPTY = [];
 const rendererCache = [];
 const MAX_RENDERERS = 8;
 
+// Only these channel fields affect tag resolution. Unread counts and
+// membership updates frequently replace the arrays without changing tags.
+function sameChannelTags(previous, next) {
+  return previous === next || (previous.length === next.length && previous.every((channel, i) => {
+    const other = next[i];
+    return channel === other || (channel?.id === other?.id && channel?.name === other?.name
+      && channel?.type === other?.type && channel?.appVisibility === other?.appVisibility);
+  }));
+}
+
 export function useMarkdownRenderer(users = EMPTY, username, customEmojis = EMPTY, channels = EMPTY) {
   const { data: workspaceChannels = EMPTY } = useQuery({
     queryKey: ["workspace", "channels"],
     queryFn: async () => (await api.listChannels()).channels || [],
   });
-  const knownChannels = useMemo(() => {
-    const byId = new Map();
-    for (const channel of [...workspaceChannels, ...channels]) if (channel?.id) byId.set(channel.id, channel);
-    return [...byId.values()];
-  }, [workspaceChannels, channels]);
   const { data: workspaceData } = useQuery({
     queryKey: ["workspace", "settings"],
     queryFn: async () => (await api.getWorkspace()).workspace || {},
   });
   const workItemProjectUrl = workspaceData?.azureWorkItems?.enabled ? workspaceData.azureWorkItems.projectUrl : "";
-  const knownUsernames = useMemo(() => {
-    const map = new Map();
-    for (const user of users) {
-      const canonical = user.username.toLowerCase();
-      const mentionUser = {
-        username: canonical,
-        displayName: user.displayName || user.username,
-      };
-      map.set(canonical, mentionUser);
-      for (const alias of user.aliases || []) map.set(String(alias).toLowerCase(), mentionUser);
-    }
-    return map;
-  }, [users]);
   const authUrls = useAuthUrls(customEmojis.map((e) => e.url));
   const authenticatedEmojis = useMemo(
     () => customEmojis
@@ -51,16 +43,30 @@ export function useMarkdownRenderer(users = EMPTY, username, customEmojis = EMPT
   return useMemo(() => {
     const index = rendererCache.findIndex((entry) =>
       entry.users === users && entry.username === username &&
-      entry.channels === knownChannels && entry.emojiUrls === emojiUrls && entry.workItemProjectUrl === workItemProjectUrl
+      sameChannelTags(entry.channels, channels) && sameChannelTags(entry.workspaceChannels, workspaceChannels) &&
+      entry.emojiUrls === emojiUrls && entry.workItemProjectUrl === workItemProjectUrl
     );
     if (index !== -1) {
       const [entry] = rendererCache.splice(index, 1);
       rendererCache.push(entry);
       return entry.render;
     }
+    const byId = new Map();
+    for (const channel of [...workspaceChannels, ...channels]) if (channel?.id) byId.set(channel.id, channel);
+    const knownChannels = [...byId.values()];
+    const knownUsernames = new Map();
+    for (const user of users) {
+      const canonical = user.username.toLowerCase();
+      const mentionUser = {
+        username: canonical,
+        displayName: user.displayName || user.username,
+      };
+      knownUsernames.set(canonical, mentionUser);
+      for (const alias of user.aliases || []) knownUsernames.set(String(alias).toLowerCase(), mentionUser);
+    }
     const render = createRenderer(knownUsernames, username, authenticatedEmojis, knownChannels, workItemProjectUrl);
-    rendererCache.push({ users, username, channels: knownChannels, emojiUrls, workItemProjectUrl, render });
+    rendererCache.push({ users, username, channels, workspaceChannels, emojiUrls, workItemProjectUrl, render });
     if (rendererCache.length > MAX_RENDERERS) rendererCache.shift();
     return render;
-  }, [users, knownUsernames, username, emojiUrls, knownChannels, workItemProjectUrl]);
+  }, [users, username, emojiUrls, channels, workspaceChannels, workItemProjectUrl]);
 }
