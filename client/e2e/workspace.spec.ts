@@ -1613,3 +1613,20 @@ for (const layout of ["desktop", "mobile"]) {
     });
   }
 }
+
+test("fits Settings categories and default panels on a laptop screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  const settings = page.getByTestId("rail-settings");
+  await expect(page.locator(".workspace-search-help + .workspace-search-settings")).toBeVisible();
+  await settings.click();
+  const categories = page.locator(".settings-nav-list");
+  await expect(categories).toBeVisible();
+  const fits = (element: HTMLElement) => element.scrollHeight <= element.clientHeight && element.scrollWidth <= element.clientWidth;
+  expect(await categories.evaluate(fits)).toBe(true);
+  for (const tab of await categories.getByRole("button").all()) {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-current", "page");
+    await expect.poll(() => page.locator(".settings-content").evaluate(fits), { message: await tab.innerText() }).toBe(true);
+  }
+});

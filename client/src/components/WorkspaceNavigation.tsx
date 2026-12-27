@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import LeftRail from "./LeftRail.js";
 import Sidebar from "./Sidebar.js";
 import SearchBox from "./SearchBox.js";
-import { ArrowLeftIcon, ArrowRightIcon, CircleHelpIcon, Clock3Icon, HashIcon, SparklesIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, CircleHelpIcon, Clock3Icon, HashIcon, SettingsIcon, SparklesIcon } from "lucide-react";
 import { shortcutTitle } from "../lib/keyboardShortcuts.js";
 import { useI18n } from "../lib/i18n.js";
 
@@ -179,6 +179,17 @@ export default function WorkspaceNavigation({
               aria-label={t("openWalkthrough")}
             >
               <CircleHelpIcon size={17} strokeWidth={1.9} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="workspace-search-settings"
+              data-testid="rail-settings"
+              onClick={() => onSelectView("settings")}
+              aria-current={view === "settings" ? "page" : undefined}
+              title={shortcutTitle(t("settings"), "open-settings")}
+              aria-label={t("settings")}
+            >
+              <SettingsIcon size={17} strokeWidth={1.9} aria-hidden="true" />
             </button>
           </div>
         </div>

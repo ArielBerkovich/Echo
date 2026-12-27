@@ -500,7 +500,7 @@ export default function ApiDocsPage({ onClose, embedded = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(null);
-  const [openGroups, setOpenGroups] = useState(() => new Set(["Read messages", "Send messages", "Edit messages"]));
+  const [openGroups, setOpenGroups] = useState(() => new Set(embedded ? [] : ["Read messages", "Send messages", "Edit messages"]));
 
   const groups = buildGroups(token);
 

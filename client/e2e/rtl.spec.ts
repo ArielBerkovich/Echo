@@ -1200,23 +1200,23 @@ test("places the RTL scroll-to-latest control on the left", async ({ page }) => 
   expect(buttonBox.x - scrollerBox.x).toBeLessThanOrEqual(18);
 });
 
-test("keeps rail tooltips and account/API settings usable in Hebrew", async ({ page }) => {
+test("keeps the Settings tooltip and account/API settings usable in Hebrew", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("echo.language", "he"));
   await page.goto(`/channels/${fixture.projectChannel.name}`);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 
-  const settingsRailButton = page.getByTestId("rail-settings");
-  await expect(settingsRailButton).toHaveAttribute("title", /\u2066/);
-  await settingsRailButton.hover();
+  const settingsButton = page.getByTestId("rail-settings");
+  await expect(settingsButton).toHaveAttribute("title", /\u2066/);
+  await settingsButton.hover();
   const tooltip = page.locator(".echo-tooltip");
   await expect(tooltip).toBeVisible();
-  await expect(tooltip).toHaveClass(/echo-tooltip-left/);
-  const [tooltipBox, railBox] = await Promise.all([tooltip.boundingBox(), settingsRailButton.boundingBox()]);
+  await expect(tooltip).toHaveClass(/echo-tooltip-below/);
+  const [tooltipBox, settingsBox] = await Promise.all([tooltip.boundingBox(), settingsButton.boundingBox()]);
   expect(tooltipBox).not.toBeNull();
-  expect(railBox).not.toBeNull();
-  expect(tooltipBox.x + tooltipBox.width).toBeLessThanOrEqual(railBox.x + 1);
+  expect(settingsBox).not.toBeNull();
+  expect(tooltipBox.y).toBeGreaterThanOrEqual(settingsBox.y + settingsBox.height);
 
-  await settingsRailButton.click();
+  await settingsButton.click();
   await expect(page.getByTestId("current-password")).toHaveAttribute("placeholder", "הסיסמה הנוכחית");
   await expect(page.getByTestId("new-password")).toHaveAttribute("placeholder", "סיסמה חדשה");
   await expect(page.getByTestId("confirm-new-password")).toHaveAttribute("placeholder", "אישור הסיסמה החדשה");

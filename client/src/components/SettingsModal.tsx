@@ -842,7 +842,7 @@ export default function SettingsModal({
                 </div>}
               </div>
             </section>
-            {!user.isAdmin && <section className="settings-section">
+            {!user.isAdmin && <section className="settings-section settings-anniversary">
               <h3>{t("organizationAnniversary")}</h3>
               <p className="settings-hint" id="organization-anniversary-hint">{t("organizationAnniversaryHint")}</p>
               <form className="organization-anniversary-form" onSubmit={event => {
@@ -1630,7 +1630,7 @@ function CelebrationPreferences({ user, onUpdated }) {
   }
 
   return (
-    <section className="settings-section">
+    <section className="settings-section settings-celebrations">
       <h3>{t("celebrationPosts")}</h3>
       <p className="settings-hint" id="celebration-posts-hint">{t("celebrationPostsHint")}</p>
       <form className="celebration-post-form" onSubmit={save} aria-describedby="celebration-posts-hint">

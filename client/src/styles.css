@@ -3237,7 +3237,7 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   .workspace-search-inner {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(108px, 1fr) minmax(0, 640px) minmax(108px, 1fr);
+    grid-template-columns: minmax(112px, 1fr) minmax(0, 640px) minmax(112px, 1fr);
     align-items: center;
     gap: 12px;
     width: 100%;
@@ -3298,7 +3298,7 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   }
 
   .workspace-search-navigation > button:is(:hover, :focus-visible, .active):enabled,
-  .workspace-search-tools > button:is(:hover, :focus-visible) {
+  .workspace-search-tools > button:is(:hover, :focus-visible, [aria-current]) {
     background: color-mix(in srgb, var(--on-navy) 12%, transparent);
   }
 
@@ -3603,8 +3603,7 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   align-items: center;
   gap: 3px;
 }
-.rail-account-button,
-.rail-account-action {
+.rail-account-button {
   width: 68px;
   border: 1px solid transparent;
   border-radius: 14px;
@@ -3626,8 +3625,7 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
 .rail-account-button:is(:hover, :focus-visible) .rail-account-avatar {
   filter: brightness(1.08);
 }
-.rail-account-button:hover,
-.rail-account-action:hover {
+.rail-account-button:hover {
   color: #fff;
   background: transparent;
   border-color: transparent;
@@ -3709,28 +3707,6 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   height: 8px;
   box-shadow: 0 0 0 2px var(--rail-bg);
 }
-.rail-account-action {
-  width: 33px;
-  height: 33px;
-  min-height: 33px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border-radius: 10px;
-  color: color-mix(in srgb, var(--on-navy-muted) 82%, transparent);
-}
-.rail-account-action:hover,
-.rail-settings-action.active {
-  color: #fff;
-  background: color-mix(in srgb, var(--on-navy) 9%, transparent);
-  border-color: color-mix(in srgb, var(--on-navy) 14%, transparent);
-}
-.rail-account-action svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
 .rail-item {
   position: relative;
   width: 44px;
@@ -3803,10 +3779,6 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   .rail-account-name-button,
   .rail-brand-name {
     max-width: 64px;
-  }
-  .rail-account-action {
-    width: 32px;
-    color: var(--on-navy-muted);
   }
   .rail-account-avatar .avatar {
     border-radius: 50%;
@@ -7774,10 +7746,45 @@ html[data-interface-direction="rtl"] .message .msg-menu {
   padding-top: 20px;
   border-top: 1px solid var(--border);
 }
+.settings-content-preferences,
 .settings-content-account {
   display: flex;
   flex-direction: column;
 }
+@media (min-width: 761px) {
+  .settings-layout { padding-block: 14px; }
+  .settings-nav-account { padding-block: 6px 10px; margin-bottom: 6px; }
+  .settings-nav-item { padding-block: clamp(5px, 1.25vh - 3px, 9px); }
+  .settings-nav-list { gap: 2px; margin-bottom: 6px; }
+  .settings-nav-footer { padding-top: 6px; }
+  .settings-content-account, .settings-content-preferences { row-gap: 10px; }
+  .settings-content > .settings-section + .settings-section { padding-top: 10px; }
+}
+
+@media (min-width: 1100px) {
+  .settings-content-account {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .settings-content-account > .settings-section + .settings-anniversary {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    border-top: 0;
+    padding-top: 0;
+  }
+  .settings-content-account > .settings-celebrations {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .settings-content-account > .error { grid-column: 1 / -1; }
+  .settings-content-account .settings-hint { margin-bottom: 5px; }
+  .settings-content-account .settings-section h3 { margin-bottom: 5px; }
+  .settings-content-account .pw-form { gap: 6px; }
+  .settings-content-account .celebration-post-option { min-height: 32px; }
+  .settings-content-account .settings-profile-field { grid-template-columns: 88px minmax(0, 1fr); }
+}
+
 .settings-content-analytics { display: block; }
 .admin-analytics { width: 100%; max-width: 1080px; margin: 0 auto; color: var(--text); }
 .admin-analytics-header,.admin-analytics-health-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
@@ -7925,6 +7932,7 @@ html[data-interface-direction="rtl"] .message .msg-menu {
   gap: 10px;
   max-width: 420px;
 }
+.celebration-post-option input[type="checkbox"] { width: 16px; flex: none; margin: 0; }
 .celebration-post-option {
   display: flex;
   align-items: center;
@@ -8139,6 +8147,24 @@ html[data-interface-direction="rtl"] .message .msg-menu {
     margin-left: 0;
     margin-right: 0;
   }
+}
+
+@media (min-width: 1100px) {
+  .settings-content-api .api-groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .settings-content-api .api-group:has(.api-group-body) { grid-column: 1 / -1; }
+  .settings-content-preferences {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(200px, 1fr);
+  }
+  .settings-content-preferences > .settings-section + .settings-section:nth-child(2) {
+    padding-top: 0;
+    border: 0;
+  }
+  .settings-content-preferences > :nth-child(n+3) { grid-column: 1 / -1; }
 }
 
 .settings-content-api .api-token-panel,
@@ -8406,10 +8432,6 @@ html[data-interface-direction="rtl"] .message .msg-menu {
 .settings-content-desktop {
   grid-template-columns: minmax(0, 720px);
 }
-.settings-content-preferences {
-  display: flex;
-  flex-direction: column;
-}
 .settings-content-webhooks {
   grid-template-columns: minmax(0, 760px);
 }
@@ -8598,6 +8620,13 @@ html[data-interface-direction="rtl"] .message .msg-menu {
   display: grid;
   gap: 24px;
   margin-top: 22px;
+}
+@media (min-width: 1100px) {
+  .settings-content-shortcuts { grid-template-columns: minmax(0, 1120px); }
+  .settings-shortcuts-section { width: 100%; }
+  .shortcut-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+  .shortcut-group:first-child { grid-row: span 2; }
+  .shortcut-list .shortcut-row { min-height: 34px; padding: 5px 10px; gap: 8px; }
 }
 .shortcut-group {
   min-width: 0;
@@ -15372,13 +15401,28 @@ html[data-mode="dark"] .hljs-class .hljs-title {
 
   .workspace-search-inner {
     position: relative;
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     width: 100%;
-    padding: 0 10px;
+    padding: 0 8px;
+  }
+
+  .workspace-search-settings {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    color: var(--on-navy);
+    background: transparent;
+    border-radius: 10px;
+  }
+  .workspace-search-settings[aria-current] {
+    background: color-mix(in srgb, var(--on-navy) 12%, transparent);
   }
 
   .workspace-search-navigation,
-  .workspace-search-tools,
+  .workspace-search-actions,
   .workspace-search-help {
     display: none;
   }
@@ -17616,11 +17660,6 @@ html[dir="rtl"] .channel-browser-members {
     display: none;
   }
 
-  .rail-account-action {
-    width: 36px;
-    height: 40px;
-    min-height: 40px;
-  }
 
   .app-nav .sidebar {
     position: fixed;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIcon, AlarmClockIcon, BookmarkIcon, CalendarDaysIcon, CompassIcon, ContactRoundIcon, HomeIcon, MessageSquareTextIcon, SettingsIcon } from "lucide-react";
+import { ActivityIcon, AlarmClockIcon, BookmarkIcon, CalendarDaysIcon, CompassIcon, ContactRoundIcon, HomeIcon, MessageSquareTextIcon } from "lucide-react";
 import Avatar from "./Avatar.js";
 import railLogo from "../assets/echo-rail.svg";
 import { MoreIcon } from "./Icons.js";
@@ -280,17 +280,6 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
             aria-label={t("updateDisplayName")}
           >
             <span className="rail-account-name" data-testid="rail-account-name" dir="auto" style={{ fontSize: `${railNameFontSize(user.displayName)}px` }}>{user.displayName}</span>
-          </button>
-          <button
-            type="button"
-            className={`rail-account-action rail-settings-action${view === "settings" ? " active" : ""}`}
-            data-testid="rail-settings"
-            onClick={() => onSelect("settings")}
-            aria-current={view === "settings" ? "page" : undefined}
-            title={shortcutTitle(t("settings"), "open-settings")}
-            aria-label={t("settings")}
-          >
-            <SettingsIcon size={16} strokeWidth={1.8} />
           </button>
         </div>
       )}
