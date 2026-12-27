@@ -12,16 +12,12 @@ export function getIO() {
 }
 
 export function emitToChannel(channelId, event, payload) {
-  const target = io?.to(roomFor(channelId));
-  if (payload?.channel?.type === "app") target?.except("web-client").emit(event, payload);
-  else target?.emit(event, payload);
+  io?.to(roomFor(channelId)).emit(event, payload);
 }
 
 // Emit to a single user's personal room (all of their connected tabs).
 export function emitToUser(userId, event, payload) {
-  const target = io?.to(userRoom(userId));
-  if (payload?.channelType === "app" || payload?.channel?.type === "app") target?.except("web-client").emit(event, payload);
-  else target?.emit(event, payload);
+  io?.to(userRoom(userId)).emit(event, payload);
 }
 
 // Pull a user's connected sockets into a channel room so they receive its live
@@ -61,6 +57,5 @@ export async function disconnectUserSockets(userId) {
 
 // Broadcast to every connected socket (e.g. a new workspace-wide custom emoji).
 export function emitAll(event, payload) {
-  if (payload?.channel?.type === "app") io?.except("web-client").emit(event, payload);
-  else io?.emit(event, payload);
+  io?.emit(event, payload);
 }

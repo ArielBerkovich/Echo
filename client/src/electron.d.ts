@@ -14,15 +14,6 @@ declare global {
       changeBackendUrl(value: string): Promise<{ ok: boolean; error?: string }>;
       openWindowsPath?(value: string): Promise<{ ok: boolean; error?: string }>;
     };
-    echoDesktopApps?: {
-      open(options: { key: string; url: string; userId: string }): Promise<void>;
-      getZoomFactor(): number;
-      setBounds(key: string, bounds: { x: number; y: number; width: number; height: number } | null): void;
-      close(key: string): void;
-      command(key: string, command: "back" | "reload"): void;
-      onState(handler: (key: string, state: { url: string; canGoBack: boolean; loading: boolean }) => void): () => void;
-      onError(handler: (key: string, message: string) => void): () => void;
-    };
     echoDesktopAuth?: {
       loadToken(): Promise<string | null>;
       saveToken(token: string): Promise<{ ok: boolean }>;

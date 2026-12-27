@@ -10,7 +10,6 @@ const ActivityFeed = lazy(() => import("./ActivityFeed.js"));
 const Calendar = lazy(() => import("./Calendar.js"));
 const ChannelBrowser = lazy(() => import("./ChannelBrowser.js"));
 const ChannelView = lazy(() => import("./ChannelView.js"));
-const AppChannelView = lazy(() => import("./AppChannelView.js"));
 const GroupsPanel = lazy(() => import("./GroupsPanel.js"));
 const SavedFeed = lazy(() => import("./SavedFeed.js"));
 const RemindersFeed = lazy(() => import("./Reminders.js"));
@@ -34,7 +33,6 @@ export default function WorkspaceContent({ isRestoringLocation = false, view, gr
           feeds={feeds}
           conversation={conversation}
           channelViewRef={channelViewRef}
-          appChannelsEnabled={feeds.workspace?.appChannelsEnabled !== false}
           t={t}
         />
       )}
@@ -42,7 +40,7 @@ export default function WorkspaceContent({ isRestoringLocation = false, view, gr
   );
 }
 
-function ActiveWorkspaceView({ view, groups, search, browse, feeds, conversation, channelViewRef, appChannelsEnabled, t }) {
+function ActiveWorkspaceView({ view, groups, search, browse, feeds, conversation, channelViewRef, t }) {
   let content;
   if (groups) {
     content = <GroupsPanel {...groups} />;
@@ -95,9 +93,7 @@ function ActiveWorkspaceView({ view, groups, search, browse, feeds, conversation
     );
   } else {
     const { channel, ...props } = conversation;
-    content = channel.type === "app"
-      ? <AppChannelView key={channel.id} channel={channel} enabled={appChannelsEnabled} {...props} />
-      : <ChannelView ref={channelViewRef} key={channel.id} channel={channel} {...props} />;
+    content = <ChannelView ref={channelViewRef} key={channel.id} channel={channel} {...props} />;
   }
 
   return <AppErrorBoundary

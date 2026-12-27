@@ -108,8 +108,7 @@ const ACTIVITY_WINDOW_DAYS = 30;
 // GET /api/activity — your @mentions, channel-wide broadcasts, and replies in
 // threads you started from the last 30 days, with per-item read state.
 activityRouter.get("/", async (req, res) => {
-  const items = await getActivityItems(req.user);
-  res.json({ items: req.get("X-Echo-App-Channels") === "1" ? items : items.filter(item => item.channelType !== "app") });
+  res.json({ items: await getActivityItems(req.user) });
 });
 
 async function getActivityItems(me) {
@@ -178,7 +177,6 @@ async function getActivityItems(me) {
       mentionedChannels: (m.mentionedChannels || []).map((mention) => ({
         channelId: mention.channelId.toString(),
         name: mention.name,
-        ...(mention.desktopOnly ? { desktopOnly: true } : {}),
       })),
       createdAt: m.createdAt,
       kind: isReply ? "reply" : isBroadcast ? "broadcast" : "mention",

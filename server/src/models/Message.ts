@@ -187,7 +187,6 @@ const messageSchema = new mongoose.Schema(
       _id: false,
       channelId: { type: mongoose.Schema.Types.ObjectId, ref: "Channel", required: true },
       name: { type: String, required: true },
-      desktopOnly: { type: Boolean, default: false },
     }],
     mentionsEveryone: { type: Boolean, default: false, index: true },
     threadRootAuthor: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
@@ -323,7 +322,6 @@ messageSchema.methods.toPublicJSON = function () {
     mentionedChannels: (this.mentionedChannels || []).map((mention) => ({
       channelId: mention.channelId.toString(),
       name: mention.name,
-      ...(mention.desktopOnly ? { desktopOnly: true } : {}),
     })),
     mentionsEveryone: !!this.mentionsEveryone,
     externalKey: this.externalKey || null,

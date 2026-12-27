@@ -6,7 +6,7 @@ const { defineConfig } = require("@playwright/test");
 // with the browser RHSSO integration suite.
 module.exports = defineConfig({
   testDir: "./e2e",
-  testMatch: "rhsso.spec.cjs",
+  testMatch: ["rhsso.spec.cjs", "fullscreen.spec.cjs"],
   timeout: 90_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,

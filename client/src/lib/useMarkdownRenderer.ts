@@ -14,7 +14,7 @@ function sameChannelTags(previous, next) {
   return previous === next || (previous.length === next.length && previous.every((channel, i) => {
     const other = next[i];
     return channel === other || (channel?.id === other?.id && channel?.name === other?.name
-      && channel?.type === other?.type && channel?.appVisibility === other?.appVisibility);
+      && channel?.type === other?.type);
   }));
 }
 

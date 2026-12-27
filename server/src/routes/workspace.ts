@@ -17,7 +17,7 @@ workspaceRouter.get("/", requireAuth, async (_req, res) => {
 });
 
 workspaceRouter.patch("/", requireAuth, requireAdmin, async (req, res) => {
-  const { name, logoKey, calendarNonWorkingDays, appChannelsEnabled } = req.body || {};
+  const { name, logoKey, calendarNonWorkingDays } = req.body || {};
   const settings = await getSettings();
 
   if (name !== undefined) {
@@ -34,10 +34,6 @@ workspaceRouter.patch("/", requireAuth, requireAdmin, async (req, res) => {
       return res.status(400).json({ error: "invalid non-working days" });
     }
     settings.calendarNonWorkingDays = [...new Set(calendarNonWorkingDays)].sort((a, b) => a - b);
-  }
-  if (appChannelsEnabled !== undefined) {
-    if (typeof appChannelsEnabled !== "boolean") return res.status(400).json({ error: "appChannelsEnabled must be a boolean" });
-    settings.appChannelsEnabled = appChannelsEnabled;
   }
   if (logoKey !== undefined) {
     if (logoKey !== null && typeof logoKey !== "string") return res.status(400).json({ error: "invalid logo reference" });

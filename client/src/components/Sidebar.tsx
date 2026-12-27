@@ -285,7 +285,7 @@ export default function Sidebar({
           aria-current={!browsingChannels && activeChannel?.id === c.id ? "page" : undefined}
           {...channelActions(c)}
         >
-          <span className="ch-mark">{c.type === "app" ? "▣" : c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
+          <span className="ch-mark">{c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
           <span className="ci-name">{c.name}</span>{indicators(c)}
         </button>
       ))}
@@ -461,7 +461,7 @@ export default function Sidebar({
                 aria-current={!browsingChannels && activeChannel?.id === c.id ? "page" : undefined}
                 {...channelActions(c)}
               >
-                <span className="ch-mark">{c.type === "app" ? "▣" : c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
+                <span className="ch-mark">{c.type === "private" ? <LockKeyholeIcon className="ch-lock" size={11} strokeWidth={1.6} /> : "#"}</span>
                 <span className="ci-name">{c.name}</span>{indicators(c)}
               </button>
             ))}

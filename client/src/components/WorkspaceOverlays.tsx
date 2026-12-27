@@ -24,7 +24,6 @@ export default function WorkspaceOverlays({
   themes,
   mode,
   showCreate,
-  appChannelsEnabled,
   workspace,
   showNewMessage,
   showAddPeople,
@@ -58,7 +57,7 @@ export default function WorkspaceOverlays({
 
   return (
     <Suspense fallback={null}>
-      {showCreate ? <CreateChannelModal appChannelsEnabled={appChannelsEnabled} onCreate={onCreateChannel} onClose={onClose.create} /> : null}
+      {showCreate ? <CreateChannelModal onCreate={onCreateChannel} onClose={onClose.create} /> : null}
       {showNewMessage ? (
         <NewMessageModal
           currentUserId={user.id}
