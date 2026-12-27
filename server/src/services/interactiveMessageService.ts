@@ -116,10 +116,14 @@ export async function respondToAction({ channelId: id, messageId, userId, action
   if (!message?.actions) return { status: 404, data: { error: "action not found" } };
   const action = message.actions.items.find((item) => item.id === actionId);
   if (action?.response) return { status: 409, data: { error: "this action has already been answered", action: message.toPublicJSON().actions } };
-  if (decision !== "approved" && decision !== "declined") return { status: 400, data: { error: "decision must be approved or declined" } };
+  // Only accept choices offered on this item. Legacy webhooks use past-tense labels.
+  const label = action.buttons?.length
+    ? action.buttons.find(button => button.id === decision)?.label
+    : decision === "approved" ? "Approved" : decision === "declined" ? "Declined" : null;
+  if (!label) return { status: 400, data: { error: "decision must match an available action button" } };
   const response = {
     value: decision,
-    label: decision === "approved" ? "Approved" : "Declined",
+    label,
     userId: user._id,
     displayName: user.displayName,
     username: user.username,

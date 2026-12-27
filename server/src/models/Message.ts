@@ -116,6 +116,15 @@ const messageSchema = new mongoose.Schema(
           _id: false,
           id: { type: String, required: true, maxlength: 64 },
           label: { type: String, required: true, maxlength: 100 },
+          buttons: {
+            type: [{
+              _id: false,
+              id: { type: String, required: true, maxlength: 64 },
+              label: { type: String, required: true, maxlength: 32 },
+              style: { type: String, enum: ["primary", "secondary", "danger"], default: "secondary" },
+            }],
+            default: undefined,
+          },
           buttonLabel: { type: String, default: "Approve", maxlength: 32 },
           declineButtonLabel: { type: String, default: "Decline", maxlength: 32 },
           details: { type: String, default: "", maxlength: 500 },
@@ -397,7 +406,10 @@ messageSchema.methods.toPublicJSON = function () {
       : null,
     actions: this.actions
       ? { items: (this.actions.items || []).map((item) => ({
-          id: item.id, label: item.label, buttonLabel: item.buttonLabel || "Approve", declineButtonLabel: item.declineButtonLabel || "Decline", details: item.details || "",
+          id: item.id, label: item.label, details: item.details || "",
+          ...(item.buttons?.length
+            ? { buttons: item.buttons.map(({ id, label, style }) => ({ id, label, style })) }
+            : { buttonLabel: item.buttonLabel || "Approve", declineButtonLabel: item.declineButtonLabel || "Decline" }),
           response: item.response ? {
             value: item.response.value, label: item.response.label,
             userId: item.response.userId.toString(), displayName: item.response.displayName,

@@ -81,3 +81,29 @@ it("stops after three failed action deliveries with a stable signed payload", as
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+it("sends the configured action ID and button choice to the webhook", async () => {
+  let event;
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    event = JSON.parse(Buffer.concat(chunks).toString());
+    res.writeHead(204).end();
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const choice = { value: "always_accept", label: "Always accept" };
+    await dispatchActionWebhook({
+      _id: "message", actions: {
+        webhookUrl: `http://127.0.0.1:${server.address().port}`,
+        webhookSecretCiphertext: encryptAllureSecret("test-signing-secret"),
+      },
+    }, { _id: "channel" }, { id: "access", label: "File access" }, {
+      ...choice, userId: "user", username: "alice", displayName: "Alice", respondedAt: new Date(),
+    });
+    assert.equal(event.actionId, "access");
+    assert.deepEqual(event.response, choice);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
