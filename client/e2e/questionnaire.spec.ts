@@ -223,6 +223,26 @@ test("records one configured action button and preserves it across reloads", asy
   await expect(card.getByRole("button", { disabled: true })).toHaveCount(3);
 });
 
+test("Accept and Decline stay aligned as the message column shrinks and grows", async ({ page }) => {
+  const buttons = [{ id: "accept", label: "Accept" }, { id: "decline", label: "Decline" }];
+  const message = await createActions(page, [
+    { id: "file", label: "File access", buttons },
+    { id: "project", label: "A longer permission request that needs more room for its title", buttons },
+  ]);
+  const card = page.getByTestId(`message-actions-${message.id}`);
+  const choices = card.getByRole("button");
+  await expect(choices).toHaveCount(4);
+  for (const width of [900, 761, 390, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect.poll(() => choices.evaluateAll(nodes => {
+      const [accept, decline, secondAccept, secondDecline] = nodes.map(node => node.getBoundingClientRect());
+      return accept.width > 0 && accept.top === decline.top && secondAccept.top === secondDecline.top
+        && accept.left === secondAccept.left && decline.right === secondDecline.right
+        && accept.left >= 0 && decline.right <= window.innerWidth;
+    })).toBe(true);
+  }
+});
+
 test("custom and legacy items on the same message lock independently", async ({ page }) => {
   const message = await createActions(page, [
     { id: "release", label: "Release", buttons: [{ id: "ship_v2", label: "Deploy now" }] },

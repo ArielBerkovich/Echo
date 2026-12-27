@@ -137,3 +137,19 @@ test("zooms the profile image with Ctrl-plus", async ({ page }) => {
 
   await expect.poll(async () => image.evaluate((element) => Number.parseFloat(getComputedStyle(element).width))).toBeGreaterThan(initialWidth);
 });
+
+test("keeps messages and composer controls usable in short zoomed windows", async ({ page }) => {
+  await page.goto("/channels/general");
+  const composer = page.locator(".channel-main > .composer");
+  await expect(composer).toBeVisible();
+  for (const [width, height] of [[640, 360], [514, 289], [386, 257], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".channel-main .messages")).toBeInViewport({ ratio: 0.99 });
+    expect((await page.locator(".channel-main .messages").boundingBox()).height).toBeGreaterThanOrEqual(54);
+    await expect(composer.locator(".send-btn")).toBeVisible();
+    await expect.poll(() => composer.locator(".composer-actions button:visible").evaluateAll(buttons => buttons.every(button => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }))).toBe(true);
+  }
+});
