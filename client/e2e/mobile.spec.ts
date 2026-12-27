@@ -18,11 +18,8 @@ test("keeps the workspace full-screen and usable on a phone", async ({ page }) =
   await expect(page.getByTestId("rail-home")).toBeVisible();
   await expect(page.getByTestId("rail-dms")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open navigation" })).toHaveCount(0);
-  const settingsBox = await page.getByTestId("rail-settings").boundingBox();
-  const signOutBox = await page.getByTestId("rail-logout").boundingBox();
-  expect(settingsBox).not.toBeNull();
-  expect(signOutBox).not.toBeNull();
-  expect(settingsBox.y).toBeLessThan(signOutBox.y);
+  await expect(page.getByTestId("rail-settings")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
   await page.getByTestId("rail-account").click();
   await expect(page.getByTestId("profile-picture-dialog")).toBeVisible();
   await expect(page.getByRole("button", { name: "Use this picture" })).toBeDisabled();
@@ -115,7 +112,10 @@ test("keeps the workspace full-screen and usable on a phone", async ({ page }) =
   await page.getByTestId("rail-home").click();
   await expect(page.getByTestId("sidebar")).toBeVisible();
 
-  await page.getByTestId("rail-logout").click();
+  await page.getByTestId("rail-settings").click();
+  await expect(page.getByTestId("settings-logout")).toBeInViewport();
+  await page.setViewportSize({ width: 386, height: 257 });
+  await page.getByTestId("settings-logout").click();
   await expect(page.getByRole("heading", { name: "Sign out?" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();

@@ -359,7 +359,8 @@ test("sign out clears the session and returns to login", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("#general", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click({ force: true });
+  await page.getByTestId("rail-settings").click();
+  await page.getByTestId("settings-logout").click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
   await openLocalAuth(page);

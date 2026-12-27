@@ -42,14 +42,14 @@ test("signs in through RHSSO, sends messages, and signs out from the Electron sh
     await rhssoWindow.locator("#kc-login").click();
 
     const creationModal = mainWindow.getByTestId("creation-migration-modal");
-    await expect(creationModal.or(mainWindow.getByTestId("rail-logout"))).toBeVisible();
+    await expect(creationModal.or(mainWindow.getByTestId("rail-settings"))).toBeVisible();
     if (await creationModal.isVisible().catch(() => false)) {
       await creationModal.getByLabel("Date of birth").fill("1994-06-12");
       await creationModal.getByLabel("Date you joined the organization").fill("2021-09-06");
       await creationModal.getByRole("button", { name: "Create a new Echo account" }).click();
     }
 
-    await expect(mainWindow.getByTestId("rail-logout")).toBeVisible();
+    await expect(mainWindow.getByTestId("rail-settings")).toBeVisible();
     // The walkthrough is scheduled shortly after the authenticated workspace
     // mounts, so it may not exist at the first render. Let that timer settle
     // before continuing, otherwise it can appear over the sign-out dialog.
@@ -71,7 +71,8 @@ test("signs in through RHSSO, sends messages, and signs out from the Electron sh
       await expect(composer).toHaveText("");
     }
 
-    await mainWindow.getByTestId("rail-logout").click();
+    await mainWindow.getByTestId("rail-settings").click();
+    await mainWindow.getByTestId("settings-logout").click();
     await mainWindow.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(mainWindow.getByRole("button", { name: "Sign in with RHSSO" })).toBeVisible();
   } finally {

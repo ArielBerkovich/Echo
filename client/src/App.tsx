@@ -1746,7 +1746,6 @@ export default function App() {
           onHideDm={handleHideDm}
           onHideChannel={handleHideChannel}
           onToggleChannelStarred={handleToggleChannelStarred}
-          onLogout={handleLogout}
           onUpdated={(updated) => setUser((previous) => ({ ...previous, ...updated }))}
           onOpenSettings={openSettings}
           onOpenApiDocs={openApiDocs}
@@ -1838,6 +1837,7 @@ export default function App() {
               return next;
             }),
             settings: {
+              onLogout: handleLogout,
               user,
               workspace,
               onWorkspaceUpdated: setWorkspace,
@@ -1925,6 +1925,7 @@ export default function App() {
         showAddPeople={showAddPeople}
         showAddEmoji={showAddEmoji}
         showSettings={showSettings}
+        onLogout={handleLogout}
         showApiDocs={showApiDocs}
         profileUser={profileUser}
         showTour={showTour}

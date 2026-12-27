@@ -3720,22 +3720,11 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   border-radius: 10px;
   color: color-mix(in srgb, var(--on-navy-muted) 82%, transparent);
 }
-.rail-account-actions {
-  width: 68px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-}
 .rail-account-action:hover,
 .rail-settings-action.active {
   color: #fff;
   background: color-mix(in srgb, var(--on-navy) 9%, transparent);
   border-color: color-mix(in srgb, var(--on-navy) 14%, transparent);
-}
-.rail-signout:hover {
-  color: #fecaca;
-  background: rgba(239, 68, 68, 0.13);
-  border-color: rgba(248, 113, 113, 0.34);
 }
 .rail-account-action svg {
   width: 18px;
@@ -3814,10 +3803,6 @@ html[data-mode="dark"] .birthday-status:not(.birthday-status-icon-only) {
   .rail-account-name-button,
   .rail-brand-name {
     max-width: 64px;
-  }
-  .rail-account-actions {
-    width: 64px;
-    gap: 0;
   }
   .rail-account-action {
     width: 32px;
@@ -7724,7 +7709,20 @@ html[data-interface-direction="rtl"] .message .msg-menu {
   font-size: 13px;
   font-weight: 650;
 }
+.settings-nav-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.settings-nav .settings-signout {
+  color: var(--danger);
+}
+.settings-nav .settings-signout:hover {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
 .settings-nav-list {
+  overflow-y: auto;
+  margin-bottom: 10px;
   display: grid;
   gap: 3px;
 }
@@ -8679,6 +8677,8 @@ html[data-interface-direction="rtl"] .message .msg-menu {
 @media (max-width: 760px) {
   .settings-layout {
     grid-template-columns: 1fr;
+    flex: none;
+    grid-template-rows: auto 1fr;
     padding: 14px;
   }
   .settings-nav {
@@ -17616,17 +17616,10 @@ html[dir="rtl"] .channel-browser-members {
     display: none;
   }
 
-  .rail-account-actions {
-    width: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-  }
-
   .rail-account-action {
     width: 36px;
-    height: 28px;
-    min-height: 28px;
+    height: 40px;
+    min-height: 40px;
   }
 
   .app-nav .sidebar {
@@ -17894,8 +17887,6 @@ html[dir="rtl"] .channel-browser-members {
   .app-nav .rail { padding-block: 2px max(2px, env(safe-area-inset-bottom)); }
   .rail-top { padding-block: 0; }
   .rail-item { height: 40px; min-height: 40px; }
-  .rail-account-actions { flex-direction: row; }
-  .rail-account-action { height: 40px; }
 
   .channel-main > .conversation-header { height: 40px; padding-block: 2px; }
   .channel-main .messages { padding-block: 4px; }

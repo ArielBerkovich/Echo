@@ -37,7 +37,6 @@ export default function WorkspaceNavigation({
   onHideDm,
   onHideChannel,
   onToggleChannelStarred,
-  onLogout,
   onUpdated,
   onOpenSettings,
   onOpenApiDocs,
@@ -95,7 +94,6 @@ export default function WorkspaceNavigation({
         user={user}
         workspace={workspace}
         workspaceLoading={workspaceLoading}
-        onLogout={onLogout}
         onUpdated={onUpdated}
         badges={badges}
         customEmojis={customEmojis}
@@ -211,7 +209,6 @@ export default function WorkspaceNavigation({
             onHideDm={onHideDm}
             onHideChannel={onHideChannel}
             onToggleChannelStarred={onToggleChannelStarred}
-            onLogout={onLogout}
             onOpenSettings={onOpenSettings}
             onOpenApiDocs={onOpenApiDocs}
             themeMode={mode}

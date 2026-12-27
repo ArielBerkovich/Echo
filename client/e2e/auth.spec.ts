@@ -143,7 +143,7 @@ test("login displays server errors", async ({ page }) => {
     await page.getByLabel("Confirm password").fill("Password1");
     await page.getByRole("button", { name: "Create admin account" }).click();
 
-    await expect(page.getByTestId("rail-logout")).toBeVisible();
+    await expect(page.getByTestId("rail-settings")).toBeVisible();
     return;
   }
 
@@ -169,7 +169,7 @@ test("create account tab submits registration payload", async ({ page }) => {
     await page.getByTestId("auth-password").fill("Password1");
     await page.getByLabel("Confirm password").fill("Password1");
     await page.getByRole("button", { name: "Create admin account" }).click();
-    await expect(page.getByTestId("rail-logout")).toBeVisible();
+    await expect(page.getByTestId("rail-settings")).toBeVisible();
     return;
   }
 

@@ -13,6 +13,7 @@ import { loadUserDirectory } from "../lib/userDirectory.js";
 import { MAX_DISPLAY_NAME_LENGTH } from "../lib/profile.js";
 import ApiDocsPage from "./ApiDocsPage.js";
 import ProfilePictureDialog from "./ProfilePictureDialog.js";
+import { LeaveIcon } from "./Icons.js";
 import ConfirmDialog from "./ConfirmDialog.js";
 import HideUsersDialog from "./HideUsersDialog.js";
 import Modal, { ModalActions } from "./Modal.js";
@@ -184,9 +185,11 @@ export default function SettingsModal({
   onSelectMode,
   onUpdated,
   onIntegrationsChanged,
+  onLogout,
   settingsTab = "account",
   onSettingsTabChange,
 }) {
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const { language, setLanguage, t, translateError } = useI18n();
   const [displayName, setDisplayName] = useState(user.displayName);
   const storedBirthDate = user.birthYear == null ? "" : `${user.birthYear}-${user.birthday}`;
@@ -720,6 +723,20 @@ export default function SettingsModal({
 
   return (
     <div className="settings-page" data-testid="settings-page">
+      {logoutConfirmOpen && (
+        <ConfirmDialog
+          title={t("signOutQuestion")}
+          message={t("signOutMessage")}
+          confirmLabel={t("signOut")}
+          danger
+          className="sign-out-confirm-modal"
+          onCancel={() => setLogoutConfirmOpen(false)}
+          onConfirm={() => {
+            setLogoutConfirmOpen(false);
+            onLogout();
+          }}
+        />
+      )}
       <div className="settings-layout">
         <aside className="settings-nav" aria-label={t("settingsCategories")}>
           <div className="settings-nav-account">
@@ -732,6 +749,12 @@ export default function SettingsModal({
               </button>
             ))}
           </nav>
+          <div className="settings-nav-footer">
+            <button type="button" className="settings-nav-item settings-signout" data-testid="settings-logout" onClick={() => setLogoutConfirmOpen(true)}>
+              <LeaveIcon />
+              <span>{t("signOut")}</span>
+            </button>
+          </div>
         </aside>
         <main className={`settings-content settings-content-${activeTab}`}>
           {activeTab === "account" && <>

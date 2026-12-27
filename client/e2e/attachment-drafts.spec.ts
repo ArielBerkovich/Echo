@@ -645,7 +645,8 @@ test.describe("attachment drafts", () => {
       await composer.input.setInputFiles(imageFile);
       await expect(composer.uploading).toBeVisible();
       await expect.poll(() => responseReady).toBe(true);
-      await page.getByTestId("rail-logout").click();
+      await page.getByTestId("rail-settings").click();
+      await page.getByTestId("settings-logout").click();
       await page.getByRole("button", { name: "Sign out", exact: true }).click();
       await openLocalAuth(page);
       await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
@@ -653,7 +654,7 @@ test.describe("attachment drafts", () => {
       await page.getByLabel("Username").fill(fixture.alice.username);
       await page.getByTestId("auth-password").fill(fixture.alice.password);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await expect(page.getByTestId("rail-logout")).toBeVisible();
+      await expect(page.getByTestId("rail-settings")).toBeVisible();
       await channelRow(page, "general").click();
       await expect(composer.pending).toHaveCount(0);
       await channelRow(page, fixture.projectChannel.name).click();

@@ -1358,7 +1358,7 @@ test("keeps Hebrew selected after signing out", async ({ page }) => {
   await page.getByTestId("settings-language").selectOption("he");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("echo.language"))).toBe("he");
 
-  await page.getByTestId("rail-logout").click();
+  await page.getByTestId("settings-logout").click();
   await page.getByRole("button", { name: "יציאה", exact: true }).last().click();
   const rhssoButton = page.getByRole("button", { name: "כניסה באמצעות RHSSO", exact: true });
   if (await rhssoButton.count()) await expect(rhssoButton).toBeVisible();

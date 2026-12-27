@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIcon, AlarmClockIcon, BookmarkIcon, CalendarDaysIcon, CompassIcon, ContactRoundIcon, HomeIcon, MessageSquareTextIcon, SettingsIcon } from "lucide-react";
 import Avatar from "./Avatar.js";
 import railLogo from "../assets/echo-rail.svg";
-import { LeaveIcon, MoreIcon } from "./Icons.js";
+import { MoreIcon } from "./Icons.js";
 import ProfilePictureDialog from "./ProfilePictureDialog.js";
 import DisplayNameDialog from "./DisplayNameDialog.js";
-import ConfirmDialog from "./ConfirmDialog.js";
 import { api } from "../api.js";
 import { uploadSizeError } from "../lib/uploads.js";
 import { useAuthUrl, useAuthUrls } from "../lib/useAuthUrl.js";
@@ -27,13 +26,12 @@ function railNameFontSize(name) {
   return Math.max(6, Math.min(12, 68 / (longestWord * 0.66)));
 }
 
-export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroups, badges = {}, user, workspace, workspaceLoading = false, onLogout, onUpdated, customEmojis = [], latestActivity }) {
+export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroups, badges = {}, user, workspace, workspaceLoading = false, onUpdated, customEmojis = [], latestActivity }) {
   const { t } = useI18n();
   const reminderState = useReminders();
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [displayNameDialogOpen, setDisplayNameDialogOpen] = useState(false);
-  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef(null);
   const railRef = useRef(null);
@@ -283,47 +281,21 @@ export default function LeftRail({ view, onSelect, onBrowseChannels, onOpenGroup
           >
             <span className="rail-account-name" data-testid="rail-account-name" dir="auto" style={{ fontSize: `${railNameFontSize(user.displayName)}px` }}>{user.displayName}</span>
           </button>
-          <div className="rail-account-actions">
-            <button
-              type="button"
-              className={`rail-account-action rail-settings-action${view === "settings" ? " active" : ""}`}
-              data-testid="rail-settings"
-              onClick={() => onSelect("settings")}
-              aria-current={view === "settings" ? "page" : undefined}
-              title={shortcutTitle(t("settings"), "open-settings")}
-              aria-label={t("settings")}
-            >
-              <SettingsIcon size={16} strokeWidth={1.8} />
-            </button>
-            <button
-              type="button"
-              className="rail-account-action rail-signout"
-              data-testid="rail-logout"
-              onClick={() => setLogoutConfirmOpen(true)}
-              title={t("signOut")}
-              aria-label={t("signOut")}
-            >
-              <LeaveIcon />
-            </button>
-          </div>
+          <button
+            type="button"
+            className={`rail-account-action rail-settings-action${view === "settings" ? " active" : ""}`}
+            data-testid="rail-settings"
+            onClick={() => onSelect("settings")}
+            aria-current={view === "settings" ? "page" : undefined}
+            title={shortcutTitle(t("settings"), "open-settings")}
+            aria-label={t("settings")}
+          >
+            <SettingsIcon size={16} strokeWidth={1.8} />
+          </button>
         </div>
       )}
       {avatarDialogOpen && <ProfilePictureDialog file={avatarFile} currentSrc={user?.avatarUrl} onFileSelected={onAvatarFileSelected} onSave={saveAvatar} onClose={() => { setAvatarFile(null); setAvatarDialogOpen(false); }} />}
       {displayNameDialogOpen && <DisplayNameDialog value={user.displayName} onSave={saveDisplayName} onClose={() => setDisplayNameDialogOpen(false)} />}
-      {logoutConfirmOpen && (
-        <ConfirmDialog
-          title={t("signOutQuestion")}
-          message={t("signOutMessage")}
-          confirmLabel={t("signOut")}
-          danger
-          className="sign-out-confirm-modal"
-          onCancel={() => setLogoutConfirmOpen(false)}
-          onConfirm={() => {
-            setLogoutConfirmOpen(false);
-            onLogout?.();
-          }}
-        />
-      )}
     </nav>
   );
 }

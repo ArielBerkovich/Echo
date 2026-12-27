@@ -41,6 +41,7 @@ export default function WorkspaceOverlays({
   onEmojiCreated,
   onSelectTheme,
   onSelectMode,
+  onLogout,
   onUserUpdated,
   onToggleStarred,
   onOpenDm,
@@ -91,6 +92,7 @@ export default function WorkspaceOverlays({
           onSelectTheme={onSelectTheme}
           mode={mode}
           onSelectMode={onSelectMode}
+          onLogout={onLogout}
           onUpdated={onUserUpdated}
           onClose={onClose.settings}
           onWorkspaceUpdated={onWorkspaceUpdated}

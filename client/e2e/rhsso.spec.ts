@@ -221,7 +221,7 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
       await createNewEchoAccount(creationModal);
     }
     await completeProfileIfRequired(page);
-    await expect(page.getByTestId("rail-logout")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("rail-settings")).toBeVisible({ timeout: 15_000 });
     const token = await page.evaluate(() => localStorage.getItem("echo.token"));
     expect(token, "Echo must store the RHSSO session after account creation").toBeTruthy();
 
@@ -272,7 +272,7 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     }
 
     async function signedInUser(tab) {
-      await expect(tab.getByTestId("rail-logout")).toBeVisible();
+      await expect(tab.getByTestId("rail-settings")).toBeVisible();
       const token = await tab.evaluate(() => localStorage.getItem("echo.token"));
       const me = await tab.request.get("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
       expect(me.ok()).toBeTruthy();
@@ -352,7 +352,7 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
       await createNewEchoAccount(creationModal);
     }
     await completeProfileIfRequired(page);
-    await expect(page.getByTestId("rail-logout")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("rail-settings")).toBeVisible({ timeout: 15_000 });
     await page.getByTestId("rail-settings").click();
     await expect(page.getByTestId("sso-password-settings")).toBeVisible();
     await expect(page.getByTestId("change-password-form")).toHaveCount(0);
@@ -388,8 +388,9 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     const walkthrough = page.locator(".wt-card");
     await expect(walkthrough).toBeVisible({ timeout: 10_000 });
     await walkthrough.locator(".wt-skip").click();
-    await expect(page.getByTestId("rail-logout")).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId("rail-logout").click();
+    await expect(page.getByTestId("rail-settings")).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId("rail-settings").click();
+    await page.getByTestId("settings-logout").click();
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
     await expect(page.getByRole("button", { name: "Sign in with RHSSO" })).toBeVisible({ timeout: 10_000 });
@@ -440,7 +441,7 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
     await expect(rhssoUsername).toHaveAttribute("readonly", "");
     await modal.getByRole("button", { name: "Keep old history and continue" }).click();
 
-    await expect(page.getByTestId("rail-logout")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("rail-settings")).toBeVisible({ timeout: 15_000 });
     const token = await page.evaluate(() => localStorage.getItem("echo.token"));
     const meResponse = await page.request.get("/api/auth/me", {
       headers: { Authorization: `Bearer ${token}` },
@@ -464,7 +465,8 @@ test.describe("RHSSO login flows (Real integration, runs only when Keycloak is u
       await skipTour.click();
       await expect(page.locator(".wt-overlay")).toHaveCount(0);
     }
-    await page.getByTestId("rail-logout").click();
+    await page.getByTestId("rail-settings").click();
+    await page.getByTestId("settings-logout").click();
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page.getByRole("button", { name: "Sign in with RHSSO" })).toBeVisible();
     await expect(page.getByText("This migration attempt expired. Please start again.")).toHaveCount(0);
