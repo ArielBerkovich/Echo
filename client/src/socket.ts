@@ -4,7 +4,7 @@ import { getBackendUrl, getToken } from "./api.js";
 let socket = null;
 
 function refreshSocketAuth() {
-  if (socket) socket.auth = { token: getToken(), appChannels: !!window.echoDesktopApps };
+  if (socket) socket.auth = { token: getToken() };
 }
 
 // Lazily create a single shared socket connection, authenticated with the JWT.
@@ -14,7 +14,7 @@ export function getSocket() {
     return socket;
   }
   socket = io(getBackendUrl() || undefined, {
-    auth: { token: getToken(), appChannels: !!window.echoDesktopApps },
+    auth: { token: getToken() },
     // Keep each realtime connection on the server replica that accepted it.
     // Polling first would require sticky sessions during the upgrade phase;
     // the client proxy already supports direct WebSocket upgrades.

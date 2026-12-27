@@ -660,7 +660,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
     if (mention.trigger === "#") {
       const available = [...new Map([...channels, ...catalogChannels].map((item) => [item.id, item])).values()];
       const channelSuggestions = available
-        .filter((item) => item.type === "public" || (item.type === "app" && item.appVisibility === "public"))
+        .filter((item) => item.type === "public")
         .filter((item) => item.name.toLowerCase().includes(q))
         .slice(0, 8)
         .map((item) => ({ ...item, channelTag: true }));
@@ -1873,7 +1873,7 @@ const Composer = forwardRef(function Composer({ channel, sendChannel = null, par
                     className="mi-handle"
                     dir={u.channelTag || (!u.broadcast && !u.groupMention) ? "ltr" : "auto"}
                   >
-                    {u.workItemTag ? t("workItemSuggestionType") : u.channelTag ? t(u.type === "app" ? "appChannelDesktopOnlyTitle" : "mentionPublicChannel") : u.broadcast ? u.displayName : u.groupMention ? u.path : `@${u.username}`}
+                    {u.workItemTag ? t("workItemSuggestionType") : u.channelTag ? t("mentionPublicChannel") : u.broadcast ? u.displayName : u.groupMention ? u.path : `@${u.username}`}
                   </span>
                 </span>
               </button>

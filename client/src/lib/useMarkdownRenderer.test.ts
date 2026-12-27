@@ -26,7 +26,7 @@ test("remounted feeds share a renderer only while workspace inputs match", () =>
   const unread = channels.map(channel => ({ ...channel, unread: 5, unreadMentions: 2 }));
   client.setQueryData(["workspace", "channels"], unread);
   assert.equal(mount("alex", unread), original);
-  for (const change of [{ id: "2" }, { name: "renamed" }, { type: "private" }, { appVisibility: "private" }]) {
+  for (const change of [{ id: "2" }, { name: "renamed" }, { type: "private" }]) {
     assert.notEqual(mount("alex", [{ ...channels[0], ...change }]), original);
   }
   assert.notEqual(mount("sam"), original);

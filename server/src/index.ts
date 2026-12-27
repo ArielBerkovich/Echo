@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+import { retireAppChannels } from "./retireAppChannels.js";
 import http from "http";
 import { createApp } from "./app.js";
 import { connectDb } from "./db.js";
@@ -15,6 +17,7 @@ import { createMetricsApp } from "./metrics.js";
 
 async function start() {
   await connectDb();
+  await retireAppChannels(mongoose.connection.db!);
   await ensureDefaultChannel();
   await ensureBucket();
   // Remove the legacy identity constraint; RHSSO accounts are keyed by username.

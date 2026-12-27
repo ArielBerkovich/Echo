@@ -127,7 +127,6 @@ export function attachSocket(httpServer) {
     // A personal room so we can reach this user's sockets later (e.g. to pull
     // them into a DM created after they connected).
     socket.join(userRoom(socket.user._id.toString()));
-    if (socket.handshake.auth?.appChannels !== true) socket.join("web-client");
 
     // Publish the current online roster, including to the newcomer.
     const uid = socket.user._id.toString();

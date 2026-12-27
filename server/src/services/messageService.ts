@@ -24,7 +24,6 @@ export async function sendMessage({
   passwordHelpRequest = null,
   expandWorkItems = true,
 }) {
-  if (channel.type === "app") throw new Error("App channels do not support messages");
   if (idempotencyKey) {
     const existing = await Message.findOne({
       channel: channel._id,
