@@ -31,8 +31,12 @@ export default function MessageActions({ channelId, messageId, actions, canInter
             {item.details && <span>{item.details}</span>}
           </div>
           <div className="message-action-buttons">
-            <ActionButton item={item} decision="approved" pending={pending} canInteract={canInteract} onRespond={respond} />
-            <ActionButton item={item} decision="declined" pending={pending} canInteract={canInteract} onRespond={respond} />
+            {(item.buttons ?? [
+              { id: "approved", label: item.buttonLabel || "Approve", style: "primary" },
+              { id: "declined", label: item.declineButtonLabel || "Decline", style: "danger" },
+            ]).map(button => (
+              <ActionButton key={button.id} item={item} button={button} pending={pending} canInteract={canInteract} onRespond={respond} />
+            ))}
           </div>
         </div>
       ))}
@@ -41,17 +45,15 @@ export default function MessageActions({ channelId, messageId, actions, canInter
   );
 }
 
-function ActionButton({ item, decision, pending, canInteract, onRespond }) {
-  const isApproval = decision === "approved";
-  const label = isApproval ? item.buttonLabel || "Approve" : item.declineButtonLabel || "Decline";
+function ActionButton({ item, button, pending, canInteract, onRespond }) {
+  const { id: decision, label, style } = button;
   const selected = item.response?.value === decision;
-  const description = selected ? ` — ${decision} by ${item.response.displayName}` : "";
-  const variant = isApproval ? "approve" : "decline";
+  const description = selected ? ` — selected by ${item.response.displayName}` : "";
 
   return (
     <button
       type="button"
-      className={`message-action-button message-action-${variant}${selected ? " is-selected" : ""}`}
+      className={`message-action-button message-action-${style}${selected ? " is-selected" : ""}`}
       aria-label={`${label}: ${item.label}${description}`}
       aria-pressed={selected}
       disabled={!canInteract || !!pending || !!item.response}

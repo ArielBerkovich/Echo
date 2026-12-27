@@ -12,9 +12,16 @@ export async function ensureActionBot() {
   );
 }
 
+const actionButtonSchema = z.object({
+  id: interactiveId,
+  label: requiredText(32),
+  style: z.enum(["primary", "secondary", "danger"]).default("secondary"),
+});
+
 const actionItemSchema = z.object({
   id: interactiveId,
   label: requiredText(100),
+  buttons: z.array(actionButtonSchema).min(1).max(8).refine(uniqueIds).optional(),
   buttonLabel: optionalText(32),
   declineButtonLabel: optionalText(32),
   details: optionalText(500),
@@ -28,10 +35,9 @@ export const messageActionsSchema = z.object({
 export function sanitizeMessageActions(input: unknown) {
   const parsed = messageActionsSchema.safeParse(input);
   if (!parsed.success) return null;
-  const items = parsed.data.items.map(item => ({
+  const items = parsed.data.items.map(({ buttonLabel, declineButtonLabel, ...item }) => ({
     ...item,
-    buttonLabel: item.buttonLabel || "Approve",
-    declineButtonLabel: item.declineButtonLabel || "Decline",
+    ...(item.buttons ? {} : { buttonLabel: buttonLabel || "Approve", declineButtonLabel: declineButtonLabel || "Decline" }),
     response: null,
   }));
   return { ...parsed.data, items };

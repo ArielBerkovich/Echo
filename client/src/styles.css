@@ -11879,25 +11879,26 @@ html[dir="rtl"] .groups-create-modal .forward-destination-copy {
 }
 
 .message-action-request { display: grid; margin-top: 6px; max-width: 620px; }
-.message-action-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--border) 36%, transparent); }
+.message-action-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--border) 36%, transparent); }
 .message-action-copy { display: grid; min-width: 0; gap: 1px; }
 .message-action-copy strong { font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .message-action-copy > span { color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
-.message-action-buttons { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
-.message-action-button { min-height: 30px; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--border) 82%, var(--text)); border-radius: 4px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.2; box-shadow: none; }
+.message-action-buttons { display: flex; flex-wrap: wrap; min-width: 0; max-width: 100%; align-items: center; gap: 6px; }
+.message-action-button { max-width: 100%; overflow-wrap: anywhere; min-height: 30px; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--border) 82%, var(--text)); border-radius: 4px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.2; box-shadow: none; }
 .message-action-button:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
-.message-action-approve { border-color: color-mix(in srgb, var(--success, #16804a) 55%, var(--border)); color: var(--success, #16804a); }
-.message-action-approve:hover:not(:disabled) { border-color: var(--success, #16804a); background: color-mix(in srgb, var(--success, #16804a) 8%, var(--surface)); color: var(--success, #16804a); }
-.message-action-approve.is-selected:disabled { border-color: var(--success, #16804a); background: var(--success, #16804a); color: #fff; opacity: 1; }
-.message-action-decline { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); color: var(--danger); }
-.message-action-decline:hover:not(:disabled) { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); color: var(--danger); }
-.message-action-decline.is-selected:disabled { border-color: var(--danger); background: var(--danger); color: #fff; opacity: 1; }
+.message-action-primary { border-color: color-mix(in srgb, var(--success, #16804a) 55%, var(--border)); color: var(--success, #16804a); }
+.message-action-primary:hover:not(:disabled) { border-color: var(--success, #16804a); background: color-mix(in srgb, var(--success, #16804a) 8%, var(--surface)); color: var(--success, #16804a); }
+.message-action-primary.is-selected:disabled { border-color: var(--success, #16804a); background: var(--success, #16804a); color: #fff; opacity: 1; }
+.message-action-danger { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); color: var(--danger); }
+.message-action-danger:hover:not(:disabled) { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); color: var(--danger); }
+.message-action-danger.is-selected:disabled { border-color: var(--danger); background: var(--danger); color: #fff; opacity: 1; }
+.message-action-secondary.is-selected:disabled { border-color: var(--accent); background: var(--accent); color: var(--surface); opacity: 1; }
 .message-action-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .message-action-button:disabled { opacity: .65; }
 .message-action-error { color: var(--danger); font-size: 12px; }
 @media (max-width: 560px) {
   .message-action-item { gap: 8px; }
-  .message-action-buttons { flex-wrap: wrap; justify-content: flex-end; }
+  .message-action-buttons { justify-content: flex-end; }
   .message-action-button { min-height: 36px; padding-inline: 12px; }
 }
 

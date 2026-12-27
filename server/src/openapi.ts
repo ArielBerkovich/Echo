@@ -12,6 +12,45 @@ export function openApiDocument() {
         bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
       },
       schemas: {
+        MessageActions: {
+          type: "object",
+          required: ["webhookUrl", "webhookSecret", "items"],
+          description: "One final choice per item across all participants. The signed message_action.responded webhook includes actionId and response { value: button ID, label: button label }. The receiver handles any lasting effect.",
+          properties: {
+            webhookUrl: { type: "string", format: "uri", description: "Public HTTPS endpoint" },
+            webhookSecret: { type: "string", minLength: 16, maxLength: 256, writeOnly: true },
+            items: {
+              type: "array", minItems: 1, maxItems: 5,
+              items: {
+                type: "object", required: ["id", "label"],
+                properties: {
+                  id: { type: "string", pattern: "^[a-zA-Z0-9_-]{1,64}$" },
+                  label: { type: "string", maxLength: 100 },
+                  details: { type: "string", maxLength: 500 },
+                  buttonLabel: { type: "string", maxLength: 32, default: "Approve" },
+                  declineButtonLabel: { type: "string", maxLength: 32, default: "Decline" },
+                  buttons: {
+                    type: "array", minItems: 1, maxItems: 8,
+                    description: "IDs must be unique within the item. Omit for legacy approved/declined responses and labels Approved/Declined.",
+                    items: {
+                      type: "object", required: ["id", "label"],
+                      properties: {
+                        id: { type: "string", pattern: "^[a-zA-Z0-9_-]{1,64}$" },
+                        label: { type: "string", maxLength: 32 },
+                        style: { type: "string", enum: ["primary", "secondary", "danger"], default: "secondary" },
+                      },
+                    },
+                    example: [
+                      { id: "accept", label: "Accept", style: "primary" },
+                      { id: "decline", label: "Decline", style: "danger" },
+                      { id: "always_accept", label: "Always accept" },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
         MessageCard: {
           type: "object",
           required: ["title", "url"],
@@ -256,6 +295,7 @@ export function openApiDocument() {
                     parentId: { type: "string" },
                     broadcastToChannel: { type: "boolean", description: "When replying in a thread, also surface the reply in the channel timeline." },
                     attachments: { type: "array" },
+                    actions: { $ref: "#/components/schemas/MessageActions" },
                     card: { $ref: "#/components/schemas/MessageCard" },
                     survey: {
                       type: "object",
@@ -272,6 +312,29 @@ export function openApiDocument() {
             },
           },
           responses: { 201: { description: "Message created" } },
+        },
+      },
+      "/api/channels/{channelId}/messages/{messageId}/actions/{actionId}/respond": {
+        post: {
+          summary: "Choose one button on an Echo Actions item",
+          parameters: ["channelId", "messageId", "actionId"].map(name => ({
+            name, in: "path", required: true, schema: { type: "string" },
+          })),
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: {
+              type: "object", required: ["decision"],
+              properties: {
+                decision: { type: "string", description: "Configured button ID, or approved/declined for legacy actions", example: "always_accept" },
+              },
+            } } },
+          },
+          responses: {
+            200: { description: "Choice recorded" },
+            400: { description: "Unknown button" },
+            404: { description: "Action unavailable" },
+            409: { description: "Already answered" },
+          },
         },
       },
       "/api/channels/{channelId}/messages/{messageId}": {

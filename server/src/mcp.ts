@@ -413,7 +413,7 @@ function registerTools(server, user) {
     "echo_send_message",
     {
       title: "Send an Echo message",
-      description: "Send a text, threaded, structured, or attachment message to an Echo channel as the authenticated user. Include actions for permanent approve/decline choices, or questionnaire for a one-question-at-a-time wizard with single/multiple choice and custom answers. Interactive messages are authored by Echo Actions and send signed webhook events on response or submission.",
+      description: "Send a text, threaded, structured, or attachment message to an Echo channel as the authenticated user. Include actions for one permanent response per item (1–8 buttons with unique IDs and labels, or omit buttons for Approve/Decline), or questionnaire for a one-question-at-a-time wizard with single/multiple choice and custom answers. Interactive messages are authored by Echo Actions and send signed webhook events on response or submission.",
       inputSchema: {
         channel: z.string().min(1).max(64),
         body: z.string().max(4000).optional().default(""),

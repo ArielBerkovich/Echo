@@ -172,6 +172,114 @@ test("concurrent submissions save only one response and one reply", async ({ pag
   await expect(page.getByTestId(`message-${message.id}`).getByRole("button", { name: "View your answers" })).toBeVisible();
 });
 
+async function callMcp(page, name, args) {
+  const response = await page.request.post(apiRequestUrl("/mcp"), {
+    headers: { Authorization: `Bearer ${fixture.alice.token}`, Accept: "application/json, text/event-stream" },
+    data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+  });
+  expect(response.ok()).toBeTruthy();
+  const body = await response.text();
+  const data = body.split("\n").find(line => line.startsWith("data: "));
+  const rpc = JSON.parse(data ? data.slice(6) : body);
+  expect(rpc.result?.isError).not.toBeTruthy();
+  return JSON.parse(rpc.result.content[0].text);
+}
+
+const actionWebhook = { webhookUrl: "https://example.com/hook", webhookSecret: "long-test-secret-123" };
+
+async function createActions(page, items) {
+  const { message } = await requestAsToken(page, fixture.alice.token, `/channels/${fixture.generalChannel.id}/messages`, {
+    method: "POST", body: { body: "Permission request", actions: { ...actionWebhook, items } },
+  });
+  return message;
+}
+
+test("records one configured action button and preserves it across reloads", async ({ page }) => {
+  const channelId = fixture.generalChannel.id;
+  const buttons = [
+    { id: "accept", label: "Accept", style: "primary" },
+    { id: "decline", label: "Decline", style: "danger" },
+    { id: "always_accept", label: "Always accept", style: "secondary" },
+  ];
+  const message = await createActions(page, [{ id: "access", label: "File access", buttons }]);
+  expect(message.actions.items[0].buttons).toEqual(buttons);
+  expect(message.actions.webhookUrl).toBeUndefined();
+  const url = apiRequestUrl(`/api/channels/${channelId}/messages/${message.id}/actions/access/respond`);
+  const respond = (decision: string) => page.request.post(url, {
+    headers: { Authorization: `Bearer ${fixture.bob.token}` }, data: { decision },
+  });
+  expect((await respond("approved")).status()).toBe(400);
+  const card = page.getByTestId(`message-actions-${message.id}`);
+  await expect(card.getByRole("button")).toHaveCount(3);
+  const choice = card.getByRole("button", { name: /Always accept: File access/ });
+  const saved = page.waitForResponse(response => response.url().endsWith("/actions/access/respond"));
+  await choice.click();
+  const result = await (await saved).json();
+  expect(result.actions.items[0].response).toMatchObject({ value: "always_accept", label: "Always accept" });
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
+  expect((await respond("decline")).status()).toBe(409);
+  await page.reload();
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByRole("button", { disabled: true })).toHaveCount(3);
+});
+
+test("custom and legacy items on the same message lock independently", async ({ page }) => {
+  const message = await createActions(page, [
+    { id: "release", label: "Release", buttons: [{ id: "ship_v2", label: "Deploy now" }] },
+    { id: "notify", label: "Notify team", buttonLabel: "Send", declineButtonLabel: "Skip" },
+  ]);
+  const card = page.getByTestId(`message-actions-${message.id}`);
+  await expect(card.getByRole("button")).toHaveCount(3);
+  const deploy = card.getByRole("button", { name: /Deploy now: Release/ });
+  await deploy.click();
+  await expect(deploy).toHaveAttribute("aria-pressed", "true");
+  const skip = card.getByRole("button", { name: /Skip: Notify team/ });
+  await expect(skip).toBeEnabled();
+  await skip.click();
+  await expect(skip).toHaveAttribute("aria-pressed", "true");
+  await expect(deploy).toHaveAttribute("aria-pressed", "true");
+});
+
+test("two participants racing to choose different buttons get one shared result", async ({ page }) => {
+  const buttons = [{ id: "ship", label: "Ship today" }, { id: "hold", label: "Hold release" }];
+  const message = await createActions(page, [{ id: "release", label: "Release", buttons }]);
+  const card = page.getByTestId(`message-actions-${message.id}`);
+  await expect(card.getByRole("button")).toHaveCount(2);
+  const url = apiRequestUrl(`/api/channels/${fixture.generalChannel.id}/messages/${message.id}/actions/release/respond`);
+  const participants = [fixture.alice, fixture.bob];
+  const results = await Promise.all(participants.map((user, index) => page.request.post(url, {
+    headers: { Authorization: `Bearer ${user.token}` }, data: { decision: buttons[index].id },
+  })));
+  expect(results.map(result => result.status()).sort()).toEqual([200, 409]);
+  const winner = results.findIndex(result => result.ok());
+  const { actions } = await results[winner].json();
+  expect(actions.items[0].response).toMatchObject({
+    value: buttons[winner].id, label: buttons[winner].label, userId: participants[winner].id,
+  });
+  await expect(card.getByRole("button", { pressed: true })).toHaveText(buttons[winner].label);
+  await expect(card.getByRole("button", { disabled: true })).toHaveCount(2);
+});
+
+test("MCP action buttons wrap on a narrow screen and the last choice is usable", async ({ page }) => {
+  const buttons = Array.from({ length: 8 }, (_, index) => ({
+    id: `slot_${index}`, label: `Choose delivery window number ${index + 1}`,
+  }));
+  const { message } = await callMcp(page, "echo_send_message", {
+    channel: fixture.generalChannel.name, body: "Delivery schedule",
+    actions: { ...actionWebhook, items: [{ id: "delivery", label: "Delivery window", buttons }] },
+  });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/channels/general");
+  const choices = page.getByTestId(`message-actions-${message.id}`).getByRole("button");
+  await expect(choices).toHaveCount(8);
+  expect(await choices.evaluateAll(nodes => nodes.every(node => {
+    const bounds = node.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= window.innerWidth && node.scrollWidth <= node.clientWidth + 1;
+  }))).toBe(true);
+  await choices.last().click();
+  await expect(choices.last()).toHaveAttribute("aria-pressed", "true");
+});
+
 test("approval and decline buttons are permanent and bot-authored", async ({ page }) => {
   const channelId = fixture.generalChannel.id;
   const { message } = await requestAsToken(page, fixture.alice.token, `/channels/${channelId}/messages`, {
@@ -225,26 +333,14 @@ test("supports keyboard navigation between question tabs", async ({ page }) => {
 });
 
 test("MCP creates and polls a questionnaire with saved answers", async ({ page }) => {
-  async function call(name, args) {
-    const response = await page.request.post(apiRequestUrl("/mcp"), {
-      headers: { Authorization: `Bearer ${fixture.alice.token}`, Accept: "application/json, text/event-stream" },
-      data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
-    });
-    expect(response.ok()).toBeTruthy();
-    const body = await response.text();
-    const data = body.split("\n").find(line => line.startsWith("data: "));
-    const rpc = JSON.parse(data ? data.slice(6) : body);
-    expect(rpc.result?.isError).not.toBeTruthy();
-    return JSON.parse(rpc.result.content[0].text);
-  }
-  const { message } = await call("echo_send_message", {
+  const { message } = await callMcp(page, "echo_send_message", {
     channel: fixture.generalChannel.name, body: "MCP questionnaire",
     questionnaire: { webhookUrl: "https://example.com/hook", webhookSecret: "long-test-secret-123", questions },
   });
   expect(message.author.displayName).toBe("Echo Actions");
   const answers = questions.map(question => ({ questionId: question.id, optionIds: [question.options[0].id] }));
   await requestAsToken(page, fixture.alice.token, `/channels/${fixture.generalChannel.id}/messages/${message.id}/questionnaire-submit`, { method: "POST", body: { answers } });
-  const history = await call("echo_get_channel_messages", { channel: fixture.generalChannel.name });
+  const history = await callMcp(page, "echo_get_channel_messages", { channel: fixture.generalChannel.name });
   const saved = history.messages.find(item => item.id === message.id);
   expect(saved.questionnaire.submissions[0].answers).toHaveLength(questions.length);
   expect(saved.questionnaire.webhookSecret).toBeUndefined();
