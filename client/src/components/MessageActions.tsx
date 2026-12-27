@@ -47,6 +47,7 @@ export default function MessageActions({ channelId, messageId, actions, canInter
 
 function ActionButton({ item, button, pending, canInteract, onRespond }) {
   const { id: decision, label, style } = button;
+  const saving = pending === `${item.id}:${decision}`;
   const selected = item.response?.value === decision;
   const description = selected ? ` — selected by ${item.response.displayName}` : "";
 
@@ -56,10 +57,12 @@ function ActionButton({ item, button, pending, canInteract, onRespond }) {
       className={`message-action-button message-action-${style}${selected ? " is-selected" : ""}`}
       aria-label={`${label}: ${item.label}${description}`}
       aria-pressed={selected}
+      aria-busy={saving}
+      data-alternate-label={saving ? label : "Saving…"}
       disabled={!canInteract || !!pending || !!item.response}
       onClick={() => onRespond(item.id, decision)}
     >
-      {pending === `${item.id}:${decision}` ? "Saving…" : label}
+      <span>{saving ? "Saving…" : label}</span>
     </button>
   );
 }
