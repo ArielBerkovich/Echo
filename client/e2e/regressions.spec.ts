@@ -130,7 +130,8 @@ test("opens a Home sidebar DM without switching to the DMs view", async ({ page 
 test("shows the shared search row alongside the Direct Messages view", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  await railItem(page, "dms").click({ force: true });
+  await expect(page.getByTestId("composer-editor")).toBeVisible();
+  await railItem(page, "dms").click();
   await expect(page.getByTestId("sidebar")).toHaveClass(/dms-view/);
   await expect(page.getByTestId("workspace-search")).toBeVisible();
   await expect(page.getByTestId("dms-header")).toBeVisible();
@@ -188,7 +189,13 @@ test("combines the Home unread filter with text search", async ({ page }) => {
     },
   });
 
-  await page.goto("/");
+  // Opening #general would mark one of the unread fixtures as read.
+  const { channel } = await requestAsToken(page, fixture.alice.token, "/channels", {
+    method: "POST",
+    body: { name: uniqueSuffix("filter-start"), type: "private" },
+  });
+  await page.goto(`/channels/${channel.id}`);
+  await expect(page.getByTestId("channel-title")).toContainText(channel.name);
 
   const unreadToggle = page.getByTestId("sidebar-unread-toggle");
   await page.getByTestId("sidebar-filter-toggle").click();
@@ -221,6 +228,7 @@ test("keeps Home and DM view filters separate", async ({ page }) => {
   }
 
   await page.goto("/");
+  await expect(page.getByTestId("composer-editor")).toBeVisible();
   await page.getByTestId("rail-dms").click();
   const dmFilter = page.getByTestId("sidebar-filter");
   await expect(dmFilter).toBeVisible();
@@ -370,6 +378,7 @@ test("keeps channel hashes before names in English and Hebrew search results", a
   for (const language of ["en", "he"]) {
     await page.evaluate((nextLanguage) => localStorage.setItem("echo.language", nextLanguage), language);
     await page.goto("/");
+    await expect(page.getByTestId("composer-editor")).toBeVisible();
     await page.getByTestId("search-input").fill(query);
     await page.getByTestId("search-input").press("Enter");
 
